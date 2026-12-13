@@ -8,7 +8,7 @@ Companion research repository for **[RepoLattice](https://github.com/repolattice
 
 ## Paper
 
-- **Compiled PDF:** [`paper/repolattice-paper.pdf`](paper/repolattice-paper.pdf) — *RepoLattice: Mitigating Repository-Induced Hallucinations in AI Coding Agents via Multi-View Hierarchical Module Documentation and Zero-CLI Lifecycle Synchronization* (11 pages, two-column format)
+- **Compiled PDF:** [`paper/repolattice-paper.pdf`](paper/repolattice-paper.pdf) — *RepoLattice: Mitigating Repository-Induced Hallucinations in AI Coding Agents via Multi-View Hierarchical Module Documentation* (9 pages, two-column format)
 - **LaTeX Source:** [`paper/main.tex`](paper/main.tex), [`paper/references.bib`](paper/references.bib), [`paper/Makefile`](paper/Makefile)
 - **Rebuild locally:**
   ```bash
