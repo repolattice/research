@@ -2,7 +2,7 @@
 
 all: repolattice-paper.pdf
 
-repolattice-paper.pdf: main.tex references.bib ../figures/fig1_constraint_spectrum.png ../figures/fig2_trajectory_efficiency.png ../figures/fig3_fullscale_truncation_cliff.png ../figures/fig4_bootstrap_and_writesync.png
+repolattice-paper.pdf: main.tex references.bib ../figures/paper_fig1_spectrum_and_efficiency.png ../figures/paper_fig2_scaling_cliff.png ../figures/paper_fig3_lifecycle_economics.png
 	pdflatex -interaction=nonstopmode main.tex
 	bibtex main
 	pdflatex -interaction=nonstopmode main.tex

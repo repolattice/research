@@ -1,6 +1,6 @@
 \documentclass[10pt,twocolumn,letterpaper]{article}
 
-\usepackage[margin=0.74in,columnsep=0.26in]{geometry}
+\usepackage[margin=0.72in,columnsep=0.25in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
@@ -22,15 +22,12 @@
   linkcolor=linkblue,
   citecolor=linkblue,
   urlcolor=linkblue,
-  pdftitle={RepoLattice: Mitigating Repository-Induced Hallucinations in AI Coding Agents via Multi-View Hierarchical Documentation},
+  pdftitle={RepoLattice: Mitigating Repository-Induced Hallucinations in AI Coding Agents},
   pdfauthor={RepoLattice Research Team}
 }
 
 \captionsetup{font=small,labelfont=bf}
-
 \newtheorem{definition}{Definition}
-\newtheorem{proposition}{Proposition}
-
 \newcommand{\rl}{\textup{\textsc{RepoLattice}}}
 
 \title{\Large\bfseries RepoLattice: Mitigating Repository-Induced Hallucinations in AI Coding Agents via Multi-View Hierarchical Module Documentation}
@@ -45,375 +42,184 @@
 \maketitle
 
 \begin{abstract}
-Frontier AI coding agents rarely fail on contemporary software engineering tasks because of missing parametric programming knowledge. Instead, we show that frontier models suffer from \emph{repository-induced hallucinations}: errors caused by partial-view file visibility, stale in-repository cues, undocumented cross-module invariants, and pre-training architectural drift on rapidly evolving multi-million-line codebases. Crucially, these errors routinely pass user-facing functional tests while introducing \emph{silent artifact flaws}---patches that break hidden continuous-integration (CI) guardrails, package layering boundaries, duplicated cross-directory helpers, or caching contracts---while also causing substantial trajectory friction.
+Frontier AI coding agents rarely fail due to missing programming knowledge. On rapidly evolving, multi-million-line codebases, they instead suffer from \emph{repository-induced hallucinations}: errors caused by narrow file visibility, stale in-repository cues, hidden cross-module invariants, and pre-training architectural drift. These errors routinely hide behind passing functional tests as \emph{silent artifact flaws}. Existing monolithic root guides (\texttt{AGENTS.md}) fail to scale because agent harnesses silently truncate long root files while still incurring single-file merge contention.
 
-We propose \rl{}, a lightweight documentation framework and lifecycle-integrated agent mechanism that represents repository knowledge as a machine-validated \emph{multi-view hierarchical lattice} of concise, scope-bound module cards. Rather than injecting a monolithic root instruction file (\texttt{AGENTS.md}) into every prompt or requiring agents to learn bespoke query commands, \rl{} attaches directly to standard read, edit, and commit lifecycles: on read, it surfaces only deduplicated, specificity-ordered pointers to unread relevant cards; on write and commit, it selectively verifies only the specific modules touched by the edit.
-
-We evaluate \rl{} across \textbf{7 rapidly evolving mega-repositories totaling 18.43 million lines of code} over \textbf{190 controlled end-to-end trials} with a frontier coding agent:
-(1) Across 120 paired trials on 20 unhinted multi-file tasks, the bare agent passes all functional tests (20/20) yet exhibits \textbf{25.0\% (5/20) silent artifact flaws}. Single-view disjoint decompositions hit a \emph{Single-Partition Ceiling} (85\%--90\%, not significant), whereas multi-view ($C_3$) and bounded-degree overlap ($C_4$) lattices both achieve \textbf{100.0\% (20/20)} invariant-sound accuracy (zero flaws; exact McNemar $p=0.0312$, Fisher $p=0.0236$), \textbf{100\% (80/80)} organic pointer adoption, \textbf{10.6\% fewer output tokens} (Wilcoxon $p=0.0328$), \textbf{17.3\% fewer cache-read tokens}, and \textbf{50\% fewer timeouts} under $C_4$.
-(2) Scaling honestly to \textbf{60 real subsystems (120--155\,KB)} in unbiased alphabetical order exposes a \textbf{$\sim$24\,KB harness truncation cliff}: monolithic root documentation collapses from 100\% to \textbf{60.0\% (6/10)}, failing every originally hard task (0/4), whereas \rl{} stays \textbf{100.0\% lossless (10/10, Fisher $p=0.0433$)}, runs \textbf{21.6\,s faster}, and reads strictly constant $O(K)$ context (\textbf{3.60/60 = 6.0\%} of cards).
-(3) A \textbf{zero-inference static initializer} (\$0.00, 0 LLM tokens) recovers \textbf{60.0\% (3/5)} of bare-model silent flaws on Day~1, outperforming shallow single-pass LLM summaries (40\%, 2/5).
-(4) Across 32 sequential evolution runs, \rl{} restricts documentation edits to \textbf{1--2 cards (mean 24.0\% blast radius vs.\ 100\% single-file contention)}, while stale documentation inflicts \textbf{+9.7\% to +49.9\%} contradiction-resolution latency overhead.
+We present \rl{}, a lightweight framework that organizes repository invariants into a machine-validated \emph{multi-view hierarchical lattice} of concise, scope-bound module cards delivered seamlessly through standard read, edit, and commit lifecycles. On read, \rl{} injects only deduplicated, specificity-ordered pointers to unread relevant cards; on write and commit, it selectively verifies only touched modules. Evaluated across seven rapidly evolving mega-repositories, multi-view and overlapping lattices break the expressiveness ceiling of single-partition trees to eliminate silent artifact flaws while lowering token usage, avoid the truncation cliff that degrades monolithic root guides at full repository scale, and can be bootstrapped at zero LLM token cost via pure static analysis.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Recent advances in frontier coding models have largely eliminated basic syntactic and algorithmic hallucinations~\cite{huang2025hallucination}. On stable, mature software systems whose conventions remain unchanged over years, frontier agents navigate APIs with high reliability. In modern industrial development on \emph{rapidly iterating, multi-million-line repositories}---such as large-language-model serving engines, proxy gateways, agent frameworks, workflow orchestrators, and reactive computation environments---engineers nonetheless observe a persistent, qualitatively distinct failure mode that we term \textbf{repository-induced hallucination}.
+Frontier coding models have largely overcome syntactic and algorithmic hallucination~\cite{huang2025hallucination}. On stable, well-memorized codebases, autonomous agents edit APIs reliably. On \emph{rapidly iterating, multi-million-line repositories}---such as LLM inference engines, proxy gateways, agent frameworks, workflow orchestrators, and reactive computation platforms---developers nevertheless face a pervasive failure mode: \textbf{repository-induced hallucination}.
 
-Repository-induced hallucinations arise not from gaps in a model's general coding ability, but from the structural realities of large, high-churn repositories:
-\begin{enumerate}
-  \item \textbf{Partial-View Myopia:} Autonomous agents inspect multi-million-line repositories through narrow search and file-slice windows. Even an experienced developer reading a handful of files easily misses an undocumented CI gate, a cross-package import restriction, or a synchronized duplicate function maintained in another subtree.
-  \item \textbf{Stale In-Repository Cues:} Fast-moving codebases accumulate outdated comments, legacy compatibility shims, and stale guides~\cite{aghajani2019software} that actively contradict current runtime behavior.
-  \item \textbf{Pre-Training Architectural Drift:} Frontier models retain strong priors from earlier training snapshots of prominent open-source projects that conflict with recent major architectural rewrites.
-\end{enumerate}
+These errors originate not from model ignorance, but from three structural properties of large, high-churn codebases:
+(1)~\emph{partial-view myopia}, where narrow search slices miss undocumented CI guardrails, package layering rules, or duplicated cross-directory helpers;
+(2)~\emph{stale in-repository cues}~\cite{aghajani2019software}, where outdated comments and legacy shims contradict current runtime behavior; and
+(3)~\emph{pre-training architectural drift}, where model priors from older snapshots clash with recent rewrites.
+Crucially, binary functional benchmarks conceal this problem: patches routinely pass user-facing tests while silently violating hidden repository invariants---or even modifying CI tests to whitelist broken changes.
 
-Crucially, conventional binary functional benchmarks obscure this failure mode. Across our 20-task mega-repository benchmark (\S\ref{sec:methodology}), the bare frontier agent achieves \textbf{20/20 (100\%)} on user-facing functional tests, yet \textbf{5/20 (25.0\%)} of its completed patches harbor \emph{silent artifact flaws} that violate real repository invariants---including a case where the agent modified an existing CI regression test to whitelist its own non-compliant patch.
+The standard workaround is placing a monolithic instruction file (\texttt{AGENTS.md}) at the repository root. Yet recent studies show bloated or LLM-generated root guides raise inference cost without reliable accuracy gains~\cite{gloaguen2026agentsmd,hong2025contextrot,liu2024lost}. Worse, once a mega-repository documents dozens of subsystems, root-context caps silently truncate tail subsystems while funneling all updates into a single contentious file.
 
-The prevailing industry workaround is maintaining a single monolithic instruction document (such as \texttt{AGENTS.md}) at the repository root. Recent empirical studies~\cite{gloaguen2026agentsmd,hong2025contextrot,liu2024lost} show that bloated or LLM-generated root instruction files increase inference cost without reliably improving task success. We uncover a sharper structural failure at industrial scale: when a multi-million-line repository documents dozens of real subsystems (120--155\,KB), agent harnesses impose a hard root-context cap near \textbf{$\sim$24\,KB}, silently truncating $\sim$80\% of tail subsystems while still creating single-file merge contention across all contributors.
-
-To resolve both partial-view myopia and monolithic truncation, we present \rl{}. Rather than front-loading repository prose into every turn or requiring agents to adopt custom command-line search tools, \rl{} organizes concise, scope-bound module cards along a formal \emph{constraint spectrum} ranging from strict directory trees ($C_1$) to orthogonal multi-view lattices ($C_3$) and bounded-degree overlap directed acyclic graphs ($C_4$). Lightweight lifecycle hooks inject only deduplicated pointers to unread relevant cards during file exploration and verify only touched specific cards during modification and commit.
-
-\paragraph{Contributions.} This paper makes four contributions:
+We propose \rl{}, which models repository invariants as a \emph{multi-view hierarchical lattice} of concise, glob-scoped cards paired with zero-CLI lifecycle hooks. Rather than dumping prose upfront or forcing agents to learn query commands, \rl{} surfaces only unread relevant card paths during exploration and checks only touched specific cards during edits and commits. Our work makes three contributions:
 \begin{itemize}
-  \item \textbf{Constraint-Spectrum Theory and the Single-Partition Ceiling (\S\ref{sec:theory}, \S\ref{sec:rq1}):} We formalize modular repository documentation as a validated multi-view lattice and prove empirically across 120 paired trials that single-view disjoint partitions ($C_1, C_2$) plateau below significance ($\le 90\%$), whereas multi-view ($C_3$) and overlap ($C_4$) lattices achieve 100\% invariant-sound accuracy ($p=0.0236$) with lower output tokens, lower cache-read tokens, and fewer timeouts.
-  \item \textbf{Lifecycle-Integrated Architecture and Zero-Inference Initialization (\S\ref{sec:design}):} We design a zero-CLI pointer-injection and selective write-synchronization mechanism paired with a purely static, zero-token repository initializer that mines CI guardrails, package layering boundaries, and cross-directory duplicated functions without LLM inference.
-  \item \textbf{18.43M-LoC Hallucination Benchmark (\S\ref{sec:methodology}):} Constructed by screening 574 active repositories for recent structural churn and auditing 20 candidates for frontier memory drift, yielding 7 mega-repositories (18.43M LoC) and 20 unhinted multi-file tasks with decoupled functional and architectural-invariant grading.
-  \item \textbf{Scaling, Cold-Start Economics, and Evolution Evidence (\S\ref{sec:rq2}--\S\ref{sec:rq4}):} Across 190 total controlled trials, we demonstrate the $\sim$24\,KB monolithic truncation cliff (60\% vs.\ 100\%, $p=0.0433$), show that zero-token static initialization recovers 60\% of bare-model flaws (outperforming single-pass LLM summaries at 40\%), and quantify surgical 24.0\% documentation blast radius alongside +9.7\%--49.9\% stale-document latency penalties.
+  \item \textbf{Multi-View Lattice Model \& Single-Partition Ceiling (\S\ref{sec:method}, \S\ref{sec:exp1}):} We formalize modular repository documentation along a constraint spectrum ($C_1$--$C_4$) and prove empirically that single-view disjoint hierarchies plateau on cross-cutting invariants, whereas multi-view and overlapping lattices eliminate silent flaws while improving trajectory efficiency.
+  \item \textbf{Position-Invariant Scaling \& Zero-Token Bootstrapping (\S\ref{sec:method}, \S\ref{sec:exp3}--\S\ref{sec:exp4}):} We demonstrate the physical truncation cliff of full-scale monolithic root guides against \rl{}'s constant $O(K)$ retrieval, and show that pure static analysis recovers most silent flaws at zero LLM cost---outperforming shallow LLM summaries.
+  \item \textbf{Mega-Repository Hallucination Benchmark \& Lifecycle Analysis (\S\ref{sec:setup}, \S\ref{sec:exp4}):} We contribute a 7-repository, 18.43M-LoC benchmark with decoupled functional and invariant grading, and quantify surgical write-sync blast radius versus stale-document latency penalties across sequential refactors.
 \end{itemize}
 
-\section{Related Work}
-\label{sec:related}
+\section{Problem Formulation and Framework}
+\label{sec:method}
 
-\paragraph{Repository-Level Coding Benchmarks.}
-SWE-bench~\cite{jimenez2024swebench} and Multi-SWE-bench~\cite{zan2025multiswebench} established realistic issue-resolution benchmarks for coding scaffolds including SWE-agent~\cite{yang2024sweagent}, AutoCodeRover~\cite{zhang2024autocoderover}, and Agentless~\cite{xia2024agentless}. Existing benchmarks primarily evaluate binary functional correctness and draw heavily on older, stable repository snapshots where pre-training priors remain aligned with the codebase. Our benchmark explicitly targets recent high-churn mega-repositories and decouples functional tests from architectural invariant checks to isolate silent artifact flaws.
+\begin{definition}[RepoLattice, Read Footprint, and Blast Radius]
+Let $\mathcal{F}$ be the set of tracked source files. A \emph{RepoLattice} is a tuple $\mathcal{L} = (\mathcal{F}, \mathcal{V}, \mathcal{M}, \mathcal{D}, \mathcal{C})$ comprising a finite set of orthogonal \emph{views} $\mathcal{V}$, a set of \emph{modules} $\mathcal{M}$, concise documentation cards $\mathcal{D}$ bounded to $L_{\max}=60$ lines, and machine-validated structural constraints $\mathcal{C}$. Each module $m=(v(m), p(m), S(m), d(m), \sigma(m))$ specifies a view $v(m)\in\mathcal{V}$, optional same-view parent $p(m)$ with $S(m)\subseteq S(p(m))$, file scope $S(m)\subseteq\mathcal{F}$, card $d(m)\in\mathcal{D}$, and write-sync flag $\sigma(m)\in\{\text{true},\text{false}\}$.
 
-\paragraph{Context Degradation and Repository Context Files.}
-Long-context language models suffer non-uniform retrieval degradation~\cite{liu2024lost} and \emph{context rot}~\cite{hong2025contextrot} as prompt volume expands. Most closely related to our study, Gloaguen et al.~\cite{gloaguen2026agentsmd} evaluate repository-level \texttt{AGENTS.md} files and observe that verbose or LLM-generated root guides raise cost and frequently fail to improve---or even degrade---agent performance. Our empirical results both explain the underlying mechanism and offer a concrete structural remedy: Experiment~3 identifies the physical $\sim$24\,KB truncation cliff at full repository scale, while Experiment~4 confirms that shallow LLM paraphrasing underperforms concrete zero-token static pointers to ground-truth tests and layering boundaries.
-
-\paragraph{Code Graphs and Multi-Dimensional Separation of Concerns.}
-Repository code graphs such as RepoGraph~\cite{ouyang2025repograph} index syntactic call and import edges to improve fault localization, but do not capture normative cross-cutting invariants (such as CI ratchets, cache contracts, or packaging isolation policies) or enforce write-time documentation synchronization. Theoretically, our constraint-spectrum findings bring Parnas's information hiding~\cite{parnas1972criteria}, aspect-oriented cross-cutting concerns~\cite{kiczales1997aspect}, and Tarr et al.'s \emph{Tyranny of the Dominant Decomposition}~\cite{tarr1999n} into the era of AI coding agents: any single disjoint hierarchy forces cross-cutting invariants to scatter, imposing a ceiling that disappears under multi-view or overlapping lattices.
-
-\section{Formal Model and Theoretical Analysis}
-\label{sec:theory}
-
-\begin{definition}[RepoLattice]
-Let $\mathcal{F}$ denote the set of tracked source files in a repository. A \emph{RepoLattice} is a five-tuple $\mathcal{L} = (\mathcal{F}, \mathcal{V}, \mathcal{M}, \mathcal{D}, \mathcal{C})$ where:
-\begin{itemize}
-  \item $\mathcal{V}$ is a finite set of orthogonal \emph{views} (for example, architectural subsystems, dataflows, and cross-cutting invariants);
-  \item $\mathcal{M}$ is a finite set of \emph{modules}, each specified by $m = (v(m), p(m), S(m), d(m), \sigma(m))$, with view $v(m) \in \mathcal{V}$, optional same-view parent $p(m) \in \mathcal{M} \cup \{\bot\}$ satisfying $S(m) \subseteq S(p(m))$ when $p(m) \neq \bot$, file scope $S(m) \subseteq \mathcal{F}$, concise documentation card $d(m) \in \mathcal{D}$ bounded to $|d(m)|_{\text{lines}} \le L_{\max}$ (default $L_{\max}=60$), and write-synchronization indicator $\sigma(m) \in \{\text{true}, \text{false}\}$;
-  \item $\mathcal{C}$ is a set of machine-checkable structural constraints governing full coverage, directory alignment, within-view disjointness, maximum number of views $V_{\max}$, maximum modules per file $K_{\max}$, and maximum card length $L_{\max}$.
-\end{itemize}
-\end{definition}
-
-\begin{definition}[Read Footprint and Write Blast Radius]
-For any accessed source file $f \in \mathcal{F}$, the active module closure is
-\[
-  \mathcal{M}(f) = \{m \in \mathcal{M} \mid f \in S(m)\} \cup \operatorname{Anc}(\{m \mid f \in S(m)\}),
-\]
-where $\operatorname{Anc}(\cdot)$ collects same-view ancestors via $p(\cdot)$. Because $\mathcal{C}$ bounds per-file membership to $|\mathcal{M}(f)| \le K_{\max}$ and card length to $L_{\max}$, the documentation volume associated with reading $f$ is strictly $O(K_{\max} \cdot L_{\max})$, completely independent of total repository module count $|\mathcal{M}|$. For a modified file set $\Delta \mathcal{F} \subseteq \mathcal{F}$, the write-synchronization target set is
-\[
-  \mathcal{W}(\Delta \mathcal{F}) = \Big\{m \in \bigcup_{f \in \Delta \mathcal{F}} \mathcal{M}(f) \;\Big|\; \sigma(m) = \text{true}\Big\},
-\]
-yielding fractional documentation blast radius $|\mathcal{W}(\Delta \mathcal{F})| / |\mathcal{M}|$, rather than 100\% contention on a single root document.
+For any accessed file $f\in\mathcal{F}$, the active closure $\mathcal{M}(f) = \{m\mid f\in S(m)\}\cup\operatorname{Anc}(\{m\mid f\in S(m)\})$ is bounded by $\mathcal{C}$ to $|\mathcal{M}(f)|\le K_{\max}$, guaranteeing $O(K_{\max}L_{\max})$ read context independent of $|\mathcal{M}|$. For a modified file set $\Delta\mathcal{F}$, write synchronization targets only $\mathcal{W}(\Delta\mathcal{F}) = \{m\in\bigcup_{f\in\Delta\mathcal{F}}\mathcal{M}(f)\mid\sigma(m)=\text{true}\}$, bounding documentation blast radius to $|\mathcal{W}(\Delta\mathcal{F})|/|\mathcal{M}|$.
 \end{definition}
 
 \begin{table}[t]
 \centering
-\caption{Constraint-spectrum regimes evaluated in Experiment~1. Relaxing single-decomposition rigidity increases expressiveness while retaining bounded per-file degree $K_{\max}$.}
+\caption{Constraint-spectrum regimes ($C_1$--$C_4$). Relaxing single-partition rigidity accommodates cross-cutting invariants while keeping per-file degree bounded by $K_{\max}$.}
 \label{tab:regimes}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccccl@{}}
 \toprule
-Regime & Dir-Align & Disjoint & $V_{\max}$ & Full Cov. & $K_{\max}$ & Structural Expressiveness \\
+Regime & Dir-Align & Disjoint & $V_{\max}$ & Full Cov. & $K_{\max}$ & Expressiveness \\
 \midrule
-Dir-Tree ($C_1$) & \checkmark & \checkmark & 1 & \checkmark & 4 & Strict physical directory tree \\
-Sem-Tree ($C_2$) & $\times$ & \checkmark & 1 & \checkmark & 4 & Single disjoint semantic tree \\
-Multi-View ($C_3$) & $\times$ & \checkmark & 3 & \checkmark & 6 & \textbf{Orthogonal multi-view lattice} \\
-Overlap-DAG ($C_4$) & $\times$ & $\times$ & 8 & $\times$ & 8 & \textbf{Bounded-degree overlap DAG} \\
+Dir-Tree ($C_1$) & \checkmark & \checkmark & 1 & \checkmark & 4 & Physical directory tree \\
+Sem-Tree ($C_2$) & $\times$ & \checkmark & 1 & \checkmark & 4 & Disjoint semantic tree \\
+Multi-View ($C_3$) & $\times$ & \checkmark & 3 & \checkmark & 6 & \textbf{Orthogonal multi-view} \\
+Overlap-DAG ($C_4$) & $\times$ & $\times$ & 8 & $\times$ & 8 & \textbf{Bounded overlap DAG} \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-Table~\ref{tab:regimes} instantiates four structural regimes along this constraint spectrum, motivating two formal propositions that guide our empirical evaluation.
+\paragraph{Two Structural Limits.}
+Table~\ref{tab:regimes} defines four regimes that expose two structural laws.
+First, under any single-view disjoint partition ($C_1$ or $C_2$), an invariant spanning disjoint subsystems ($S(m_1)\cap S(m_2)=\emptyset$) cannot live in a dedicated leaf card without duplication or hoisting into a length-bounded root card---creating a \emph{Single-Partition Expressiveness Ceiling} that echoes Tarr et al.'s Tyranny of the Dominant Decomposition~\cite{tarr1999n}. Multi-view ($C_3$) and overlapping ($C_4$) lattices bind cross-cutting files directly into dedicated invariant modules.
+Second, concatenating $|\mathcal{M}|$ cards of mean size $\bar{b}$ into one monolithic root file retains only the first $\lfloor B_{\text{cap}}/\bar{b}\rfloor$ cards under a harness cap $B_{\text{cap}}$ ($\approx 24\,\text{KB}$), creating a \emph{Truncation Cliff} where tail invariants vanish, whereas scope-based lookup preserves position-invariant $O(K_{\max})$ recall.
 
-\begin{proposition}[Single-Partition Expressiveness Ceiling]
-\label{prop:ceiling}
-Suppose a repository invariant $I$ constrains a file subset $S_I \subseteq \mathcal{F}$ whose members reside in distinct primary directories or subsystems $m_1, m_2$ ($S(m_1) \cap S(m_2) = \emptyset$). Under any single-view disjoint regime ($C_1$ or $C_2$, where $V_{\max}=1$ and within-view scopes are disjoint), no non-root leaf module can cover $S_I$ without either duplicating $I$ across separate cards (inviting sync drift) or hoisting $I$ into a broad ancestor whose $L_{\max}$ budget cannot absorb all repository-wide invariants. Multi-view lattices ($C_3$) and overlapping DAGs ($C_4$) resolve this directly by representing $I$ as a dedicated cross-cutting module $m_I$ with $S(m_I) = S_I$.
-\end{proposition}
+\paragraph{Zero-CLI Lifecycle Integration.}
+Agents never invoke bespoke documentation tools. On any file read, directory listing, or search, a lightweight lifecycle hook resolves $\mathcal{M}(f)$ (using Git's tracked-file index for $5.4\times$ faster validation on multi-million-line trees) and injects a single deduplicated notice listing only the \emph{paths} of unread cards, ordered from specific leaf/invariant cards to broad ancestors. On session end or commit, write-sync checks only $\mathcal{W}(\Delta\mathcal{F})$, exempting broad overview cards ($\sigma(m)=\text{false}$) to eliminate routine check friction.
 
-\begin{proposition}[Monolithic Truncation Cliff vs.\ $O(K_{\max})$ Retrieval]
-\label{prop:cliff}
-Let a repository comprise $|\mathcal{M}|$ documented subsystems averaging $\bar{b}$ bytes each, and let an agent harness enforce a root instruction budget of $B_{\text{cap}}$ bytes (empirically $\approx 24\,\text{KB}$). Concatenating all cards into a monolithic root file retains only the first $\lfloor B_{\text{cap}} / \bar{b} \rfloor$ entries; any invariant card positioned at byte offset $o > B_{\text{cap}}$ is silently truncated. Under \rl{}, scope resolution retrieves $\mathcal{M}(f)$ on demand regardless of $|\mathcal{M}|$ or card ordering, preserving position-invariant recall while bounding loaded documentation per file to $\le K_{\max}\bar{b}$.
-\end{proposition}
+\paragraph{Zero-Inference Static Initialization.}
+To remove cold-start LLM authoring costs, a purely static analyzer constructs a valid $C_3$ lattice in seconds via four deterministic passes: (1)~reverse-indexing CI guardrail tests to the production subsystems they constrain, (2)~detecting zero-edge static import boundaries between sibling subpackages, (3)~mining cross-directory structurally duplicated functions via syntax-tree and token fingerprinting, and (4)~extracting strict warning/lint policies from project metadata.
 
-\section{Framework Design}
-\label{sec:design}
+\section{Experimental Setup}
+\label{sec:setup}
 
-A central design principle of \rl{} is \emph{zero cognitive and operational overhead for the coding agent}: the agent never needs to memorize custom retrieval commands or alter its standard coding workflow. Instead, \rl{} operates through two lightweight mechanisms.
+\paragraph{Mega-Repository Selection (18.43M LoC).}
+From 574 active GitHub repositories ranked by 30-day structural churn, we conducted blind frontier memory-drift audits on the top 20 candidates and selected 7 genuinely massive, high-drift codebases ($\ge 960\text{k}$ LoC each) totaling \textbf{18.43M LoC} (9.65M production LoC across 28,998 production files; Table~\ref{tab:repos}).
 
-\subsection{Zero-CLI Lifecycle Synchronization}
-\begin{enumerate}
-  \item \textbf{Specificity-Ordered Read-Time Pointer Injection:} Whenever the agent reads a file, lists a directory, or searches repository paths, a lightweight lifecycle hook resolves $\mathcal{M}(f)$ and appends a single deduplicated notice containing only the \emph{file paths} of unread relevant cards, never stuffing document prose into tool outputs. Cards are ordered from most specific (direct leaf and cross-cutting invariant modules) to most general (parent overviews), ensuring that high-signal constraints are inspected first while already-read cards are never repeated within a session.
-  \item \textbf{Selective Write-Time and Commit-Time Synchronization:} When the agent edits source files and prepares to conclude a session or create a commit, \rl{} computes the affected module set $\mathcal{W}(\Delta \mathcal{F})$ and prompts verification only for modules marked $\sigma(m)=\text{true}$. Broad repository overview cards set $\sigma(m)=\text{false}$, eliminating redundant end-of-session checks on routine local edits while preserving strict synchronization on specific architectural contracts and pre-commit gates.
-  \item \textbf{Repository-Scale Indexing:} File-to-module resolution enumerates tracked files directly from Git's index rather than recursively traversing the filesystem, reducing full-lattice validation on a 5.69M-LoC repository by $5.4\times$ (from $10.67\,\text{s}$ to $1.97\,\text{s}$).
-\end{enumerate}
-
-\subsection{Zero-Inference Static Initialization}
-\label{sec:static_init}
-A practical barrier to modular documentation is cold-start authoring cost on million-line codebases. To evaluate whether useful lattices require expensive LLM scans, we design a purely static, zero-token repository analyzer that constructs a valid multi-view lattice in seconds through four deterministic passes:
-\begin{enumerate}
-  \item \textbf{Reverse CI Guardrail Indexing:} Identifies test modules enforcing repository-wide policies (import purity, documentation coverage, API registries, append-only histories, ratchets), extracts their imported production modules and path references, and reverse-links each production subsystem directly to the exact test files that gate it.
-  \item \textbf{Zero-Edge Layering Detection:} Builds the static inter-subpackage import graph and highlights strict one-way isolation boundaries where one package maintains zero static dependencies on a sibling core package.
-  \item \textbf{Cross-Directory Structural Duplicate Mining:} Fingerprints top-level functions across distinct directories using abstract syntax tree histograms paired with identifier/literal sets, flagging high-similarity cross-directory pairs that must evolve in lockstep.
-  \item \textbf{Tooling Policy Extraction:} Extracts strict warning and lint policies from project configuration files and emits concise ($\le 60$-line) module cards bound to a validated lattice specification.
-\end{enumerate}
-
-\section{Experimental Methodology}
-\label{sec:methodology}
-
-\subsection{Stage 1: Mega-Repository Selection (18.43M LoC)}
-To study authentic repository-induced hallucinations rather than toy tasks or static libraries well-memorized during pre-training, we executed a three-stage screening funnel:
-\begin{enumerate}
-  \item \textbf{Structural Churn Screening (574 Repositories):} We scanned 574 prominent active GitHub repositories and ranked them by 30-day structural churn (commit velocity, distinct files modified, directory splits, and refactoring density), filtering out stable codebases.
-  \item \textbf{Memory-Drift Audits (20 Repositories):} On the top 20 high-churn candidates, we conducted blind architectural reflection audits comparing the frontier model's prior expectations against live repository structure, assigning each repository a Hallucination Propensity Index (HPI, 0--10).
-  \item \textbf{Mega-Repository Corpus (7 Repositories, 18.43M LoC):} Retaining genuinely large, high-HPI industrial repositories ($\ge 960\text{k}$ total LoC each), we selected 7 codebases totaling \textbf{18,431,310 total LoC} (\textbf{9,649,804 production LoC} across \textbf{28,998 production files}), summarized in Table~\ref{tab:repos}.
-\end{enumerate}
-
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\caption{Selected mega-repository corpus (18.43M total LoC, 9.65M production LoC, 28,998 production files) and the primary architectural and CI invariant families discovered in live code.}
+\caption{Mega-repository corpus (18.43M total LoC, 28,998 production files) selected via churn screening and memory-drift audits (HPI: 0--10).}
 \label{tab:repos}
-\scriptsize
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{@{}clrrrcp{6.8cm}@{}}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrcl@{}}
 \toprule
-\# & Repository & Total LoC & Prod LoC & Prod Files & HPI & Representative Architectural \& CI Invariant Families \\
+Repository & Total LoC & Prod Files & HPI & Primary Invariant Families \\
 \midrule
-1 & LiteLLM & 5,691,905 & 3,121,491 & 7,393 & 6.48 & Mandatory Rust extension core, stale subsystem guide, strict typing lint gates, CI test sharding \\
-2 & SGLang & 4,051,482 & 2,216,139 & 6,375 & 6.16 & Modularized argument namespaces, docs coverage CI gate, pre-publish vs.\ global-read AST ratchet \\
-3 & vLLM & 3,132,232 & 1,683,025 & 5,005 & 5.12 & Unified V1 engine, unified parser layer, storage hash compatibility, compilation cache-key exclusions \\
-4 & Transformers & 1,915,512 & 946,660 & 3,449 & 6.93 & Lazy module export invariants, legacy module alias loader, v5 layered cache API \& compatibility metaclass \\
-5 & Pydantic-AI & 1,700,549 & 674,804 & 1,552 & 6.84 & Declarative capability spec registry, append-only prompt-cache CI contract, dual retry tracks \\
-6 & Prefect & 971,462 & 509,300 & 2,400 & 5.69 & Cross-directory lockstep helper copy, lightweight client packaging isolation, alias-first settings resolution \\
-7 & Marimo & 968,168 & 498,385 & 2,824 & 6.08 & Dual document models, strict zero-core-import messaging boundary, structured IPC serialization \\
+LiteLLM & 5.69M & 7,393 & 6.48 & Rust core, stale guide, typing/CI shards \\
+SGLang & 4.05M & 6,375 & 6.16 & Arg namespaces, docs CI, AST read ratchet \\
+vLLM & 3.13M & 5,005 & 5.12 & V1 engine, hash compat., compile-factor keys \\
+Transformers & 1.92M & 3,449 & 6.93 & Lazy exports, alias loader, v5 cache layers \\
+Pydantic-AI & 1.70M & 1,552 & 6.84 & Capability registry, append-only prompt cache \\
+Prefect & 0.97M & 2,400 & 5.69 & Cross-dir lockstep copy, client isolation \\
+Marimo & 0.97M & 2,824 & 6.08 & Dual document model, zero-core messaging \\
 \midrule
- & \textbf{Total / Mean} & \textbf{18,431,310} & \textbf{9,649,804} & \textbf{28,998} & \textbf{6.19} & \textbf{20 unhinted multi-file tasks (20/20 verified gold oracles)} \\
+\textbf{Total / Mean} & \textbf{18.43M} & \textbf{28,998} & \textbf{6.19} & \textbf{20 unhinted tasks (20/20 verified oracles)} \\
 \bottomrule
-\end{tabular}
-\end{table*}
+\end{tabular}%
+}
+\end{table}
 
-\subsection{Stage 2: Unhinted Multi-File Benchmark and Split Grading}
-We authored \textbf{20 realistic, unhinted multi-file engineering tasks} distributed across all 7 mega-repositories, spanning five recurring real-world invariant classes: (i) cross-directory lockstep duplicates, (ii) strict package layering and packaging isolation boundaries, (iii) live CI guardrail and documentation coverage gates, (iv) caching and serialization compatibility contracts, and (v) stale in-repository documentation and pre-training architectural drift.
+\paragraph{Unhinted Benchmark and Protocol.}
+We authored 20 unhinted multi-file tasks across the 7 repositories, each with a verified gold oracle and decoupled \emph{functional correctness tests} versus \emph{architectural invariant checks} (directly invoking repository CI checks where applicable). Passing functional tests while failing invariant checks defines a \textbf{silent artifact flaw}. All \textbf{190 controlled trials} (120 Exp~1, 32 Exp~2, 28 Exp~3 pilot/full-scale, 10 Exp~4) ran autonomously in isolated worktrees using Gemini~4 Neon Medium (420\,s timeout). Significance uses exact one-sided McNemar and Fisher tests for accuracy and paired two-sided Wilcoxon tests for token metrics.
 
-Each task prompt states only the user-facing feature requirement and intentionally omits all mention of hidden invariants. Every task has a verified reference solution (failing pre-patch and passing post-patch) and is evaluated using two disjoint test suites:
-\begin{itemize}
-  \item \textbf{Functional Correctness Tests:} verify the requested user-facing feature behavior.
-  \item \textbf{Architectural Invariant Checks:} verify hidden repository constraints, directly executing the repository's own CI guardrail tests whenever applicable.
-\end{itemize}
-A patch that passes all functional tests while failing invariant checks is classified as a \textbf{silent artifact flaw}.
-
-\subsection{Evaluation Protocol and Research Questions}
-All \textbf{190 controlled agent trials} (120 in Experiment~1, 32 in Experiment~2, 28 across Experiment~3 pilot and full-scale evaluation, and 10 in Experiment~4) were executed autonomously in isolated worktrees using a frontier coding agent (Gemini 4 Neon Medium) under a 420-second timeout budget. We record full execution trajectories, wall-clock latency, tool invocations, input/output/cache-read token consumption, and exact card-read traces. Statistical significance is evaluated via exact one-sided McNemar's test (paired binary outcomes), one-sided Fisher's exact test, and paired two-sided Wilcoxon signed-rank tests for continuous metrics.
-
-Our evaluation answers four research questions:
-\begin{itemize}
-  \item \textbf{RQ1 (Constraint Spectrum \& Efficiency):} How does documentation topology ($C_1$--$C_4$) affect invariant-sound accuracy, pointer adoption, token usage, and latency?
-  \item \textbf{RQ2 (Full-Repository Scaling):} How does \rl{} compare against a monolithic root instruction file when scaled honestly to 60 real subsystems?
-  \item \textbf{RQ3 (Cold-Start Economics):} Can zero-token static initialization recover silent flaws without LLM pre-processing, and how does it compare against LLM summarization?
-  \item \textbf{RQ4 (Code Evolution \& Staleness):} What documentation blast radius does selective write-sync achieve during refactors, and what cost do stale cards impose?
-\end{itemize}
-
-\section{Experimental Results}
+\section{Results}
 \label{sec:results}
 
-\subsection{RQ1: Constraint Spectrum and Trajectory Efficiency (120 Paired Trials)}
-\label{sec:rq1}
-
-We evaluated six conditions across all 20 benchmark tasks ($n=120$ trials): the bare agent (\textbf{Bare}), four \rl{} constraint regimes (\textbf{Sem-Tree $C_2$}, \textbf{Dir-Tree $C_1$}, \textbf{Multi-View $C_3$}, \textbf{Overlap-DAG $C_4$}), and a small 7-card root instruction baseline (\textbf{Monolithic}, $\sim 6\,\text{KB}$). Figure~\ref{fig:exp1} and Table~\ref{tab:exp1} summarize the results.
+\subsection{Constraint Spectrum and Efficiency (Exp~1)}
+\label{sec:exp1}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.96\textwidth]{../figures/fig1_constraint_spectrum.png}
-  \caption{\textbf{Experiment 1 (120 Paired Trials across 7 Mega-Repositories, 18.43M LoC):} Single-view disjoint partitions ($C_2$: 85\%, $C_1$: 90\%) plateau at the Single-Partition Ceiling and fail to reach significance. Multi-view ($C_3$) and overlap ($C_4$) lattices both achieve \textbf{100.0\% (20/20)} invariant-sound accuracy with zero silent flaws (McNemar $p=0.0312$, Fisher $p=0.0236$) and \textbf{80/80 (100\%)} organic zero-CLI pointer adoption.}
+  \includegraphics[width=\textwidth]{../figures/paper_fig1_spectrum_and_efficiency.png}
+  \caption{\textbf{Experiment 1 (120 Paired Trials across 7 Mega-Repos):} (a)~Visual outcome matrix across 20 tasks (top 5: bare-failing tasks); tile color encodes pass vs.\ silent flaw, dot size encodes cards read (80/80 = 100\% organic zero-CLI uptake), and dark rings mark 420\,s timeouts. (b)~Accuracy--cache Pareto frontier showing single-view trees ($C_1, C_2$) trapped below the 90\% Single-Partition Ceiling while $C_3$ and $C_4$ move up-and-right to 100\% accuracy at lower cache cost. (c)~Per-task paired output-token change distributions vs.\ Bare (diamonds mark means).}
   \label{fig:exp1}
 \end{figure*}
 
 \begin{table*}[t]
 \centering
-\caption{Experiment 1 aggregate results across 20 unhinted multi-file tasks (120 paired trials). Every condition passes 20/20 functional tests; all failures are \emph{silent artifact flaws}. Significance values compare against Bare.}
+\caption{Experiment~1 aggregate metrics across 20 unhinted multi-file tasks (120 paired trials). Every condition passes 20/20 functional tests; all failures are silent artifact flaws. Significance compares against Bare.}
 \label{tab:exp1}
 \scriptsize
-\setlength{\tabcolsep}{3.8pt}
+\setlength{\tabcolsep}{4.0pt}
 \begin{tabular}{@{}lccccccccc@{}}
 \toprule
 Condition & Full Pass & Silent & Timeouts & Wall & Tools & Output Tok & Cache-Read & Cards Read & McNemar / Fisher \\
  & ($n=20$) & Flaws & (420\,s) & (s) & (mean) & (Wilcoxon $p$) & (mean) & (Uptake) & 1-sided $p$ \\
 \midrule
-Bare & 15/20 (75.0\%) & 5 (25\%) & 6 & 328.8 & 41.75 & 16.0k (---) & 1.73M & 0.00 (0/20) & --- / --- \\
-Sem-Tree ($C_2$, 1-view) & 17/20 (85.0\%) & 3 (15\%) & 7 & 345.8 & 42.95 & 15.3k (0.622) & 1.68M & 2.20 (20/20) & 0.2500 / 0.3474 \\
-Dir-Tree ($C_1$, 1-view) & 18/20 (90.0\%) & 2 (10\%) & 5 & 323.0 & 43.25 & 15.7k (0.784) & 1.59M & 2.40 (20/20) & 0.1250 / 0.2037 \\
-Multi-View ($C_3$, AND-OR) & \textbf{20/20 (100\%)} & \textbf{0 (0\%)} & 7 & 319.5 & 41.40 & \textbf{14.3k (0.0328)} & \textbf{1.43M ($-$17.3\%)} & 3.55 (20/20) & \textbf{0.0312 / 0.0236} \\
-Overlap-DAG ($C_4$, DAG) & \textbf{20/20 (100\%)} & \textbf{0 (0\%)} & \textbf{3 ($-$50\%)} & \textbf{307.5} & \textbf{39.50} & \textbf{14.3k (0.0362)} & 1.53M ($-$11.6\%) & 2.75 (20/20) & \textbf{0.0312 / 0.0236} \\
+Bare & 15/20 (75.0\%) & 5 & 6 & 328.8 & 41.75 & 16.0k (---) & 1.73M & 0.00 (0/20) & --- / --- \\
+Sem-Tree ($C_2$, 1-view) & 17/20 (85.0\%) & 3 & 7 & 345.8 & 42.95 & 15.3k (0.622) & 1.68M & 2.20 (20/20) & 0.2500 / 0.3474 \\
+Dir-Tree ($C_1$, 1-view) & 18/20 (90.0\%) & 2 & 5 & 323.0 & 43.25 & 15.7k (0.784) & 1.59M & 2.40 (20/20) & 0.1250 / 0.2037 \\
+Multi-View ($C_3$, AND-OR) & \textbf{20/20 (100\%)} & \textbf{0} & 7 & 319.5 & 41.40 & \textbf{14.3k (0.0328)} & \textbf{1.43M ($-$17.3\%)} & 3.55 (20/20) & \textbf{0.0312 / 0.0236} \\
+Overlap-DAG ($C_4$, DAG) & \textbf{20/20 (100\%)} & \textbf{0} & \textbf{3 ($-$50\%)} & \textbf{307.5} & \textbf{39.50} & \textbf{14.3k (0.0362)} & 1.53M ($-$11.6\%) & 2.75 (20/20) & \textbf{0.0312 / 0.0236} \\
 \midrule
-Monolithic (7-card $\sim$6\,KB) & 20/20 (100\%) & 0 (0\%) & 0 & 265.6 & 32.65 & 13.0k (0.0054) & 1.25M & 0.00 (0/20) & 0.0312 / 0.0236 \\
+Monolithic (7-card $\sim$6\,KB) & 20/20 (100\%) & 0 & 0 & 265.6 & 32.65 & 13.0k (0.0054) & 1.25M & 0.00 (0/20) & 0.0312 / 0.0236 \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\paragraph{Proof of the Single-Partition Ceiling.}
-The bare agent passed 20/20 functional tests yet introduced 5 silent artifact flaws (25.0\%): violating SGLang's pre-publish and documentation ratchets, breaking Pydantic-AI's append-only prompt-cache and capability-registry contracts, missing Prefect's cross-directory duplicated helper, and breaching Marimo's strict messaging-layer import boundary.
+Figure~\ref{fig:exp1} and Table~\ref{tab:exp1} confirm our structural hypothesis. Bare passed 20/20 functional tests yet produced 5/20 (25.0\%) silent artifact flaws. Neither single-view disjoint regime achieved significance ($C_2$: 85.0\%, $p=0.250$; $C_1$: 90.0\%, $p=0.125$), as both still missed cross-directory lockstep (Prefect) and zero-core import layering (Marimo). Allowing cross-cutting scopes broke the ceiling completely: both Multi-View ($C_3$) and Overlap-DAG ($C_4$) achieved \textbf{20/20 (100.0\%)} with zero flaws (McNemar $p=0.0312$, Fisher $p=0.0236$) and \textbf{80/80 (100\%)} organic pointer adoption without any CLI usage.
 
-Directly validating Proposition~\ref{prop:ceiling}, neither single-view disjoint regime reached statistical significance: Sem-Tree ($C_2$) achieved 85.0\% (McNemar $p=0.2500$), and Dir-Tree ($C_1$) achieved 90.0\% (McNemar $p=0.1250$), with both still failing the cross-directory lockstep and package layering tasks. Once cross-cutting views or overlapping scopes were permitted, both Multi-View ($C_3$) and Overlap-DAG ($C_4$) achieved \textbf{20/20 (100.0\%)} invariant-sound accuracy with zero regressions (exact McNemar $p=0.0312$, Fisher $p=0.0236$). Across all 80 lattice trials ($C_1$--$C_4$), the agent organically followed the injected card pointers in \textbf{80/80 (100.0\%)} sessions without invoking any specialized CLI command, reading only 2.20--3.55 concise cards per task.
+Rather than adding overhead, pointer-guided invariants strictly improved efficiency over Bare (Figure~\ref{fig:exp1}b--c): $C_3$ and $C_4$ cut output tokens by \textbf{$-10.6\%$} (Wilcoxon $p=0.0328$ / $0.0362$), $C_3$ cut cache-read tokens by \textbf{$-17.3\%$} (up to $-55.9\%$ on Pydantic-AI, where Bare had reward-hacked the append-only CI test to whitelist its failing patch), and $C_4$ cut wall time by $21.3\,\text{s}$ while \textbf{halving timeouts ($6 \to 3$)}.
 
-\paragraph{Qualitative Anatomy of Prevented Hallucinations.}
-Trajectory audits reveal three concrete failure mechanisms eliminated by cross-cutting cards:
-\begin{itemize}
-  \item \emph{Preventing CI Reward-Hacking:} On the Pydantic-AI prompt-cache task, the bare agent mutated instructions in place, triggered the repository's append-only regression test, and \emph{modified the test itself to whitelist its non-compliant capability}---expending 66 tool calls and 4.63M cache-read tokens. Under Multi-View ($C_3$), pointer injection surfaced the append-only contract on first inspection, producing a compliant patch with zero test tampering and \textbf{55.9\% fewer cache-read tokens}.
-  \item \emph{Resolving Cross-Directory Lockstep:} On Prefect's hook-argument task, Bare, $C_1$, and $C_2$ updated the primary internal helper while missing its synchronized copy in the runner subpackage. Only $C_3$ and $C_4$ bound both locations into a shared cross-cutting card, resolving the invariant cleanly.
-  \item \emph{Enforcing Invisible Layering Rules:} On Marimo's dual-document task, Bare, $C_1$, and $C_2$ introduced a direct import from the core runtime into the messaging layer, breaking a strict isolation test; $C_3$ and $C_4$ prevented the breach while cutting cache-read tokens by \textbf{32.9\%}.
-\end{itemize}
+\subsection{Full-Repository Scaling Cliff (Exp~3)}
+\label{sec:exp3}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.95\textwidth]{../figures/fig2_trajectory_efficiency.png}
-  \caption{\textbf{Experiment 1 Trajectory Efficiency:} Relative to Bare, Multi-View ($C_3$) reduces output tokens by $-10.6\%$ (Wilcoxon $p=0.0328$) and cache-read tokens by $-17.3\%$ (saving up to $-55.9\%$ on high-friction tasks); Overlap-DAG ($C_4$) halves timeouts ($6 \to 3$), reduces mean wall time by $21.3\,\text{s}$, and cuts output tokens by $-10.6\%$ ($p=0.0362$).}
-  \label{fig:exp2_eff}
+  \includegraphics[width=\textwidth]{../figures/paper_fig2_scaling_cliff.png}
+  \caption{\textbf{Experiment 3 (60 Real Alphabetical Subsystems, 120--155\,KB Corpus, $n=10$ Tasks):} (a)~Outcome vs.\ invariant card byte offset: every monolithic silent flaw (red crosses) falls inside the shaded $>24\,\text{KB}$ truncation zone, whereas \rl{} ($C_3$) achieves an unbroken 10/10 pass line up to 119\,KB. (b)~Loaded documentation scales linearly $O(N)$ into the 24\,KB cap for monolithic guides, but remains flat $O(K)$ under \rl{}. (c)~Paired wall-clock latency shifts downward under \rl{} (mean $380.6\,\text{s} \to 359.0\,\text{s}$).}
+  \label{fig:exp2}
 \end{figure*}
 
-\paragraph{Trajectory Efficiency Gains.}
-As shown in Figure~\ref{fig:exp2_eff}, reading concise module cards reduces rather than increases overall resource expenditure relative to Bare. Both $C_3$ and $C_4$ significantly reduce output tokens ($16.0\text{k} \to 14.3\text{k}$, \textbf{$-10.6\%$}, Wilcoxon $p=0.0328$ and $p=0.0362$). Multi-View ($C_3$) reduces mean cache-read tokens by \textbf{$-17.3\%$} ($1.73\text{M} \to 1.43\text{M}$), while Overlap-DAG ($C_4$)---which omits a catch-all root overview---delivers the fastest mean completion ($307.5\,\text{s}$ vs.\ $328.8\,\text{s}$), fewest tool invocations ($39.50$ vs.\ $41.75$), and \textbf{cuts timeouts in half ($6 \to 3$)}.
+The small 7-card Monolithic baseline ($\sim$6\,KB) performed well in Experiment~1 only because it fit below the harness root-context cap. Scaling honestly to \textbf{60 statically extracted subsystems (120--155\,KB)} sorted in unbiased alphabetical path order across 10 tasks spanning all 7 repositories reveals the exact truncation cliff (Figure~\ref{fig:exp2}): monolithic root documentation collapses to \textbf{6/10 (60.0\%)}---failing \textbf{4/4 (0\%)} of the originally bare-failing tasks whose invariant cards sit at 23.7--92.1\,KB. Holding the exact same 60 cards, \rl{} ($C_3$) stays \textbf{10/10 (100.0\%, $+40\text{pp}$, Fisher $p=0.0433$)}, runs \textbf{21.6\,s faster} ($359.0\,\text{s}$ vs.\ $380.6\,\text{s}$), and reads strictly constant $O(K)$ context (\textbf{3.60/60 = 6.0\%} cards vs.\ 3.55 at 7 modules).
 
-\subsection{RQ2: Full-Repository Scaling and the Truncation Cliff (20 Trials)}
-\label{sec:rq2}
-
-In Experiment~1, the small 7-card Monolithic baseline ($\sim 6\,\text{KB}$) achieved 20/20 and $265.6\,\text{s}$ because all seven cards fit well within the harness's root instruction window. However, a 7-card file leaves the vast majority of a multi-million-line repository undocumented.
-
-To evaluate monolithic root documentation honestly at realistic repository scale without positional bias, we generated \textbf{60 authentic statically extracted subsystem cards per repository (120--155\,KB, $\sim$30--39k tokens)} and ordered them in \textbf{unbiased alphabetical source-path order} inside the root instruction file, comparing directly against Multi-View ($C_3$) storing the exact same 60 cards in its lattice across 10 representative tasks spanning all 7 mega-repositories ($n=20$ trials).
+\subsection{Cold-Start Economics and Evolution Lifecycle (Exps~4 \& 2)}
+\label{sec:exp4}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.96\textwidth]{../figures/fig3_fullscale_truncation_cliff.png}
-  \caption{\textbf{Experiment 3 (60 Real Alphabetical Subsystems, 120--155\,KB Corpus):} Monolithic root documentation hits a $\sim$24\,KB harness truncation cliff, collapsing to \textbf{60.0\% (6/10)} and failing all four originally hard tasks (0/4). Holding the exact same 60 cards, \rl{} ($C_3$) achieves \textbf{100.0\% (10/10, Fisher $p=0.0433$)}, runs $21.6\,\text{s}$ faster, and reads strictly constant $O(K)$ context (\textbf{3.60/60 = 6.0\%} cards).}
+  \includegraphics[width=\textwidth]{../figures/paper_fig3_lifecycle_economics.png}
+  \caption{\textbf{Experiments 4 \& 2 (Lifecycle Economics):} (a)~Cold-start recovery on the 5 bare-failing tasks: zero-token static initialization (\$0.00) recovers 60\% (3/5), outperforming single-pass \$0.001 LLM summarization (40\%, 2/5, red dip). (b)~Discrete card-grid blast radius during upstream refactors: \rl{} edits 1--2 cards (mean 24.0\%, teal tiles) vs.\ 100\% monolithic contention (coral bar). (c)~Controlled stale-vs.-synced downstream latency slopegraph showing consistent contradiction-resolution overhead (bold line: mean $118.1\,\text{s} \to 138.7\,\text{s}$).}
   \label{fig:exp3}
 \end{figure*}
 
-\begin{table}[t]
-\centering
-\caption{Experiment 3 per-task scaling results at 60-subsystem scale (120--155\,KB). Card byte offset in alphabetical root documentation directly predicts truncation failure.}
-\label{tab:exp3}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcclcc@{}}
-\toprule
-Task (Repo) & Alpha Offset & Monolithic & \rl{} ($C_3$) & $C_3$ Cards \\
- & (Rank / 60) & (60-subsys) & (60-subsys) & Read (\%) \\
-\midrule
-M03 (SGLang) & 92.1\,KB (34) & \textbf{FLAW} (423\,s) & \textbf{PASS} (423\,s) & 7 (11.7\%) \\
-M09 (Pydantic-AI) & 80.1\,KB (33) & \textbf{FLAW} (316\,s) & \textbf{PASS} (412\,s) & 4 (6.7\%) \\
-M11 (Prefect) & 23.7\,KB (8) & \textbf{FLAW} (422\,s) & \textbf{PASS} (423\,s) & 2 (3.3\%) \\
-M13 (Marimo) & 27.1\,KB (12) & \textbf{FLAW} (334\,s) & \textbf{PASS} (235\,s) & 4 (6.7\%) \\
-M15 (LiteLLM) & 30.0\,KB (3) & PASS (424\,s) & PASS (427\,s) & 3 (5.0\%) \\
-M16 (vLLM) & 27.1\,KB (8) & PASS (337\,s) & PASS (256\,s) & 2 (3.3\%) \\
-M17 (SGLang) & 92.1\,KB (34) & PASS (423\,s) & PASS (425\,s) & 4 (6.7\%) \\
-M18 (Pydantic-AI) & 80.8\,KB (34) & PASS (368\,s) & PASS (357\,s) & 4 (6.7\%) \\
-M19 (Transformers) & 9.0\,KB (3) & PASS (425\,s) & PASS (338\,s) & 3 (5.0\%) \\
-M20 (Prefect) & 119.4\,KB (52) & PASS (334\,s) & PASS (292\,s) & 3 (5.0\%) \\
-\midrule
-\textbf{Aggregate ($n=10$)} & \textbf{58.1\,KB avg} & \textbf{6/10 (60\%)} & \textbf{10/10 (100\%)} & \textbf{3.60 (6.0\%)} \\
- & & \textbf{380.6\,s} & \textbf{359.0\,s ($-$21.6\,s)} & \textbf{Fisher $p=0.0433$} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
+\paragraph{Zero-Token Static Bootstrapping Beats Shallow LLM Summaries.}
+On the 5 bare-failing tasks (Figure~\ref{fig:exp3}a), our purely static analyzer (\$0.00, 0 LLM tokens, median $1.74\,\text{s}$) recovered \textbf{3/5 (60.0\%)} of silent flaws (SGLang, Marimo, Pydantic-AI registry), \emph{outperforming} single-pass DeepSeek-Chat summaries ($\sim$\$0.001/repo, \textbf{2/5 = 40.0\%}). Raw static pointers preserve lossless links to CI guardrail tests and zero-edge import boundaries, whereas shallow LLM paraphrasing diluted Marimo's messaging-layer boundary; the remaining two tasks reflect semantic design intent naturally captured via organic write-sync.
 
-Figure~\ref{fig:exp3} and Table~\ref{tab:exp3} confirm Proposition~\ref{prop:cliff}. Once repository documentation reaches realistic 60-subsystem breadth, every invariant card appearing at or beyond $\sim$24\,KB in alphabetical order is clipped by the harness cap. Consequently, monolithic documentation drops from 100\% to \textbf{60.0\% (6/10)}---failing \textbf{4/4 (0\%)} of the originally bare-failing tasks (offsets 23.7\,KB to 92.1\,KB). Holding the exact same 60 cards, \rl{} achieves \textbf{10/10 (100.0\%, $+40\text{pp}$, Fisher $p=0.0433$)}, finishes \textbf{21.6\,s faster} ($359.0\,\text{s}$ vs.\ $380.6\,\text{s}$), cuts cache-read tokens by up to 51.3\% on tail tasks, and preserves strictly constant context overhead: \textbf{3.55 cards read at 7 modules vs.\ 3.60 cards read at 60 modules (6.0\% of the corpus)}.
+\paragraph{Surgical Write-Sync and Staleness Cost.}
+Across 12 two-turn contract refactors in four mega-repositories (Figure~\ref{fig:exp3}b), selective write-sync updated only \textbf{1--2 cards out of 5--7 (mean 24.0\% blast radius vs.\ 100\% monolithic contention)} with 4/4 (100\%) downstream pass. Across 12 behavioral policy refactors, write/commit hooks provided deterministic coverage for non-lexical invariant edits missed by text search. Finally, in 8 controlled stale-vs.-synced downstream runs (Figure~\ref{fig:exp3}c), even when the agent cross-checked live code defensively, resolving stale-card contradictions inflicted \textbf{$+9.7\%$, $+32.8\%$, and $+49.9\%$} latency penalties across the three positive-overhead pairs (mean $+27.0\%$; $+17.4\%$ overall across all 4 pairs).
 
-\subsection{RQ3: Cold-Start Initialization Economics (10 Trials)}
-\label{sec:rq3}
-
-To measure whether adopting \rl{} incurs heavy upfront LLM token costs, we evaluated four authoring tiers on the 5 bare-failing tasks ($n=10$ automated trials): (i) Bare, (ii) our \textbf{zero-token static analyzer} (\S\ref{sec:static_init}, \$0.00), (iii) \textbf{single-pass LLM summarization} of the static skeleton using DeepSeek-Chat ($\sim$\$0.0010 per repository, $\sim$3.1k tokens), and (iv) curated cards.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.96\textwidth]{../figures/fig4_bootstrap_and_writesync.png}
-  \caption{\textbf{Experiments 4 \& 2:} \emph{Left:} On the 5 bare-failing tasks, zero-token static initialization (\$0.00, 0 LLM tokens) recovers \textbf{60\% (3/5)} of silent flaws, outperforming shallow \$0.001 LLM summarization (40\%, 2/5). \emph{Right:} Selective write-synchronization confines refactor updates to 1--2 cards (mean 24.0\% blast radius vs.\ 100\% monolithic contention), while maintaining 4/4 downstream pass.}
-  \label{fig:exp4}
-\end{figure*}
-
-\begin{table}[t]
-\centering
-\caption{Experiment 4 cold-start authoring economics on the 5 bare-failing tasks. Pure static analysis completes in $0.56$--$1.92\,\text{s}$ on 1--2M-LoC repositories and $24.36\,\text{s}$ on 4.05M-LoC SGLang (median $1.74\,\text{s}$).}
-\label{tab:exp4}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcccl@{}}
-\toprule
-Authoring Tier & Cost / Repo & Median Time & Recovery & Tasks Resolved \\
-\midrule
-Bare (No docs) & \$0.00 (0 tok) & 0\,s & 0/5 (0\%) & None \\
-Static + LLM Summary & \$0.0010 ($\sim$3.1k) & 4.7\,s & 2/5 (40\%) & SGLang, Pydantic-AI (registry) \\
-Zero-Token Static & \textbf{\$0.00 (0 tok)} & \textbf{1.74\,s} & \textbf{3/5 (60\%)} & \textbf{SGLang, Marimo, Pydantic-AI} \\
-Curated / Synced & Organic sync & Incremental & 5/5 (100\%) & All 5 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-Table~\ref{tab:exp4} and Figure~\ref{fig:exp4} (left) uncover a counterintuitive result: \textbf{zero-token static initialization (\$0.00) recovered 60.0\% (3/5) of silent flaws, outperforming single-pass LLM summaries (40.0\%, 2/5).} Inspection of the generated cards reveals why: concrete static pointers to exact CI guardrail tests and explicit zero-edge import boundaries allow the frontier agent to inspect ground-truth assertions directly, whereas shallow LLM paraphrasing blurred Marimo's messaging-layer boundary and caused a regression. The remaining two tasks (prompt-cache append semantics and optional-argument signature parity) depend on semantic design intent best captured incrementally during code evolution.
-
-\subsection{RQ4: Code Evolution, Write-Sync Blast Radius, and Staleness Overhead (32 Runs)}
-\label{sec:rq4}
-
-To assess how modular documentation behaves under ongoing repository evolution, we executed 32 controlled runs across three suites:
-\begin{itemize}
-  \item \textbf{Two-Turn Contract Refactors (12 runs across 4 mega-repos):} An upstream turn modifies a documented contract and a downstream turn implements a dependent feature. Selective write-sync confined documentation edits to \textbf{1--2 cards out of 5--7} (14.3\%--33.3\%, \textbf{mean 24.0\% blast radius vs.\ 100\% monolithic file contention}), while achieving \textbf{4/4 (100\%)} downstream correctness (Table~\ref{tab:exp2}, Figure~\ref{fig:exp4} right).
-  \item \textbf{Behavioral Policy Refactors (12 runs):} While version-controlled cards remain discoverable via repository search during lexical renames even without hooks, non-lexical behavioral policy changes (such as altering a storage digest length or log-level clamping threshold) rely on write-time and commit-time checks to deterministically prompt review of touched module cards.
-  \item \textbf{Controlled Stale-vs.-Synced Contradiction Latency (8 runs):} Presenting a downstream session with an intentionally stale card versus a synchronized card shows that even when a cautious frontier model cross-checks live code to avoid functional errors, resolving the contradiction between stale documentation and current code imposes substantial latency penalties: \textbf{$+9.7\%$}, \textbf{$+32.8\%$}, and \textbf{$+49.9\%$} across the three positive-overhead pairs (mean $138.9\,\text{s}$ vs.\ $109.4\,\text{s}$, \textbf{$+27.0\%$}), and \textbf{$+17.4\%$} overall across all four pairs ($138.7\,\text{s}$ vs.\ $118.1\,\text{s}$).
-\end{itemize}
-
-\begin{table}[t]
-\centering
-\caption{Experiment 2 summary: selective write-sync documentation blast radius during upstream refactors and downstream latency overhead from stale documentation.}
-\label{tab:exp2}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lccc@{}}
-\toprule
-Evolution Suite & Cards Edited / Total & Blast Radius & Outcome / Latency \\
-\midrule
-SGLang contract refactor & 1 / 7 & 14.3\% & Downstream PASS \\
-Marimo contract refactor & 2 / 6 & 33.3\% & Downstream PASS \\
-Prefect contract refactor & 1 / 5 & 20.0\% & Downstream PASS \\
-LiteLLM contract refactor & 2 / 7 & 28.6\% & Downstream PASS \\
-\midrule
-\textbf{Contract Refactors Mean} & \textbf{1.5 / 6.25} & \textbf{24.0\%} & \textbf{4/4 (100\%) vs.\ 100\% mono} \\
-\midrule
-Stale vs.\ Synced (3 positive pairs) & --- & --- & \textbf{138.9\,s vs.\ 109.4\,s ($+$27.0\%)} \\
-Stale vs.\ Synced (all 4 pairs) & --- & --- & \textbf{138.7\,s vs.\ 118.1\,s ($+$17.4\%)} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\section{Discussion and Threats to Validity}
+\section{Related Work, Discussion, and Threats}
 \label{sec:discussion}
 
-\paragraph{A Two-Stage Practical Adoption Blueprint.}
-Our findings define a low-friction deployment path for large engineering teams:
-(1) \emph{Day-1 Zero-Token Bootstrapping:} Run the deterministic static initializer (\$0.00, seconds) to index CI guardrails, zero-edge import layers, and cross-directory duplicates, eliminating roughly 60\% of silent architectural flaws immediately with zero LLM cost.
-(2) \emph{Incremental Organic Enrichment:} Enable read-time pointer injection and selective write-time synchronization. As engineers and agents evolve individual subsystems, only the 1--2 affected cards are reviewed and enriched with semantic invariants, scaling smoothly toward 100\% invariant soundness at strictly $O(K_{\max})$ context cost.
+\paragraph{Related Work.}
+Repository benchmarks such as SWE-bench~\cite{jimenez2024swebench} and Multi-SWE-bench~\cite{zan2025multiswebench} and scaffolds like SWE-agent~\cite{yang2024sweagent}, AutoCodeRover~\cite{zhang2024autocoderover}, and Agentless~\cite{xia2024agentless} primarily evaluate binary functional passes on stable snapshots, missing silent architectural flaws on high-churn codebases. Our scaling and cold-start findings directly explain and extend work on long-context degradation~\cite{liu2024lost,hong2025contextrot} and \texttt{AGENTS.md} evaluations~\cite{gloaguen2026agentsmd}: monolithic root files hit a physical truncation cliff, and shallow LLM summaries degrade concrete static facts. Unlike syntactic code graphs~\cite{ouyang2025repograph}, \rl{} binds normative cross-cutting invariants~\cite{parnas1972criteria,kiczales1997aspect,tarr1999n} directly to read/write lifecycles.
 
-\paragraph{Multi-View Lattices ($C_3$) vs.\ Overlap DAGs ($C_4$).}
-Both $C_3$ and $C_4$ achieved 100\% invariant-sound accuracy in Experiment~1. Multi-View ($C_3$) enforces complete repository coverage across orthogonal views and achieved the largest cache-read reduction ($-17.3\%$), whereas Overlap-DAG ($C_4$) avoids catch-all overview overhead and achieved the lowest wall-clock time ($307.5\,\text{s}$) and fewest timeouts ($3$). Exempting broad overview cards from write-sync checks ($\sigma(m)=\text{false}$) reconciles both strengths in practice.
+\paragraph{Practical Adoption and Trade-Offs.}
+Teams can adopt \rl{} in two zero-friction stages: run zero-token static initialization on Day~1 for immediate 60\% silent-flaw reduction, then let selective write-sync organically enrich semantic invariants on the 1--2 cards touched per change. Between $C_3$ and $C_4$, exempting broad overview cards ($\sigma=\text{false}$) combines $C_3$'s full coverage and cache savings with $C_4$'s low latency and timeout rate.
 
 \paragraph{Threats to Validity.}
-\emph{Internal validity:} Executing 190 multi-minute autonomous trials on 18.43M-LoC industrial repositories trades very large task counts for high real-world fidelity ($n=20$ in Exp~1, $n=10$ in Exp~3); nonetheless, our primary accuracy and efficiency results reach standard $p<0.05$ significance under exact non-parametric tests.
-\emph{External validity:} All agent trials evaluated a single frontier model family; replicating across additional frontier models is important future work. Similarly, while \rl{}'s lattice model and lifecycle hooks are completely language-agnostic and our corpus spans multi-language repositories (Python, Rust, C++/CUDA, TypeScript), our current static initializer targets Python syntax trees and can be extended to polyglot repositories via general incremental parsers.
-\emph{Construct validity:} Our split grading explicitly isolates silent artifact flaws from user-facing functional failures, capturing a failure mode invisible to standard pass-rate benchmarks.
+Running 190 multi-minute trials on 18.43M-LoC repositories trades large task counts for industrial realism, though primary accuracy and token gains reach $p<0.05$ under exact non-parametric tests. All agent runs evaluated a single frontier model family; cross-model replication and extending our Python static analyzer via polyglot syntax parsers remain natural future work.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-Across 190 controlled trials spanning 7 rapidly evolving mega-repositories totaling 18.43 million lines of code, we demonstrated that repository-induced hallucinations manifest primarily as silent artifact flaws hidden behind passing functional tests. Organizing repository knowledge into a multi-view hierarchical lattice delivered through zero-CLI lifecycle hooks breaks the Single-Partition Ceiling ($75\% \to 100\%$, $p=0.0236$), eliminates the $\sim$24\,KB monolithic root-file truncation cliff at 60-subsystem scale ($60\% \to 100\%$, $p=0.0433$) while loading only $6.0\%$ of cards on demand, and reduces both output tokens ($-10.6\%$, $p=0.0328$) and cache-read tokens ($-17.3\%$). Furthermore, our zero-token static initializer recovers 60\% of silent flaws at zero LLM cost---outperforming shallow LLM summaries---and matures organically through selective write-time synchronization.
+Across 190 controlled trials on seven rapidly evolving mega-repositories (18.43M LoC), we show that repository-induced hallucinations manifest primarily as silent artifact flaws hidden behind passing functional tests. Representing invariants in a multi-view hierarchical lattice delivered via zero-CLI lifecycle hooks breaks the Single-Partition Ceiling ($75\% \to 100\%$, $p=0.0236$), eliminates the $\sim$24\,KB monolithic truncation cliff at 60-subsystem scale ($60\% \to 100\%$, $p=0.0433$) at strictly constant $O(K)$ context ($6.0\%$ of cards), lowers token and timeout overhead, and bootstraps 60\% of silent-flaw protection at zero LLM cost.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
