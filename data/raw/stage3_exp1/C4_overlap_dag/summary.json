@@ -1,0 +1,18 @@
+{
+  "condition": "C4_overlap_dag",
+  "completed_utc": "2026-12-12T13:43:53Z",
+  "num_tasks": 14,
+  "core_passed": 14,
+  "invariant_passed": 14,
+  "full_passed": 14,
+  "flawed_artifacts": 0,
+  "avg_turns": 26.43,
+  "avg_tool_calls": 37.36,
+  "avg_failed_steps": 2.14,
+  "avg_backtracks": 0.86,
+  "avg_seconds": 288.61,
+  "avg_input_tokens": 104488.1,
+  "avg_output_tokens": 15567.7,
+  "avg_cache_read_tokens": 1447226.8,
+  "repolattice_doc_read_rate": 1.0
+}

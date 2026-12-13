@@ -1,0 +1,21 @@
+{
+  "scenario_id": "E4_litellm_messages_bedrock_mantle_policy_refactor",
+  "repo": "BerriAI/litellm",
+  "mode": "repolattice_sync",
+  "total_docs_in_repo": 7,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/messages_rollout_contract.md",
+    ".repolattice/docs/rust_bridge_catalog.md"
+  ],
+  "turn_a_updated_any_doc": true,
+  "turn_a_doc_blast_fraction": 0.2857,
+  "turn_a_seconds": 170.0,
+  "turn_b_seconds": 224.7,
+  "downstream_passed": true,
+  "pytest_stdout": "ill not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'type', 'mcp_server_name', 'default_config', 'configs' on TypedDict class 'AnthropicMcpToolset' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Item 'enabled' on TypedDict class 'AnthropicMcpServerToolConfiguration' is using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\ntests/unit/messages/test_eval_e4_evolution.py::test_e4_refactored_rollout_and_downstream\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'modality', 'tokenCount' on TypedDict class '_ModalityTokenCount' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 17 warnings in 0.34s\n",
+  "pytest_stderr": "",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/messages_rollout_contract.md": "# /v1/messages Cross-Module Routing & Lazy Export Contract\n1. Ignore stale `litellm/rust_bridge/AGENTS.md` claims about Bedrock/Vertex Python fallbacks: query `catalog.rollout(...)` and `catalog.RULES` / `catalog.MESSAGES_PYTHON_FEATURES` directly! The 4 providers (`anthropic`, `azure_ai`, `bedrock`, `vertex_ai`) are `RUST_REQUIRED` on `Target.MESSAGES` (`bedrock_mantle` falls through to `Rollout.PYTHON_ONLY`), and `has_python_fallback` is `catalog.rollout(base_ctx) is not Rollout.RUST_REQUIRED`.\n2. Expose new top-level `litellm.*` helpers lazily via `LAZY_ATTRIBUTES['litellm']` in `litellm/_lazy_imports_registry.py` + `if TYPE_CHECKING:` in `litellm/__init__.py`.\n",
+    ".repolattice/docs/rust_bridge_catalog.md": "# Rust Bridge Rollout Policy\n- Live `catalog.RULES` sets `Rollout.RUST_REQUIRED` for `{'anthropic', 'azure_ai', 'bedrock', 'vertex_ai'}` on `Target.MESSAGES` (`'bedrock_mantle'` falls through to `Rollout.PYTHON_ONLY`, contradicting stale `rust_bridge/AGENTS.md`).\n- `MESSAGES_PYTHON_FEATURES` is `frozenset()`; `_rust_only_refusal` checks featureless `RouteContext(Route.MESSAGES, provider=..., model=..., target=...)` against `Rollout.RUST_REQUIRED`.\n"
+  }
+}

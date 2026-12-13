@@ -1,0 +1,128 @@
+diff --git a/docs/docs/advanced_features/server_arguments.mdx b/docs/docs/advanced_features/server_arguments.mdx
+index 2aa49c8d..2ea30fa9 100644
+--- a/docs/docs/advanced_features/server_arguments.mdx
++++ b/docs/docs/advanced_features/server_arguments.mdx
+@@ -966,6 +966,12 @@ Please consult the documentation below and [server_args.py](https://github.com/s
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>Exclude uvicorn access logs whose request path starts with any of these prefixes. Defaults to empty (disabled).</td>
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.02)"}}>`[]`</td>
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>List[str]</td>
++    </tr>
++        <tr>
++      <td style={{padding: "9px 12px", fontWeight: 500, backgroundColor: "rgba(255,255,255,0.02)"}}>`--quiet-third-party-loggers`</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>Additional third-party logger names to set to WARNING level during logger setup (in addition to 'httpx' and 'httpcore'). Defaults to empty.</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.02)"}}>`[]`</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>List[str]</td>
+     </tr>
+         <tr>
+       <td style={{padding: "9px 12px", fontWeight: 500, backgroundColor: "rgba(255,255,255,0.02)"}}>`--crash-dump-folder`</td>
+diff --git a/python/sglang/srt/arg_groups/field_order.py b/python/sglang/srt/arg_groups/field_order.py
+index f02d24d6..94ffbc26 100644
+--- a/python/sglang/srt/arg_groups/field_order.py
++++ b/python/sglang/srt/arg_groups/field_order.py
+@@ -608,5 +608,6 @@ POSITIONAL_FIELD_ORDER = (
+     "lm_head_vp_size",
+     "enable_flashindexer",
+     "training_free_loop",
++    "quiet_third_party_loggers",
+ )
+ # fmt: on
+diff --git a/python/sglang/srt/arg_groups/fields/observability.py b/python/sglang/srt/arg_groups/fields/observability.py
+index 6b260105..2d5f43c6 100644
+--- a/python/sglang/srt/arg_groups/fields/observability.py
++++ b/python/sglang/srt/arg_groups/fields/observability.py
+@@ -65,6 +65,13 @@ class Observability(msgspec.Struct):
+             nargs="*",
+         ),
+     ] = msgspec.field(default_factory=list)
++    quiet_third_party_loggers: A[
++        List[str],
++        Arg(
++            help="Additional third-party logger names to set to WARNING level during logger setup (in addition to 'httpx' and 'httpcore'). Defaults to empty.",
++            nargs="*",
++        ),
++    ] = msgspec.field(default_factory=list)
+     crash_dump_folder: A[
+         Optional[str],
+         "Folder path to dump requests from the last 5 min before a crash (if any). If not specified, crash dumping is disabled.",
+diff --git a/python/sglang/srt/utils/log_utils.py b/python/sglang/srt/utils/log_utils.py
+index 2bca6ca4..5f755aae 100644
+--- a/python/sglang/srt/utils/log_utils.py
++++ b/python/sglang/srt/utils/log_utils.py
+@@ -12,14 +12,14 @@ import warnings
+ from datetime import datetime
+ from logging.handlers import TimedRotatingFileHandler
+ from multiprocessing import parent_process
+-from typing import List, Optional, Union
++from typing import Iterable, List, Optional, Union
+ 
+ import orjson
+ import torch
+ import torch.distributed as dist
+ 
+ from sglang.srt.environ import envs
+-from sglang.srt.runtime_context import get_parallel
++from sglang.srt.runtime_context import get_observability, get_parallel
+ from sglang.srt.utils.device import is_flashinfer_available
+ 
+ logger = logging.getLogger(__name__)
+@@ -33,6 +33,7 @@ __all__ = [
+     "suppress_other_loggers",
+     "rank0_log",
+     "configure_logger",
++    "get_quieted_third_party_loggers",
+     "print_warning_once",
+     "print_info_once",
+     "log_info_on_rank0",
+@@ -224,6 +225,32 @@ def rank0_log(msg: str):
+         logger.info(msg)
+ 
+ 
++_DEFAULT_QUIETED_THIRD_PARTY_LOGGERS: tuple[str, ...] = ("httpx", "httpcore")
++
++
++def _normalize_quieted_third_party_loggers(
++    extra_loggers: Optional[Iterable[str]],
++) -> tuple[str, ...]:
++    seen: dict[str, None] = {
++        name: None for name in _DEFAULT_QUIETED_THIRD_PARTY_LOGGERS
++    }
++    if extra_loggers:
++        for name in extra_loggers:
++            if not isinstance(name, str):
++                continue
++            cleaned = name.strip()
++            if cleaned:
++                seen.setdefault(cleaned, None)
++    return tuple(seen)
++
++
++def get_quieted_third_party_loggers() -> tuple[str, ...]:
++    """Return the active order-preserving deduplicated tuple of quieted third-party loggers."""
++    return _normalize_quieted_third_party_loggers(
++        get_observability().quiet_third_party_loggers
++    )
++
++
+ def configure_logger(server_args, prefix: str = ""):
+     if SGLANG_LOGGING_CONFIG_PATH := os.getenv("SGLANG_LOGGING_CONFIG_PATH"):
+         if not os.path.exists(SGLANG_LOGGING_CONFIG_PATH):
+@@ -248,10 +275,15 @@ def configure_logger(server_args, prefix: str = ""):
+ 
+     configure_hf_hub_logger()
+ 
+-    # Suppress noisy httpx/httpcore loggers in every process that calls
+-    # configure_logger (main, scheduler, detokenizer). Spawned subprocesses
+-    # don't inherit the parent's logger state, so this must run here too.
+-    for name in ("httpx", "httpcore"):
++    # Suppress noisy httpx/httpcore loggers (plus any configured third-party
++    # loggers) in every process that calls configure_logger (main, scheduler,
++    # detokenizer). Spawned subprocesses don't inherit the parent's logger
++    # state, so this must run here too.
++    # Runs before publish, and for multimodal_gen's ServerArgs, which may not
++    # define quiet_third_party_loggers -- read directly from the record.
++    for name in _normalize_quieted_third_party_loggers(
++        getattr(server_args, "quiet_third_party_loggers", None)
++    ):
+         logging.getLogger(name).setLevel(logging.WARNING)
+ 
+     # Server-sent hub warnings (e.g. the unauthenticated-request / HF_TOKEN

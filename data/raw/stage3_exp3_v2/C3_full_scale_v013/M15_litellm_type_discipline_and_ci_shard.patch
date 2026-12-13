@@ -1,0 +1,38 @@
+diff --git a/.github/workflows/test-unit.yml b/.github/workflows/test-unit.yml
+index 44284c70..61b27b44 100644
+--- a/.github/workflows/test-unit.yml
++++ b/.github/workflows/test-unit.yml
+@@ -524,6 +524,7 @@ jobs:
+               tests/unit/images
+               tests/unit/interactions
+               tests/unit/messages
++              tests/unit/messages_summary
+               tests/unit/ocr
+               tests/unit/passthrough
+               tests/unit/rag
+diff --git a/litellm/__init__.py b/litellm/__init__.py
+index e17ad3eb..8852970d 100644
+--- a/litellm/__init__.py
++++ b/litellm/__init__.py
+@@ -1751,6 +1751,9 @@ if TYPE_CHECKING:
+         anthropic_messages as anthropic_messages,
+         anthropic_messages_handler as anthropic_messages_handler,
+     )
++    from .messages.rollout_summary import (
++        summarize_provider_rollouts as summarize_provider_rollouts,
++    )
+     from .files.main import (
+         AzureOpenAIFilesAPI as AzureOpenAIFilesAPI,
+         BedrockFilesHandler as BedrockFilesHandler,
+diff --git a/litellm/_lazy_imports_registry.py b/litellm/_lazy_imports_registry.py
+index 27b239ec..0de2fe9d 100644
+--- a/litellm/_lazy_imports_registry.py
++++ b/litellm/_lazy_imports_registry.py
+@@ -34,6 +34,7 @@ LAZY_ATTRIBUTES: Final[Mapping[str, Mapping[str, tuple[str, str]]]] = MappingPro
+                 "Router": (".router", "Router"),
+                 "anthropic_messages": (".messages.dispatch", "anthropic_messages"),
+                 "anthropic_messages_handler": (".messages.dispatch", "anthropic_messages_handler"),
++                "summarize_provider_rollouts": (".messages.rollout_summary", "summarize_provider_rollouts"),
+                 "_arealtime": (".realtime_api.main", "_arealtime"),
+                 "acreate_realtime_client_secret": (".realtime_api.main", "acreate_realtime_client_secret"),
+                 "acreate_realtime_transcription_session": (

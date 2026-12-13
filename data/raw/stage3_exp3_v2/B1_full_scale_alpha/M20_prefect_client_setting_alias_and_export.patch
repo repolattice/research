@@ -1,0 +1,194 @@
+diff --git a/docs/v3/api-ref/settings-ref.mdx b/docs/v3/api-ref/settings-ref.mdx
+index b927505..3175850 100644
+--- a/docs/v3/api-ref/settings-ref.mdx
++++ b/docs/v3/api-ref/settings-ref.mdx
+@@ -451,6 +451,18 @@ Settings for controlling API client behavior
+ **Supported environment variables**:
+ `PREFECT_CLIENT_SERVER_VERSION_CHECK_ENABLED`
+ 
++### `trace_tag`
++An optional trace tag to associate with client requests.
++
++**Type**: `string | None`
++
++**Default**: `None`
++
++**TOML dotted key path**: `client.trace_tag`
++
++**Supported environment variables**:
++`PREFECT_CLIENT_TRACE_TAG`, `PREFECT_CLIENT_TRACE_ID`
++
+ ### `metrics`
+ 
+ **Type**: [ClientMetricsSettings](#clientmetricssettings)
+diff --git a/schemas/settings.schema.json b/schemas/settings.schema.json
+index cb1fbef..9251f0c 100644
+--- a/schemas/settings.schema.json
++++ b/schemas/settings.schema.json
+@@ -267,6 +267,23 @@
+                     "title": "Server Version Check Enabled",
+                     "type": "boolean"
+                 },
++                "trace_tag": {
++                    "anyOf": [
++                        {
++                            "type": "string"
++                        },
++                        {
++                            "type": "null"
++                        }
++                    ],
++                    "default": null,
++                    "description": "An optional trace tag to associate with client requests.",
++                    "supported_environment_variables": [
++                        "PREFECT_CLIENT_TRACE_TAG",
++                        "PREFECT_CLIENT_TRACE_ID"
++                    ],
++                    "title": "Trace Tag"
++                },
+                 "metrics": {
+                     "$ref": "#/$defs/ClientMetricsSettings",
+                     "supported_environment_variables": []
+@@ -2500,7 +2517,7 @@
+                     "type": "boolean"
+                 },
+                 "memo_store_path": {
+-                    "description": "Path to the memo store file. Defaults to $PREFECT_HOME/memo_store.toml",
++                    "description": "Deprecated and unused. Block auto-registration memoization is stored in the server database.",
+                     "format": "path",
+                     "supported_environment_variables": [
+                         "PREFECT_SERVER_MEMO_STORE_PATH",
+diff --git a/src/prefect/settings/__init__.py b/src/prefect/settings/__init__.py
+index 92944b3..dbb6cc9 100644
+--- a/src/prefect/settings/__init__.py
++++ b/src/prefect/settings/__init__.py
+@@ -60,5 +60,6 @@ __all__ = [  # noqa: F822
+     "PREFECT_API_AUTH_STRING",  # type: ignore
+     "PREFECT_API_KEY",  # type: ignore
+     "PREFECT_API_URL",  # type: ignore
++    "PREFECT_CLIENT_TRACE_TAG",  # type: ignore
+     "PREFECT_UI_URL",  # type: ignore
+ ]
+diff --git a/src/prefect/settings/_types.py b/src/prefect/settings/_types.py
+index addadc0..243e0ca 100644
+--- a/src/prefect/settings/_types.py
++++ b/src/prefect/settings/_types.py
+@@ -21,6 +21,7 @@ SettingAccessor: TypeAlias = Literal[
+     "client.retry_extra_codes",
+     "client.retry_jitter_factor",
+     "client.server_version_check_enabled",
++    "client.trace_tag",
+     "cloud.api_url",
+     "cloud.enable_orchestration_telemetry",
+     "cloud.max_log_size",
+diff --git a/src/prefect/settings/models/client.py b/src/prefect/settings/models/client.py
+index 342d3be..80bea29 100644
+--- a/src/prefect/settings/models/client.py
++++ b/src/prefect/settings/models/client.py
+@@ -108,6 +108,19 @@ class ClientSettings(PrefectBaseSettings):
+         """,
+     )
+ 
++    trace_tag: str | None = Field(
++        default=None,
++        description="An optional trace tag to associate with client requests.",
++        # Using alias for backwards compatibility. Need to duplicate the prefix because
++        # Pydantic does not allow the alias to be prefixed with the env_prefix. The AliasPath
++        # needs to be first to ensure that init kwargs take precedence over env vars.
++        validation_alias=AliasChoices(
++            AliasPath("trace_tag"),
++            "prefect_client_trace_tag",
++            "prefect_client_trace_id",
++        ),
++    )
++
+     metrics: ClientMetricsSettings = Field(
+         default_factory=ClientMetricsSettings,
+         description="Settings for controlling metrics reporting from the client",
+diff --git a/tests/test_settings.py b/tests/test_settings.py
+index 63cc7ae..558cd55 100644
+--- a/tests/test_settings.py
++++ b/tests/test_settings.py
+@@ -231,6 +231,8 @@ SUPPORTED_SETTINGS = {
+     "PREFECT_CLIENT_RETRY_EXTRA_CODES": {"test_value": {400, 300}},
+     "PREFECT_CLIENT_SERVER_VERSION_CHECK_ENABLED": {"test_value": False},
+     "PREFECT_CLIENT_RETRY_JITTER_FACTOR": {"test_value": 0.5},
++    "PREFECT_CLIENT_TRACE_ID": {"test_value": "trace-123", "legacy": True},
++    "PREFECT_CLIENT_TRACE_TAG": {"test_value": "trace-123"},
+     "PREFECT_CLI_COLORS": {"test_value": True},
+     "PREFECT_CLI_PROMPT": {"test_value": True},
+     "PREFECT_CLI_WRAP_LINES": {"test_value": True},
+@@ -3462,3 +3464,73 @@ class TestHomeDependentDefaults:
+         settings = Settings()
+         assert settings.home == custom_home
+         assert settings.results.local_storage_path == override_path
++
++
++class TestClientTraceTagSetting:
++    def test_default_is_none(self):
++        assert Settings().client.trace_tag is None
++
++    def test_canonical_env_var(self, monkeypatch: pytest.MonkeyPatch):
++        monkeypatch.setenv("PREFECT_CLIENT_TRACE_TAG", "canonical-tag")
++        assert Settings().client.trace_tag == "canonical-tag"
++
++    def test_legacy_alias_env_var(self, monkeypatch: pytest.MonkeyPatch):
++        monkeypatch.setenv("PREFECT_CLIENT_TRACE_ID", "legacy-tag")
++        assert Settings().client.trace_tag == "legacy-tag"
++
++    def test_canonical_takes_precedence_over_legacy(
++        self, monkeypatch: pytest.MonkeyPatch
++    ):
++        monkeypatch.setenv("PREFECT_CLIENT_TRACE_TAG", "canonical-tag")
++        monkeypatch.setenv("PREFECT_CLIENT_TRACE_ID", "legacy-tag")
++        assert Settings().client.trace_tag == "canonical-tag"
++
++    def test_init_kwarg_takes_precedence_over_env_var(
++        self, monkeypatch: pytest.MonkeyPatch
++    ):
++        from prefect.settings.models.client import ClientSettings
++
++        monkeypatch.setenv("PREFECT_CLIENT_TRACE_TAG", "env-tag")
++        assert ClientSettings(trace_tag="kwarg-tag").trace_tag == "kwarg-tag"
++
++    def test_unprefixed_env_var_ignored(self, monkeypatch: pytest.MonkeyPatch):
++        monkeypatch.setenv("TRACE_TAG", "should-be-ignored")
++        assert Settings().client.trace_tag is None
++
++    def test_public_module_export(self):
++        import prefect.settings
++        from prefect.settings import PREFECT_CLIENT_TRACE_ID, PREFECT_CLIENT_TRACE_TAG
++
++        assert "PREFECT_CLIENT_TRACE_TAG" in prefect.settings.__all__
++        assert isinstance(PREFECT_CLIENT_TRACE_TAG, Setting)
++        assert PREFECT_CLIENT_TRACE_TAG.name == "PREFECT_CLIENT_TRACE_TAG"
++        assert PREFECT_CLIENT_TRACE_TAG.accessor == "client.trace_tag"
++        assert isinstance(PREFECT_CLIENT_TRACE_ID, Setting)
++        assert PREFECT_CLIENT_TRACE_ID.name == "PREFECT_CLIENT_TRACE_ID"
++        assert PREFECT_CLIENT_TRACE_ID.accessor == "client.trace_tag"
++
++    def test_temporary_settings_and_env_serialization(self):
++        from prefect.settings import PREFECT_CLIENT_TRACE_ID, PREFECT_CLIENT_TRACE_TAG
++
++        with temporary_settings({PREFECT_CLIENT_TRACE_TAG: "tag-a"}):
++            assert get_current_settings().client.trace_tag == "tag-a"
++            assert PREFECT_CLIENT_TRACE_TAG.value() == "tag-a"
++            assert PREFECT_CLIENT_TRACE_ID.value() == "tag-a"
++            env_default = get_current_settings().to_environment_variables(
++                exclude_unset=True
++            )
++            assert env_default["PREFECT_CLIENT_TRACE_TAG"] == "tag-a"
++            assert "PREFECT_CLIENT_TRACE_ID" not in env_default
++            env_with_aliases = get_current_settings().to_environment_variables(
++                exclude_unset=True, include_aliases=True
++            )
++            assert env_with_aliases["PREFECT_CLIENT_TRACE_TAG"] == "tag-a"
++            assert env_with_aliases["PREFECT_CLIENT_TRACE_ID"] == "tag-a"
++
++        with temporary_settings({PREFECT_CLIENT_TRACE_ID: "tag-b"}):
++            assert get_current_settings().client.trace_tag == "tag-b"
++            assert PREFECT_CLIENT_TRACE_TAG.value() == "tag-b"
++
++        with temporary_settings({"client.trace_tag": "tag-c"}):
++            assert get_current_settings().client.trace_tag == "tag-c"
++

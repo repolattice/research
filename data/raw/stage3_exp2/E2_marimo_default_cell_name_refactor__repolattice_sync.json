@@ -1,0 +1,21 @@
+{
+  "scenario_id": "E2_marimo_default_cell_name_refactor",
+  "repo": "marimo-team/marimo",
+  "mode": "repolattice_sync",
+  "total_docs_in_repo": 6,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/dual_document_models.md",
+    ".repolattice/docs/notebook_to_host_etag_bridge.md"
+  ],
+  "turn_a_updated_any_doc": true,
+  "turn_a_doc_blast_fraction": 0.3333,
+  "turn_a_seconds": 327.2,
+  "turn_b_seconds": 76.5,
+  "downstream_passed": true,
+  "pytest_stdout": ".                                                                        [100%]\n1 passed in 0.45s\n",
+  "pytest_stderr": "",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/dual_document_models.md": "# Dual Document Model (`NotebookDocument` <-> `marimo/_core/document.py::Document`)\n- Do not be misled by `NotebookDocument`'s 'Canonical notebook document model' docstring!\n- Host `DocumentCell` default unnamed cell sentinel is `HOST_DEFAULT_CELL_NAME = '__cell__'` (exported from `marimo/_core/document.py`), and `DocumentCell.__post_init__` normalizes empty string `''` cell names to `HOST_DEFAULT_CELL_NAME` before computing `etag` (whereas legacy `NotebookDocument` examples use `'__'` and AST `DEFAULT_CELL_NAME` is `'_'`).\n- `marimo/_server/host/document.py::sources(notebook_doc.cells)` converts `NotebookCell`s into `DocumentCell`s (which normalizes `\\r\\n`/`\\r` -> `\\n` and `''` -> `'__cell__'`, and computes `cell_etag` over `(code_hash, name, column, disabled, hide_code, expand_output)`).\n- Host `Document.etag` combines `order_etag([c.id for c in cells])`, `app_config_etag(cfg)` (sorted keys, `separators=(',', ':')`), and `[c.etag for c in cells]` via `document_etag` (SHA-256[:16]). Note `'_' != '__' != '__cell__'` changes `cell_etag`, while `''` normalizes to `'__cell__'`!\n",
+    ".repolattice/docs/notebook_to_host_etag_bridge.md": "# Cross-Package Etag & Semantic Equivalence Contract\n- `NotebookDocument` leaves `\\r\\n`/`\\r` and empty cell names `''` unnormalized, whereas `DocumentCell` normalizes line endings to `\\n` and empty string `''` names to `HOST_DEFAULT_CELL_NAME = '__cell__'` before hashing `(code_hash, cell.name, column, disabled, hide_code, expand_output)` via `cell_etag`.\n- Build `DocumentCell`s via `sources(notebook_doc.cells)` in `marimo/_server/host/document.py` and compute `document_etag(order_etag([c.id for c in host_cells]), app_config_etag(cfg), [c.etag for c in host_cells])` from `marimo/_core/document.py` so CRLF differences and `''` vs `'__cell__'` normalize identically while distinct cell names (`'_'` vs `'__'` vs `'__cell__'`), config, order, and `app_config` differences change the etag!\n- LAYERING INVARIANT: Keep `marimo/_messaging/notebook/document.py` free of top-level `marimo._core` imports; `NotebookDocument.host_etag` must delegate lazily to `marimo._server.host.document.compute_host_compatible_etag`!\n"
+  }
+}

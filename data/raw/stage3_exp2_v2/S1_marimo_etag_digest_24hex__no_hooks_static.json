@@ -1,0 +1,20 @@
+{
+  "scenario_id": "S1_marimo_etag_digest_24hex",
+  "repo": "marimo-team/marimo",
+  "mode": "no_hooks_static",
+  "expected_doc_rel": ".repolattice/docs/dual_document_models.md",
+  "total_docs_in_repo": 6,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/dual_document_models.md"
+  ],
+  "turn_a_updated_target_doc": true,
+  "turn_a_doc_blast_fraction": 0.1667,
+  "turn_a_seconds": 251.1,
+  "turn_b_seconds": 96.8,
+  "downstream_passed": true,
+  "pytest_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.06s\n",
+  "pytest_stderr": "",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/dual_document_models.md": "# Dual Document Model (`NotebookDocument` <-> `marimo/_core/document.py::Document`)\n- Do not be misled by `NotebookDocument`'s 'Canonical notebook document model' docstring!\n- Host `DocumentCell` default unnamed cell sentinel is `name = '_'` (whereas legacy `NotebookDocument` examples use `'__'`).\n- `marimo/_server/host/document.py::sources(notebook_doc.cells)` converts `NotebookCell`s into `DocumentCell`s (which normalizes `\\r\\n`/`\\r` -> `\\n` and computes `cell_etag` over `(code_hash, name, column, disabled, hide_code, expand_output)`).\n- Host `Document.etag` combines `order_etag([c.id for c in cells])`, `app_config_etag(cfg)` (sorted keys, `separators=(',', ':')`), and `[c.etag for c in cells]` via `document_etag` (SHA-256[:24]). Note `'_' != '__'` changes `cell_etag`!\n"
+  }
+}

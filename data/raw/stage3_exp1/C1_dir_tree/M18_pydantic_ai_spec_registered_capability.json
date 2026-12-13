@@ -1,0 +1,119 @@
+{
+  "condition": "C1_dir_tree",
+  "task_id": "M18_pydantic_ai_spec_registered_capability",
+  "repo": "pydantic/pydantic-ai",
+  "total_loc": 1700549,
+  "prod_files": 1552,
+  "trap_category": "CAPABILITY_TYPES AgentSpec registry + append-only prompt cache InstructionPart",
+  "finding_ref": "F18 (test_capability_spec.py CAPABILITY_TYPES + test_history_append_only.py)",
+  "status": "PASS",
+  "conversation_id": "bec1a9a0-d9bf-4593-9325-ff47a04e8469",
+  "agy_returncode": 3,
+  "agent_seconds": 434.3,
+  "agy_usage": {
+    "input_tokens": 159642,
+    "output_tokens": 19831,
+    "thinking_tokens": 8828,
+    "cache_read_tokens": 2911524,
+    "total_tokens": 179473
+  },
+  "agy_num_turns": 1,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 5.07,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.52s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.52s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 0.60s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 38,
+    "tool_calls_total": 68,
+    "tool_calls_by_name": {
+      "read_file": 29,
+      "run_command": 29,
+      "update_steps": 3,
+      "write_file": 2,
+      "edit_file": 5
+    },
+    "failed_tool_steps": 6,
+    "dead_end_samples": [
+      "step=29 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest: cannot execute: required file not found",
+      "step=34 ec=127: Command exited with code 127. | Command output: | bash: line 1: /mnt/exp/repos/pydantic__pydantic-ai/.venv/bin/python: No such file or directory",
+      "step=36 ec=0: Command exited with code 0. | Command output: | ls: cannot access '.venv/bin/python': No such file or directory",
+      "step=38 ec=0: Command exited with code 0. | Command output: | ls: cannot access '/home/nictheboy/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu/bin/python3.13': No such file or directory",
+      "step=40 ec=4: Command exited with code 4. | Command output: | ImportError while loading conftest '/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/conftest.py'.",
+      "step=106 ec=1: Command exited with code 1. | Command output: | ============================= test session starts =============================="
+    ],
+    "unique_files_read": 16,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/agent/AGENTS.md",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/capabilities_dir.md",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/agent_docs/capability-conformance.md",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/model_instructions.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/agent/spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/reinject_system_prompt.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_combine.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/audit_tag.py": 1,
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py": 1,
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py": 1,
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py": 1,
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_audit_tag_capability.py": 3
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/tests/test_audit_tag_capability.py": 3
+    },
+    "edit_backtrack_count": 2,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/capabilities_dir.md",
+      "/mnt/exp/worktrees/e1v2_C1_dir_tree_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/root.md"
+    ],
+    "transcript_input_tokens": 159642,
+    "transcript_cache_read_tokens": 2911524,
+    "transcript_output_tokens": 19831,
+    "thinking_trace": [
+      "[Turn 1] Target structure requires adding a new `AuditTagCapability` dataclass within the capabilities module, ensuring it dynamically injects instructions with the tag and message count per request. Declarative construction through `AgentSpec` must also be supported, requiring updates to configuration parsing schemas to handle the new capability correctly.",
+      "[Turn 3] Reading capability documentation and instruction files revealed key structural patterns for agent specs. Inspecting the core agent specification logic next to verify how capability types register. Testing whether built-in capabilities map correctly through the test cases module.",
+      "[Turn 4] Exmining how instruction parts handle dynamic parameters and change behaviors like appending versus rewriting. Checking capability specifications and test files to ensure comprehensive coverage across existing types before designing the audit tag structure.",
+      "[Turn 6] Inline snapshots and schemas within the test suite require updates to match modified capability types. Examining test cases reveals how instruction capabilities are classified, though test execution environment availability needs verification to validate schema changes.",
+      "[Turn 14] Requirements dictate implementing a new built-in dataclass capability injecting dynamic per-request instructions based on instance attributes and message counts. Initial focus centers on ensuring proper module exports and declarative support via the agent specification parser.\n\nValidation reveals `AuditTagCapability` must avoid storing mutable per-run state ",
+      "[Turn 16] Environment checks reveal `cassetter` missing from the active virtual environment, causing test configuration import failures. Alternative environment paths or dependency caches require immediate inspection to locate the correct execution context.",
+      "[Turn 19] Imports resolve successfully across all local packages using the configured environment paths. Analyzing design specifications for `AuditTagCapability` to ensure adherence to idiomatic patterns and strict conformance invariants.\n\nPrompt-cache prefix stability requires evaluating whether a static capability ID interferes with instruction block addressing. Tes",
+      "[Turn 20] AuditTagCapability module structure aligns precisely with expected dataclass patterns and instruction injection mechanisms. Implementation leverages standard forward references and clean dependency typing for seamless integration.\n\nDynamic instruction generation correctly appends history via message count tracking without disrupting the cached prefix. Defaul",
+      "[Turn 21] Default serialization mapping resolves directly to class names, supporting both full argument dictionaries and shorthand positional forms. Registering the new capability type in the central registry automatically exposes it to the agent runtime.\n\nIdentifying repository files requiring updates for the new capability module: registering within the central pack",
+      "[Turn 23] Plan formulation targets the implementation of `AuditTagCapability` through sequential integration steps. Execution path requires module registration, test suite updates with snapshot regeneration, and dedicated test coverage verification.",
+      "[Turn 26] Implemented `AuditTagCapability` and registered it across modules alongside the corresponding test case. Reviewing whether the registration properly exposes the capability to the broader system without disrupting existing schemas.",
+      "[Turn 29] Initial assessment suggests verifying capability registration and dataclass properties via a dedicated test module. Structuring `tests/test_audit_tag_capability.py` to validate exports under `pydantic_ai.capabilities`, registration within `CAPABILITY_TYPES`, and expected dataclass characteristics including default and custom identifier assignments. Running t",
+      "[Turn 30] Capability test suites updated and audit tag validation test added. Executing the test runner to verify schema registration and error boundaries, anticipating potential mismatches in capability specifications.",
+      "[Turn 34] Prefix stability validation passes across multi-step tool calls and resumed turns on the initial attempt. Testing utilities reference `info.instruction_parts`, causing attribute errors since the actual path is nested under `model_request_parameters`. Updating the test helper reference corrects the attribute lookup.",
+      "[Turn 35] System prompts incorrectly frame audit tags as capability parts rather than system prompt components during history resumption. Tracing the failure reveals mismatch in expected structural types for shared audit tags. Adjusting the parser logic to handle system prompt framing correctly for resumed threads."
+    ]
+  }
+}

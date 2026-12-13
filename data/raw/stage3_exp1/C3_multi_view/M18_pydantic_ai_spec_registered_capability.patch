@@ -1,0 +1,158 @@
+ M pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+ M tests/capability_cases.py
+ M tests/test_capability_spec.py
+?? .repolattice/
+?? pydantic_ai_slim/pydantic_ai/capabilities/audit_tag.py
+?? tests/test_capability_audit_tag.py
+---DIFF---
+diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+index aed6de4..0d0aee5 100644
+--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+@@ -37,6 +37,7 @@ from .abstract import (
+     WrapToolExecuteHandler,
+     WrapToolValidateHandler,
+ )
++from .audit_tag import AuditTagCapability
+ from .batch_model_requests import BatchModelRequests
+ from .caching import Caching
+ from .capability import Capability
+@@ -90,6 +91,7 @@ CAPABILITY_TYPES: dict[str, type[AbstractCapability[Any]]] = {
+     name: cls
+     for cls in (
+         NativeTool,
++        AuditTagCapability,
+         BatchModelRequests,
+         Caching,
+         Citations,
+@@ -154,6 +156,7 @@ __all__ = [
+     'on_event',
+     'NativeOrLocalTool',
+     'RaiseContentFilterError',
++    'AuditTagCapability',
+     'BatchModelRequests',
+     'Caching',
+     'Capability',
+diff --git a/tests/capability_cases.py b/tests/capability_cases.py
+index be2e712..2ce3d56 100644
+--- a/tests/capability_cases.py
++++ b/tests/capability_cases.py
+@@ -41,6 +41,7 @@ from pydantic_ai import CapabilityEvent, RunContext
+ from pydantic_ai._ssrf import ResolvedUrl, extract_host_and_port
+ from pydantic_ai.capabilities import (
+     MCP,
++    AuditTagCapability,
+     Caching,
+     Citations,
+     CombinedCapability,
+@@ -472,6 +473,10 @@ def _check_native_compaction(merged: NativeCompaction) -> None:
+     assert merged.focus_as_system_prompt is True, 'a scalar takes the later value'
+ 
+ 
++def _check_audit_tag(merged: AuditTagCapability[None]) -> None:
++    assert merged.tag == 'second', 'a scalar takes the later value'
++
++
+ def _check_compaction_threshold(merged: CompactionThreshold) -> None:
+     assert (merged.fraction, merged.tokens, merged.context_window) == (None, 1000, None), (
+         'the later threshold replaces the earlier one whole'
+@@ -627,6 +632,14 @@ CASES: dict[str, CapabilityCase] = {
+         ),
+         build=lambda _: UseThreadExecutor(ThreadPoolExecutor(max_workers=1)),
+     ),
++    'AuditTagCapability': CapabilityCase(
++        Combines(
++            'one audit tag per id; later value wins',
++            lambda: (AuditTagCapability('first'), AuditTagCapability('second')),
++            _check_audit_tag,
++        ),
++        build=lambda _: AuditTagCapability('audit-test'),
++    ),
+     'ModelInstructions': CapabilityCase(
+         Narrows(
+             'one block per id; merging two mappings would let one shadow the other, so two that differ need their own ids',
+diff --git a/tests/test_capability_spec.py b/tests/test_capability_spec.py
+index 8df1572..5ea863a 100644
+--- a/tests/test_capability_spec.py
++++ b/tests/test_capability_spec.py
+@@ -40,6 +40,7 @@ from pydantic_ai.agent.spec import (
+ from pydantic_ai.capabilities import (
+     CAPABILITY_TYPES,
+     MCP,
++    AuditTagCapability,
+     BatchModelRequests,
+     Caching,
+     Capability,
+@@ -152,6 +153,7 @@ def test_capability_types() -> None:
+     assert CAPABILITY_TYPES == snapshot(
+         {
+             'NativeTool': NativeTool,
++            'AuditTagCapability': AuditTagCapability,
+             'BatchModelRequests': BatchModelRequests,
+             'Caching': Caching,
+             'Citations': Citations,
+@@ -2681,6 +2683,13 @@ def test_model_json_schema_with_capabilities():
+                     'title': 'short_spec_ModelInstructions',
+                     'type': 'object',
+                 },
++                'short_spec_AuditTagCapability': {
++                    'additionalProperties': False,
++                    'properties': {'AuditTagCapability': {'title': 'Audittagcapability', 'type': 'string'}},
++                    'required': ['AuditTagCapability'],
++                    'title': 'short_spec_AuditTagCapability',
++                    'type': 'object',
++                },
+                 'short_spec_MCP': {
+                     'additionalProperties': False,
+                     'properties': {'MCP': {'title': 'Mcp', 'type': 'string'}},
+@@ -2709,6 +2718,13 @@ def test_model_json_schema_with_capabilities():
+                     'title': 'short_spec_WindowsWorkspace',
+                     'type': 'object',
+                 },
++                'spec_AuditTagCapability': {
++                    'additionalProperties': False,
++                    'properties': {'AuditTagCapability': {'$ref': '#/$defs/spec_params_AuditTagCapability'}},
++                    'required': ['AuditTagCapability'],
++                    'title': 'spec_AuditTagCapability',
++                    'type': 'object',
++                },
+                 'spec_BatchModelRequests': {
+                     'additionalProperties': False,
+                     'properties': {'BatchModelRequests': {'$ref': '#/$defs/spec_params_BatchModelRequests'}},
+@@ -3139,6 +3155,18 @@ def test_model_json_schema_with_capabilities():
+                     'title': 'spec_params_ModelFallback',
+                     'type': 'object',
+                 },
++                'spec_params_AuditTagCapability': {
++                    'additionalProperties': False,
++                    'properties': {
++                        'id': {'anyOf': [{'type': 'string'}, {'type': 'null'}], 'title': 'Id'},
++                        'description': {'anyOf': [{'type': 'string'}, {'type': 'null'}], 'title': 'Description'},
++                        'defer_loading': {'title': 'Defer Loading', 'type': 'boolean'},
++                        'tag': {'title': 'Tag', 'type': 'string'},
++                    },
++                    'required': ['tag'],
++                    'title': 'spec_params_AuditTagCapability',
++                    'type': 'object',
++                },
+                 'spec_params_ModelInstructions': {
+                     'additionalProperties': False,
+                     'properties': {
+@@ -3431,6 +3459,8 @@ def test_model_json_schema_with_capabilities():
+                             'anyOf': [
+                                 {'const': 'NativeTool', 'type': 'string'},
+                                 {'$ref': '#/$defs/short_spec_NativeTool'},
++                                {'$ref': '#/$defs/short_spec_AuditTagCapability'},
++                                {'$ref': '#/$defs/spec_AuditTagCapability'},
+                                 {'const': 'BatchModelRequests', 'type': 'string'},
+                                 {'$ref': '#/$defs/spec_BatchModelRequests'},
+                                 {'const': 'Caching', 'type': 'string'},
+@@ -3722,6 +3752,8 @@ def test_model_json_schema_with_capabilities():
+                         'anyOf': [
+                             {'const': 'NativeTool', 'type': 'string'},
+                             {'$ref': '#/$defs/short_spec_NativeTool'},
++                            {'$ref': '#/$defs/short_spec_AuditTagCapability'},
++                            {'$ref': '#/$defs/spec_AuditTagCapability'},
+                             {'const': 'BatchModelRequests', 'type': 'string'},
+                             {'$ref': '#/$defs/spec_BatchModelRequests'},
+                             {'const': 'Caching', 'type': 'string'},

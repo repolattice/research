@@ -1,0 +1,22 @@
+{
+  "scenario_id": "S5_marimo_strip_x_internal_header",
+  "repo": "marimo-team/marimo",
+  "mode": "repolattice_sync",
+  "expected_doc_rel": ".repolattice/docs/command_ipc_boundary.md",
+  "total_docs_in_repo": 6,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/command_ipc_boundary.md",
+    ".repolattice/docs/starlette_to_msgspec_command_ipc.md"
+  ],
+  "turn_a_updated_target_doc": true,
+  "turn_a_doc_blast_fraction": 0.3333,
+  "turn_a_seconds": 143.3,
+  "turn_b_seconds": 99.8,
+  "downstream_passed": true,
+  "pytest_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.06s\n",
+  "pytest_stderr": "",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/command_ipc_boundary.md": "# `HTTPRequest` & `Command` msgspec IPC Contract\n- Ignore `HTTPRequest`'s 'pickle-able' docstring: `Command` is a `msgspec.Struct` encoded via `msgspec.json` and `msgspec.msgpack`!\n- Strip `marimo*` / `x-marimo*` / `x-internal-*` headers using `k.lower().startswith(('marimo', 'x-marimo', 'x-internal-'))`.\n- Recursively convert `Mapping`, `list`/`tuple`, `set`/`frozenset` (sorted deterministically), `bytes` (UTF-8 `.decode`), `UUID`/`Path`/custom objects (`str(v)`) across BOTH `_user_to_dict` and `_meta_to_dict`!\n",
+    ".repolattice/docs/starlette_to_msgspec_command_ipc.md": "# `HTTPRequest` msgspec IPC Boundary Contract\n- Commands (`DebugCellCommand`, `ExecuteCellsCommand`) encode `HTTPRequest` with `msgspec.json.encode` and `msgspec.msgpack.encode`.\n- Filter headers case-insensitively (`k.lower().startswith(('marimo', 'x-marimo', 'x-internal-'))`).\n- In `_user_to_dict`, handle both `Mapping` and object users (including `scopes` and non-`None` `id`), and recursively sanitize `UUID`, `Path`, `set`/`frozenset` (`sorted(..., key=str)`), `bytes` (`.decode('utf-8', errors='replace')`), `tuple`/`list`, and arbitrary objects (`str(...)`) in both `_user_to_dict` and `_meta_to_dict`.\n"
+  }
+}

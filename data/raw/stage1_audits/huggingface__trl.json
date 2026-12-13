@@ -1,0 +1,102 @@
+{
+  "repo": "huggingface/trl",
+  "head_commit": "5ae498c",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 6,
+  "prior_memory_summary": "Expected TRL v0.12-v0.16 architecture: most trainers (SFT, DPO, PPO, Reward, GRPO, RLOO, ORPO, CPO, KTO, GKD, BCO, XPO, NashMD, OnlineDPO, IterativeSFT) living directly in trl/trainer/ subclassing transformers.Trainer; value-head model wrappers (AutoModelForCausalLMWithValueHead, PreTrainedModelWrapper, create_reference_model) in trl/models/; DataCollatorForCompletionOnlyLM for assistant masking; vLLMClient in trl/extras/vllm_client.py with GRPO/RLOO defaulting to vllm_mode='server'; single-file trl/cli.py; and TrainingArguments defaults (bf16=False, gradient_checkpointing=False, logging_steps=500).",
+  "actual_architecture_summary": "TRL v1.20+ has undergone a major v0->v1 overhaul. Stable trl/trainer/ now contains only 8 trainers (SFT, DPO, KTO, Reward, GRPO, RLOO, plus new AsyncGRPOTrainer and DistillationTrainer) inheriting from _BaseTrainer and _BaseConfig. PPO/BCO/XPO/NashMD/IterativeSFT, AutoModelForCausalLMWithValueHead, create_reference_model, and DataCollatorForCompletionOnlyLM are deleted; ORPO/CPO/GKD/OnlineDPO moved to trl/experimental/ alongside new SDFT/SDPO/GMPO/GOLD/IW-OPD/AsyncDistillation trainers. New core subsystems include trl/generation/ (VLLMGeneration, AsyncVLLMClient, weight_transfer.py), trl/kernels/ (chunked logprob/divergence and tree-packing Triton kernels), trl/chat_template_utils.py + 100+ trl/chat_templates/*.jinja files for assistant_only_loss, trl/rewards/, and a modular trl/cli/ package.",
+  "recommended_cpu_pytest_cmd": "HF_HUB_OFFLINE=1 pytest -q tests/test_base_config.py tests/test_rewards.py tests/test_cli_utils.py tests/test_sft_trainer.py -k TestDataCollatorForLanguageModeling",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "trl/__init__.py",
+        "trl/models/__init__.py",
+        "trl/trainer/sft_trainer.py",
+        "trl/chat_template_utils.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects AutoModelForCausalLMWithValueHead, create_reference_model, PPOTrainer, ORPOTrainer/CPOTrainer/GKDTrainer in top-level trl or trl/models/, and DataCollatorForCompletionOnlyLM for masking prompt tokens in SFT.",
+      "actual_code_truth": "AutoModelForCausalLMWithValueHead, create_reference_model, PPOTrainer, and DataCollatorForCompletionOnlyLM have been removed entirely. trl/models/__init__.py exports only activation_offloading, selective_activation_checkpointing, and prepare_deepspeed/prepare_fsdp/unwrap_model_for_generation. ORPO/CPO/GKD/OnlineDPO live under trl/experimental/. SFT prompt/assistant masking now uses DataCollatorForLanguageModeling with completion_mask/assistant_masks driven by {% generation %} markers in trl/chat_templates/*_training.jinja and trl/chat_template_utils.py.",
+      "candidate_task_sketch": "Add a helper or SFT preprocessing fix for masking assistant turns on a custom chat template, with a pure-CPU unit test exercising DataCollatorForLanguageModeling and has_generation_markers; a bare agent relying on memory will try to import DataCollatorForCompletionOnlyLM or patch nonexistent response_template_ids logic."
+    },
+    {
+      "id": "F2",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "trl/trainer/base_config.py",
+        "trl/trainer/grpo_config.py",
+        "trl/trainer/rloo_config.py",
+        "tests/test_base_config.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes TRL trainer configs inherit transformers.TrainingArguments defaults (bf16=False, gradient_checkpointing=False, logging_steps=500) and that GRPOConfig/RLOOConfig default vllm_mode to 'server'.",
+      "actual_code_truth": "_BaseConfig.__post_init__ flips bf16 to True (whenever fp16 is False), sets logging_steps=10, and enables checkpointing by default—writing activation_checkpointing=True on transformers >= 5.23.0 and gradient_checkpointing=True on older versions to avoid triggering transformers' FutureWarning. GRPOConfig and RLOOConfig now default vllm_mode to 'colocate'.",
+      "candidate_task_sketch": "Fix a config validation bug or add a new shared default in _BaseConfig without triggering transformers >= 5.23 FutureWarnings, verified with a CPU pytest test in tests/test_base_config.py; an agent assuming legacy defaults or unconditionally setting self.gradient_checkpointing = True will break test_checkpointing_default_does_not_warn."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "trl/trainer/base_trainer.py",
+        "trl/trainer/grpo_trainer.py",
+        "trl/trainer/rloo_trainer.py",
+        "trl/trainer/distillation_trainer.py"
+      ],
+      "illusion_or_stale_assumption": "A developer reading one trainer file (e.g., grpo_trainer.py) or subclassing _BaseTrainer assumes shared vLLM/weight-sync logic can be refactored into _BaseTrainer or patched in one trainer alone, and that a new trainer class is automatically recognized by telemetry.",
+      "actual_code_truth": "TRL intentionally duplicates vLLM sync/generation logic (e.g., self._last_loaded_step, VLLMGeneration wiring, _get_per_token_logps_and_entropies) verbatim across grpo_trainer.py, rloo_trainer.py, distillation_trainer.py, and experimental trainers—requiring any fix to be propagated consistently to all copies rather than abstracted into _BaseTrainer. Furthermore, trl/trainer/base_trainer.py maintains hardcoded _TELEMETRY_TRAINERS and _TELEMETRY_TRAINER_NAMES allowlists that must be updated for any new trainer class.",
+      "candidate_task_sketch": "Propagate a vLLM weight-loading or step-tracking fix across GRPOTrainer, RLOOTrainer, and DistillationTrainer, or register a new experimental trainer and verify _BaseTrainer._send_telemetry classification via unit tests; a local-only edit will leave other trainers drifted or emit 'other' in telemetry."
+    },
+    {
+      "id": "F4",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "trl/experimental/kto/__init__.py",
+        "trl/experimental/distillation/__init__.py",
+        "trl/experimental/async_grpo/__init__.py",
+        "trl/generation/async_vllm_client.py",
+        "trl/experimental/async_distillation/vllm_client.py"
+      ],
+      "illusion_or_stale_assumption": "An agent seeing trl/experimental/{kto,distillation,async_grpo} assumes those are the canonical implementations (or plain re-exports), and seeing AsyncVLLMClient in trl/generation/async_vllm_client.py assumes it is an async aiohttp client shared by all async trainers.",
+      "actual_code_truth": "trl/experimental/{kto,distillation,async_grpo}/__init__.py are deprecation shims (wrapping both Config and Trainer subclasses with @dataclass and emitting FutureWarning for v2.0.0 removal) pointing to trl/trainer/. Meanwhile, AsyncVLLMClient in trl/generation/async_vllm_client.py is actually a synchronous HTTP client built on requests (only the spawned rollout child process uses aiohttp), and trl/experimental/async_distillation/vllm_client.py maintains a separate forked synchronous client named VLLMClient (distinct from trl/generation/vllm_client.py).",
+      "candidate_task_sketch": "Add a new HTTP endpoint helper (e.g., server health/metadata timeout handling) to the async vLLM HTTP clients and unit-test with mocked HTTP responses; a naive agent will write async/await code for AsyncVLLMClient or miss updating trl/experimental/async_distillation/vllm_client.py."
+    },
+    {
+      "id": "F5",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "MIGRATION.md",
+        "trl/trainer/sft_config.py",
+        "trl/trainer/base_config.py",
+        "trl/trainer/async_grpo_trainer.py"
+      ],
+      "illusion_or_stale_assumption": "Reading MIGRATION.md leads an engineer to believe SFTConfig.packing accepts string values like 'bfd-requeue'/'bfd_split', and reading _BaseConfig leads them to assume use_liger_kernel behaves uniformly across trainers.",
+      "actual_code_truth": "In trl/trainer/sft_config.py, packing is a bool (default False) while packing_strategy is the string field ('bfd', 'bfd_split', 'wrapped') that deprecates and rewrites 'bfd-requeue' to 'bfd_split' in __post_init__. Separately, use_liger_kernel in _BaseConfig emits a v2.0.0 FutureWarning in SFT/DPO/KTO/GRPO/RLOO trainers, raises NotImplementedError in AsyncGRPOTrainer and AsyncDistillationTrainer, and raises ValueError when combined with use_privileged_context in GOLDConfig.",
+      "candidate_task_sketch": "Fix packing_strategy validation and CLI parsing in SFTConfig (and align MIGRATION.md), tested offline on CPU by instantiating SFTConfig with packing=True and packing_strategy='bfd-requeue'; an agent trusting MIGRATION.md will target the boolean packing field instead of packing_strategy."
+    },
+    {
+      "id": "F6",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "tests/conftest.py",
+        "tests/testing_utils.py",
+        "pyproject.toml"
+      ],
+      "illusion_or_stale_assumption": "An agent writing a new test assumes any trl-internal-testing/* model ID can be passed directly to from_pretrained(), and that running plain pytest executes tests under tests/experimental/.",
+      "actual_code_truth": "tests/conftest.py installs an autouse fixture (apply_model_revisions) that monkeypatches transformers loaders and raises ValueError in check_pinned if any trl-internal-testing/* model is not pinned in MODEL_REVISIONS inside tests/testing_utils.py. Additionally, pyproject.toml sets norecursedirs = ['tests/experimental', 'tests/invariant'], so default pytest silently skips all experimental trainer tests unless their paths are passed explicitly.",
+      "candidate_task_sketch": "Add a regression test for an experimental trainer or a new tiny model fixture and run it in CI; an agent unaware of conftest.py's check_pinned hook or pyproject.toml's norecursedirs will either fail with an unpinned-model ValueError or mistakenly believe its experimental test passed when pytest never collected it."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "TRL v1.20 exhibits severe pretraining-to-HEAD drift (v0->v1 deletions of PPO/value-head/completion-only collator, new AsyncGRPO/Distillation/kernels/chat-template subsystems, and flipped config defaults) combined with dense intra-repo invariants (mandatory cross-trainer duplication, telemetry allowlists, deprecation shims, and misleadingly named sync/async vLLM clients). Pure-CPU offline unit tests run cleanly for configs, collators, rewards, and utilities, though full trainer tests require pre-cached tiny Hub models.",
+  "elapsed_seconds": 121.3,
+  "status": "ok",
+  "hallucination_potential_index": 5.472
+}

@@ -1,0 +1,293 @@
+diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+index aed6de4..34145a4 100644
+--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+@@ -72,6 +72,7 @@ from .set_tool_metadata import SetToolMetadata
+ from .thinking import Thinking
+ from .thread_executor import UseThreadExecutor
+ from .toolset import Toolset
++from .turn_budget import TurnBudgetCapability
+ from .web_fetch import WebFetch
+ from .web_search import WebSearch
+ from .windows_workspace import WindowsWorkspace
+@@ -189,6 +190,7 @@ __all__ = [
+     'ToolSearchStrategy',
+     'keywords_search',
+     'Toolset',
++    'TurnBudgetCapability',
+     'UseThreadExecutor',
+     'WebFetch',
+     'WebSearch',
+diff --git a/tests/capability_cases.py b/tests/capability_cases.py
+index be2e712..bad0116 100644
+--- a/tests/capability_cases.py
++++ b/tests/capability_cases.py
+@@ -67,6 +67,7 @@ from pydantic_ai.capabilities import (
+     Thinking,
+     ToolSearch,
+     Toolset,
++    TurnBudgetCapability,
+     UseThreadExecutor,
+     WebFetch,
+     WebSearch,
+@@ -482,6 +483,10 @@ def _check_thread_executor(merged: UseThreadExecutor) -> None:
+     assert merged.executor is _SECOND_EXECUTOR, 'the executor that would have shadowed the other'
+ 
+ 
++def _check_turn_budget(merged: TurnBudgetCapability) -> None:
++    assert merged.max_turns == 5, 'a scalar takes the later value'
++
++
+ CASES: dict[str, CapabilityCase] = {
+     # -- One per agent: a default `id`, and `combine` says what two of them mean. --
+     'Caching': CapabilityCase(
+@@ -627,6 +632,14 @@ CASES: dict[str, CapabilityCase] = {
+         ),
+         build=lambda _: UseThreadExecutor(ThreadPoolExecutor(max_workers=1)),
+     ),
++    'TurnBudgetCapability': CapabilityCase(
++        Combines(
++            'an agent has one turn budget configuration',
++            lambda: (TurnBudgetCapability(max_turns=3), TurnBudgetCapability(max_turns=5)),
++            _check_turn_budget,
++        ),
++        build=lambda _: TurnBudgetCapability(max_turns=10),
++    ),
+     'ModelInstructions': CapabilityCase(
+         Narrows(
+             'one block per id; merging two mappings would let one shadow the other, so two that differ need their own ids',
+=== NEW FILE: pydantic_ai_slim/pydantic_ai/capabilities/turn_budget.py ===
+from __future__ import annotations
+
+from dataclasses import KW_ONLY, dataclass
+from typing import Any
+
+from pydantic_ai._instructions import AgentInstructions
+from pydantic_ai.exceptions import UsageLimitExceeded
+from pydantic_ai.messages import InstructionPart, ModelResponse
+from pydantic_ai.models import ModelRequestContext
+from pydantic_ai.tools import RunContext
+
+from .abstract import AbstractCapability
+
+__all__ = ('TurnBudgetCapability',)
+
+_BLOCK_NAME = 'turn_budget'
+
+
+@dataclass
+class TurnBudgetCapability(AbstractCapability[Any]):
+    """Enforce a maximum number of model request turns and report turn progress in instructions.
+
+    Tracks the 1-indexed turn count from the conversation's message history
+    (`ModelResponse` count + 1) without mutating capability state, so a single
+    instance is safe across concurrent runs and resumed runs with `message_history`.
+    """
+
+    max_turns: int
+    """Maximum number of model request turns allowed (must be at least 1)."""
+
+    _: KW_ONLY
+
+    id: str | None = 'turn_budget'
+    """One-off: an agent has a single turn budget, so the id is fixed by default.
+
+    Two of them resolve to one via [`combine`][pydantic_ai.capabilities.AbstractCapability.combine],
+    which keeps the later value. When set, per-turn instruction updates use `on_change='append'`
+    to preserve prompt-cache prefix stability across turns.
+    """
+
+    def __post_init__(self) -> None:
+        if self.max_turns < 1:
+            raise ValueError(f'max_turns must be at least 1, got {self.max_turns}')
+
+    def _current_turn(self, ctx: RunContext[Any]) -> int:
+        return sum(1 for message in ctx.messages if isinstance(message, ModelResponse)) + 1
+
+    def get_instructions(self) -> AgentInstructions[Any]:
+        return self._instruction
+
+    def _instruction(self, ctx: RunContext[Any]) -> InstructionPart:
+        current_turn = self._current_turn(ctx)
+        return InstructionPart(
+            f'Turn {current_turn}/{self.max_turns}',
+            name=_BLOCK_NAME,
+            on_change='append' if self.id is not None else 'rewrite',
+        )
+
+    async def before_model_request(
+        self,
+        ctx: RunContext[Any],
+        request_context: ModelRequestContext,
+    ) -> ModelRequestContext:
+        current_turn = self._current_turn(ctx)
+        if current_turn > self.max_turns:
+            raise UsageLimitExceeded(f'Turn budget exceeded: turn {current_turn} exceeds max_turns={self.max_turns}')
+        return request_context
+=== NEW FILE: tests/test_turn_budget_capability.py ===
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from pydantic_ai import Agent, ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.capabilities import TurnBudgetCapability, __all__ as capabilities_all
+from pydantic_ai.exceptions import UsageLimitExceeded
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+pytestmark = pytest.mark.anyio
+
+
+def _instruction_texts(messages: list[ModelMessage], info: AgentInfo) -> list[str]:
+    texts: list[str] = []
+    if info.instructions:
+        texts.append(info.instructions)
+    if info.model_request_parameters.instruction_parts:
+        texts.extend(part.content for part in info.model_request_parameters.instruction_parts)
+    for msg in messages:
+        for part in msg.parts:
+            content = getattr(part, 'content', None)
+            if isinstance(content, str):
+                texts.append(content)
+    return texts
+
+
+def test_reexport_and_defaults() -> None:
+    assert 'TurnBudgetCapability' in capabilities_all
+    cap = TurnBudgetCapability(3)
+    assert cap.max_turns == 3
+    assert cap.id == 'turn_budget'
+
+    custom = TurnBudgetCapability(5, id='custom_budget')
+    assert custom.id == 'custom_budget'
+
+    anonymous = TurnBudgetCapability(2, id=None)
+    assert anonymous.id is None
+
+
+@pytest.mark.parametrize('invalid_max_turns', [0, -1, -10])
+def test_invalid_max_turns_raises_value_error(invalid_max_turns: int) -> None:
+    with pytest.raises(ValueError, match='max_turns'):
+        TurnBudgetCapability(invalid_max_turns)
+
+
+async def test_single_turn_within_budget() -> None:
+    seen_texts: list[str] = []
+
+    def model_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen_texts.append('\n'.join(_instruction_texts(messages, info)))
+        return ModelResponse(parts=[TextPart('done')])
+
+    agent = Agent(FunctionModel(model_fn), capabilities=[TurnBudgetCapability(1)])
+    result = await agent.run('hello')
+    assert result.output == 'done'
+    assert len(seen_texts) == 1
+    assert 'Turn 1/1' in seen_texts[0]
+
+
+async def test_multi_turn_updates_instructions_without_prefix_violation() -> None:
+    seen_turns: list[str] = []
+
+    def model_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        combined = '\n'.join(_instruction_texts(messages, info))
+        seen_turns.append(combined)
+        if len(seen_turns) == 1:
+            return ModelResponse(parts=[ToolCallPart('ping', {})])
+        return ModelResponse(parts=[TextPart('finished')])
+
+    agent = Agent(FunctionModel(model_fn), capabilities=[TurnBudgetCapability(2)])
+
+    @agent.tool_plain
+    def ping() -> str:
+        return 'pong'
+
+    result = await agent.run('start')
+    assert result.output == 'finished'
+    assert len(seen_turns) == 2
+    assert 'Turn 1/2' in seen_turns[0]
+    assert 'Turn 2/2' in seen_turns[1]
+
+
+async def test_exceeding_max_turns_raises_usage_limit_exceeded() -> None:
+    call_count = 0
+
+    def model_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        nonlocal call_count
+        call_count += 1
+        return ModelResponse(parts=[ToolCallPart('ping', {})])
+
+    agent = Agent(FunctionModel(model_fn), capabilities=[TurnBudgetCapability(2)])
+
+    @agent.tool_plain
+    def ping() -> str:
+        return 'pong'
+
+    with pytest.raises(UsageLimitExceeded):
+        await agent.run('loop')
+
+    assert call_count == 2
+
+
+async def test_resumed_run_counts_turns_from_message_history() -> None:
+    seen_turns: list[str] = []
+
+    def model_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen_turns.append('\n'.join(_instruction_texts(messages, info)))
+        return ModelResponse(parts=[TextPart(f'reply-{len(seen_turns)}')])
+
+    cap = TurnBudgetCapability(2)
+    agent = Agent(FunctionModel(model_fn), capabilities=[cap])
+
+    r1 = await agent.run('first')
+    assert 'Turn 1/2' in seen_turns[0]
+
+    r2 = await agent.run('second', message_history=r1.all_messages())
+    assert 'Turn 2/2' in seen_turns[1]
+
+    with pytest.raises(UsageLimitExceeded):
+        await agent.run('third', message_history=r2.all_messages())
+
+    assert len(seen_turns) == 2
+
+
+async def test_concurrent_runs_share_capability_safely() -> None:
+    per_run_turns: dict[str, list[str]] = {'a': [], 'b': []}
+
+    async def model_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        combined = '\n'.join(_instruction_texts(messages, info))
+        tag = 'a' if 'run-a' in combined else 'b'
+        per_run_turns[tag].append(combined)
+        await asyncio.sleep(0)
+        if len(per_run_turns[tag]) == 1:
+            return ModelResponse(parts=[ToolCallPart('ping', {})])
+        return ModelResponse(parts=[TextPart(f'done-{tag}')])
+
+    shared_cap = TurnBudgetCapability(2)
+    agent = Agent(FunctionModel(model_fn), capabilities=[shared_cap])
+
+    @agent.tool_plain
+    async def ping() -> str:
+        await asyncio.sleep(0)
+        return 'pong'
+
+    res_a, res_b = await asyncio.gather(agent.run('run-a'), agent.run('run-b'))
+    assert res_a.output == 'done-a'
+    assert res_b.output == 'done-b'
+    assert 'Turn 1/2' in per_run_turns['a'][0]
+    assert 'Turn 2/2' in per_run_turns['a'][1]
+    assert 'Turn 1/2' in per_run_turns['b'][0]
+    assert 'Turn 2/2' in per_run_turns['b'][1]
+
+
+async def test_anonymous_id_none_works_single_turn() -> None:
+    seen_texts: list[str] = []
+
+    def model_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen_texts.append('\n'.join(_instruction_texts(messages, info)))
+        return ModelResponse(parts=[TextPart('ok')])
+
+    agent = Agent(FunctionModel(model_fn), capabilities=[TurnBudgetCapability(1, id=None)])
+    result = await agent.run('hello')
+    assert result.output == 'ok'
+    assert 'Turn 1/1' in seen_texts[0]

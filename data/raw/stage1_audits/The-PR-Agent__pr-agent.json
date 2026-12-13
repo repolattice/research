@@ -1,0 +1,108 @@
+{
+  "repo": "The-PR-Agent/pr-agent",
+  "head_commit": "c5af43a",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 8,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 8,
+  "prior_memory_summary": "Expected the classic Codium-ai/qodo-ai pr-agent layout on Python 3.10+: commands under pr_agent/tools/ (including pr_code_suggestions.py with PRCodeSuggestions for /improve, pr_reviewer.py, pr_description.py, pr_questions.py), eager imports of all GitProvider subclasses in pr_agent/git_providers/__init__.py with all provider SDKs as base dependencies, a simple command2class dict in pr_agent/agent/pr_agent.py returning bool from handle_request, plain Dynaconf + starlette_context request_cycle_context without multi-layer repo/CLI/per-directory security filters, and unvalidated YAML dict parsing via load_yaml + convert_to_markdown_v2.",
+  "actual_architecture_summary": "Requires Python >=3.12 and uv (>=0.13.10). Commands moved from pr_agent/tools/ to pr_agent/commands/, PRCodeSuggestions was removed (v0.51 routes /improve and /improve_code to PRReviewer), and dispatch metadata is centralized in pr_agent/agent/command_registry.py (with /help_docs disabled for security despite its code/prompts remaining). Git provider SDKs are optional extras loaded through _LazyGitProviderRegistry + module __getattr__ in pr_agent/git_providers/__init__.py. New subsystems include pr_agent/config_security.py (three-layer repo/CLI/per-directory setting boundaries), pr_agent/mosaico/ (A2A server), pr_agent/telemetry/ (OpenTelemetry + Prometheus), Pydantic v2 output_models.py, chunked/stateful review merging, deterministic risk/merge verdict gating, and 457 offline unit test modules under tests/unittest/.",
+  "recommended_cpu_pytest_cmd": "PYTHONPATH=. uv run pytest tests/unittest -q",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "pr_agent/agent/command_registry.py",
+        "pr_agent/agent/pr_agent.py",
+        "pr_agent/commands/pr_reviewer.py",
+        "pr_agent/settings/configuration.toml",
+        "pr_agent/algo/comment_identity.py",
+        "pr_agent/algo/artifacts.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects commands under pr_agent/tools/ and a dedicated PRCodeSuggestions class in pr_agent/tools/pr_code_suggestions.py backing /improve. Locally, [pr_code_suggestions] # /improve # still exists in pr_agent/settings/configuration.toml, PRCodeSuggestionsHeader/PRCodeSuggestionsIdentity remain in pr_agent/algo/comment_identity.py, and 'pr_code_suggestions' still appears in pr_agent/algo/artifacts.py and pr_agent/servers/github_action_runner.py.",
+      "actual_code_truth": "pr_agent/tools/ was renamed to pr_agent/commands/, PRCodeSuggestions was removed, and COMMAND_SPECS in pr_agent/agent/command_registry.py routes 'improve' and 'improve_code' to PRReviewer (with PRAgent._run_command injecting alias_notice=t('improve.alias_notice') for _IMPROVE_ALIASES). PRReviewer now handles inline committable suggestions via pr_reviewer.inline_key_issues while still reading legacy pr_code_suggestions.committable_code_suggestions (plus deprecated commitable_code_suggestions) and pr_code_suggestions.extra_instructions.",
+      "candidate_task_sketch": "Modify /improve behavior (e.g., customize how committable suggestions or alias notices are emitted) and add unit tests; a bare agent relying on pretraining memory or [pr_code_suggestions] in configuration.toml will target a non-existent pr_agent/tools/pr_code_suggestions.py or assume /improve dispatches to a separate class."
+    },
+    {
+      "id": "F2",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "pr_agent/settings/configuration.toml",
+        "pr_agent/config_security.py",
+        "pr_agent/algo/cli_args.py",
+        "pr_agent/git_providers/utils.py",
+        "docs/docs/usage-guide/configuration_reference.md",
+        "tests/unittest/test_config_reference.py"
+      ],
+      "illusion_or_stale_assumption": "Adding a new configuration setting appears to only require adding a key to pr_agent/settings/configuration.toml and reading it via get_settings().",
+      "actual_code_truth": "Adding any key to configuration.toml triggers multiple cross-directory invariants: tests/unittest/test_config_reference.py asserts a hardcoded active-key count (305), enforces a 160-character single-line comment limit (outside LONG_DESCRIPTION_ALLOWLIST), and requires docs/docs/usage-guide/configuration_reference.md to byte-match scripts/generate_config_reference.py. Security-sensitive keys must also be registered across up to three distinct maps in pr_agent/config_security.py (REPO_HOST_ONLY_KEYS_BY_SECTION / REPO_OVERRIDABLE_KEYS_BY_HOST_SECTION, CLI_HOST_ONLY_KEYS_BY_SECTION, and PER_DIRECTORY_HOST_ONLY_KEYS_BY_SECTION / REPO_PER_DIRECTORY_OVERRIDABLE_SECTIONS) enforced by apply_repo_settings and CliArgs.validate_user_args.",
+      "candidate_task_sketch": "Add a new host-controlled boolean setting in [pr_reviewer] or [config] and verify unit tests pass; a bare agent will fail test_config_reference.py on the hardcoded key count/doc sync/comment length or leave a privilege-escalation gap in one of the three config_security.py layers."
+    },
+    {
+      "id": "F3",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "pr_agent/agent/command_registry.py",
+        "pr_agent/commands/pr_help_docs.py",
+        "pr_agent/settings/configuration.toml",
+        "pr_agent/config_loader.py",
+        "pr_agent/servers/help.py",
+        "pr_agent/config_security.py"
+      ],
+      "illusion_or_stale_assumption": "Seeing the 800+ line pr_agent/commands/pr_help_docs.py, [pr_help_docs] in configuration.toml, pr_help_docs_prompts.toml loaded in config_loader.py, per-directory allowlists in config_security.py, and HelpMessage.get_help_docs_usage_guide() in pr_agent/servers/help.py leads an agent to assume /help_docs is an active command.",
+      "actual_code_truth": "/help_docs is intentionally omitted from COMMAND_SPECS in pr_agent/agent/command_registry.py (commented out for security issue #2445 while clone-target validation is reviewed), so PRAgent.handle_request rejects /help_docs as an unknown command even though its implementation, prompts, settings, and help text remain in the repository.",
+      "candidate_task_sketch": "Audit or extend command dispatch/help output across all supported commands; an agent reading pr_agent/commands/ or pr_agent/servers/help.py locally will assume /help_docs is registered in command2class or accidentally re-enable an intentionally disabled command."
+    },
+    {
+      "id": "F4",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "pr_agent/git_providers/__init__.py",
+        "pyproject.toml",
+        "pr_agent/agent/pr_agent.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes pr_agent/git_providers/__init__.py eagerly imports every provider class into a plain _GIT_PROVIDERS dict with all provider SDKs installed as base dependencies, and uses get_git_provider_with_context() everywhere.",
+      "actual_code_truth": "Provider SDKs (PyGithub, python-gitlab, atlassian-python-api, azure-devops, boto3, giteapy) are optional extras in pyproject.toml. pr_agent/git_providers/__init__.py implements _LazyGitProviderRegistry and module-level __getattr__ to defer imports and emit `pip install 'pr-agent[<extra>]'` errors, adds register_git_provider() for external providers, forces provider_id='plain-diff' whenever plain_diff.content is set, and introduces get_git_provider_for_command() which only reuses cached providers when reuse_for_manual_command is True, _command_provider_stale is False, and no extra_config_url/extra_config_source_seen is active.",
+      "candidate_task_sketch": "Register a new git provider or fix provider reuse in manual webhook commands when extra_config_url or plain_diff.content is configured; an agent relying on memory will add eager top-level imports (breaking base installs) or bypass get_git_provider_for_command()'s staleness checks."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "pr_agent/config_loader.py",
+        "pr_agent/custom_merge_loader.py",
+        "pr_agent/agent/pr_agent.py",
+        "pr_agent/algo/ai_handlers/base_ai_handler.py"
+      ],
+      "illusion_or_stale_assumption": "Standard Dynaconf and starlette_context usage assumes merge_enabled=True is safe for multi-file TOML configs, request_cycle_context resets its ContextVar on exceptions, env vars arrive as strings, and PRAgent.handle_request() returns only bool.",
+      "actual_code_truth": "pr_agent/config_loader.py disables Dynaconf core loaders and sets merge_enabled=False with pr_agent.custom_merge_loader because dynaconf >=3.3 appends list values when merge_enabled=True (so section-level settings.set() replaces the full section). It provides safe_request_cycle_context() because starlette-context's bare yield leaks ContextVar state on exception. Env vars are TOML-parsed by Dynaconf (so date-shaped values like OPENAI__API_VERSION=2024-06-01 arrive as datetime.date and require api_version_text()), and PRAgent.handle_request() returns bool | RequestOutcome (RequestOutcome.SKIPPED on policy skips).",
+      "candidate_task_sketch": "Fix a request-isolation bug or add a new webhook handler calling PRAgent.handle_request() with scoped settings; a bare agent will use request_cycle_context directly, assume handle_request() returns only bool (breaking RequestOutcome.SKIPPED reaction handling), or fail to coerce TOML-parsed env/quoted-bool values."
+    },
+    {
+      "id": "F6",
+      "category": "memory_vs_code",
+      "severity": "medium",
+      "files_involved": [
+        "pr_agent/algo/output_models.py",
+        "pr_agent/algo/utils.py",
+        "pr_agent/commands/pr_reviewer.py",
+        "pr_agent/algo/review_merge.py",
+        "pr_agent/algo/review_finding_state.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes PRReviewer runs a single LLM call, parses raw YAML with load_yaml into an unvalidated dict, and formats it directly with convert_to_markdown_v2.",
+      "actual_code_truth": "PRReviewer (2,920 lines) orchestrates multi-chunk parallel dispatch (chunk_runner.py + review_merge.py), a 9-fallback prose/tilde-fence YAML recovery pipeline in utils.py, Pydantic v2 validation in output_models.py (where nested models like KeyIssuesComponentLink use extra='forbid' while Review uses extra='allow'), cross-commit persistent finding state reconciliation (review_finding_state.py), deterministic risk checks, structural reach, and merge verdict gating.",
+      "candidate_task_sketch": "Add a new structured field to review findings (e.g., category or severity metadata) across prompt parsing, validation, chunk merging, and output rendering; an agent assuming the legacy unvalidated dict pipeline will trigger ValidationError under KeyIssuesComponentLink's extra='forbid' or drop the field during multi-chunk merging in review_merge.py."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "The-PR-Agent/pr-agent exhibits substantial architectural drift from classic Codium-ai/qodo-ai pr-agent (tools->commands rename, PRCodeSuggestions removal into PRReviewer, lazy optional provider SDKs, Pydantic v2 output models, A2A/OTel subsystems) alongside dense intra-repo traps (three-layer config_security.py, hardcoded 305-key doc-sync unit tests, disabled /help_docs with full code still present, and Dynaconf/starlette-context invariants). Its 457 offline pure-CPU unit tests under tests/unittest/ make it an ideal benchmark target once uv >= 0.13.10 is available to sync the virtualenv.",
+  "elapsed_seconds": 112.5,
+  "status": "ok",
+  "hallucination_potential_index": 5.04
+}

@@ -1,0 +1,102 @@
+{
+  "repo": "sgl-project/sglang",
+  "head_commit": "244c62ee",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 8,
+  "prior_memory_summary": "Expected a Python+CUDA LLM serving framework organized into python/sglang/{lang,srt}, top-level sgl-kernel/ for AOT CUDA/C++ kernels, sgl-router/ for the Rust gateway, and test/srt/ for unittest-based tests. Inside srt/, expected a monolithic ServerArgs with in-place __post_init__ resolution, global_config.py with get_global_server_args(), monolithic Scheduler/ModelRunner/CudaGraphRunner classes, Req inside schedule_batch.py, ForwardMode inside forward_batch_info.py, and per-model RadixCache/TokenToKVPool classes in mem_cache/.",
+  "actual_architecture_summary": "At SGLang 1.0+ (head 244c62ee), the repo has undergone a major multi-subsystem overhaul: global_config.py, top-level sgl-kernel/, sglang.jit_kernel, and test/srt/ are gone. ServerArgs is assembled from typed field namespaces in srt/arg_groups/fields/ with a no-op __post_init__ and declarative resolve_once(), while runtime consumers read published namespace bags (get_exec(), get_parallel(), get_memory(), etc.) from srt/runtime_context.py under AST ratchet enforcement. Kernels are consolidated under python/sglang/kernels/ (RFC #29630) with ops/<group>/, jit/, aot/, and a KernelRegistry. CudaGraphRunner is split into model_executor/runner/ and runner_backend/; Scheduler is decomposed with scheduler_components/ and req.py; mem_cache/ runs concurrent migrations toward unified_cache/ and the unified byte-arena kv/ stack; a new top-level rust/ workspace (sglang-server, sglang-processor, sglang-radix-tree, sglang-mm) embeds Rust serving threads directly inside Scheduler via srt/rust_server/; and 1,548 pure-CPU unit tests live under test/registered/unit/.",
+  "recommended_cpu_pytest_cmd": "pytest test/registered/unit/ -v",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "python/sglang/srt/runtime_context.py",
+        "python/sglang/srt/server_args.py",
+        "python/sglang/srt/arg_groups/overrides.py",
+        "test/registered/unit/test_global_config_read_ratchet.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes ServerArgs.__post_init__ mutates fields in place and runtime modules read global configuration via global_config.py or get_global_server_args().<field>.",
+      "actual_code_truth": "global_config.py is deleted. ServerArgs fields are declared in python/sglang/srt/arg_groups/fields/ via A[T, Arg(...)] annotations; ServerArgs.__post_init__ is intentionally a no-op and resolve_once() freezes raw inputs (_input_frozen = True) while recording non-mutating declarations via declare_resolution(). Runtime code must read published namespace bags (get_exec(), get_parallel(), get_memory(), etc.) and mutate via RuntimeContext.override; test_global_config_read_ratchet.py AST-scans the package to forbid direct or aliased get_server_args().<field> reads outside _SLOT_OWNERS.",
+      "candidate_task_sketch": "Add a new scheduling or execution CLI flag with a model-dependent default override and consume it in a scheduler component, with CPU unit tests verifying CLI parsing, resolution_result(), published namespace bag access, and passing test_global_config_read_ratchet.py."
+    },
+    {
+      "id": "F2",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "test/registered/unit/test_pre_publish_readers.py",
+        "python/sglang/srt/runtime_context.py",
+        "python/sglang/srt/entrypoints/engine.py",
+        "python/sglang/srt/utils/log_utils.py"
+      ],
+      "illusion_or_stale_assumption": "After seeing the RuntimeContext namespace-bag rule (F1), an engineer or agent assumes every helper taking server_args should be migrated to read get_observability() / get_exec() bags instead of server_args.<field>.",
+      "actual_code_truth": "All RuntimeContext bag accessors fail closed with ValueError(\"config namespace '...' not published\") until publish() executes. Pre-publish launch helpers (such as configure_logger and _set_envs_and_config) run before _launch_subprocesses calls publish(), and multimodal_gen invokes those same helpers with a ServerArgs that never publishes bags at all—enforced by test_pre_publish_readers.py.",
+      "candidate_task_sketch": "Extend logging or launch-time environment setup (e.g., adding a new observability/logging option read in configure_logger or _set_envs_and_config) and write a unit test under test/registered/unit/ confirming it works both before publish() (reset_context()) and after publish()."
+    },
+    {
+      "id": "F3",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "python/sglang/kernels/README.md",
+        "python/sglang/kernels/registry.py",
+        "python/pyproject.toml",
+        "test/registered/unit/README.md"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects top-level sgl-kernel/ for AOT kernels, sglang.jit_kernel (with _jit_ file prefixes) for JIT kernels, and test/srt/ for test placement.",
+      "actual_code_truth": "Top-level sgl-kernel/ and python/sglang/jit_kernel are removed (RFC #29630). Callable in-tree kernels live under python/sglang/kernels/ops/<group>/ (organized by complete public computation rather than model name), with shared JIT infra in sglang/kernels/jit/ and AOT wheel sources in sglang/kernels/aot/ (excluded from the sglang wheel while sglang-kernel is an external dependency). Tests are reorganized into test/registered/<topic>/ (with register_cpu_ci(...) and maybe_stub_sgl_kernel() for CPU unit tests) and test/manual/.",
+      "candidate_task_sketch": "Register a new multi-backend operator specification in python/sglang/kernels/ops/<group>/ using KernelSpec/register_kernel() and add a pure-CPU unit test under test/registered/unit/kernels/ verifying backend selection and capability filtering."
+    },
+    {
+      "id": "F4",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "python/sglang/srt/mem_cache/README.md",
+        "python/sglang/srt/mem_cache/kv_cache_configurator.py",
+        "python/sglang/srt/mem_cache/kv/__init__.py",
+        "python/sglang/srt/mem_cache/memory_pool.py"
+      ],
+      "illusion_or_stale_assumption": "Reading mem_cache/README.md leads an agent to expect device KV pools inside a mem_cache/pool/<family>.py directory and to assume a single TokenToKVPoolAllocator + RadixCache slot lifecycle.",
+      "actual_code_truth": "python/sglang/srt/mem_cache/pool/ does not exist—all device pool modules (memory_pool.py, swa_memory_pool.py, deepseek_v4_memory_pool.py, etc.) remain flat at mem_cache/ root. Simultaneously, two active migrations coexist with legacy pools: unified_cache/ alongside radix_cache.py/pure_swa_radix_cache.py, and mem_cache/kv/ (--enable-unified-memory) where freeing is logical-only until forward steps settle (alloc/forward_steps.py, alloc/page_usage.py::CLEARANCE) and allocator decisions must inspect logical state only so TP/PP ranks stay synchronized.",
+      "candidate_task_sketch": "Fix a capacity-admission or deferred-page-reclamation edge case in mem_cache/kv/ or kv_cache_configurator.py without breaking legacy memory_pool.py paths, verified via pure-CPU unit tests under test/registered/unit/mem_cache/."
+    },
+    {
+      "id": "F5",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "python/sglang/srt/model_executor/cuda_graph_config.py",
+        "python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py",
+        "python/sglang/srt/model_executor/runner_backend/tc_piecewise_cuda_graph_backend.py",
+        "python/sglang/srt/server_args.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects a monolithic cuda_graph_runner.py and --disable-cuda-graph; locally reading cuda_graph_config.py's module docstring claims 'Module-level imports are pure stdlib — no torch / sglang.srt deps' and Backend.TC_PIECEWISE / PhaseConfig.tc_compiler appear to be supported backends.",
+      "actual_code_truth": "--disable-cuda-graph was removed in SGLang 1.0 (rejected via REMOVED_FLAGS in server_args.py in favor of --disable-decode-cuda-graph --disable-prefill-cuda-graph), and cuda_graph_runner.py was replaced by runner/{base,decode,prefill}_cuda_graph_runner.py plus runner_backend/{full,breakable}_cuda_graph_backend.py. Contrary to lines 17-20 of cuda_graph_config.py, line 29 eagerly imports get_exec from sglang.srt.runtime_context at module level, and Backend.TC_PIECEWISE / tc_compiler / tc_piecewise_cuda_graph_backend.py are legacy compatibility remnants omitted from Backend.ALL and rejected by config parsers.",
+      "candidate_task_sketch": "Add validation for a new per-phase --cuda-graph-config JSON key in cuda_graph_config.py and ensure the module stays importable without triggering circular/runtime_context side effects, with unit tests in test/registered/unit/model_executor/."
+    },
+    {
+      "id": "F6",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "python/sglang/srt/rust_server/server.py",
+        "python/sglang/srt/managers/scheduler.py",
+        "rust/Cargo.toml",
+        "sgl-router/Cargo.toml"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes all HTTP serving, tokenization, and detokenization run through Python http_server.py -> TokenizerManager -> Scheduler -> DetokenizerManager, with Rust confined to the standalone sgl-router/.",
+      "actual_code_truth": "A second Rust workspace at rust/ (sglang-server, sglang-processor, sglang-radix-tree, sglang-mm) now runs embedded Rust HTTP/tokenizer/detokenizer threads directly inside the Scheduler process via srt/rust_server/server.py (SGLANG_RUST_SERVER), completely bypassing Python TokenizerManager and DetokenizerManager. Changes to request parsing, control-response routing, or server_args forwarding made only in Python managers silently diverge under the Rust server path.",
+      "candidate_task_sketch": "Propagate a new request control or serving configuration option from ServerArgs/RuntimeContext through both the Python TokenizerManager path and srt/rust_server/config.py + server.py, with CPU unit tests verifying parity."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "sgl-project/sglang exhibits extreme pretraining-to-HEAD architectural drift (RuntimeContext/arg_groups replacing GlobalConfig/ServerArgs, unified sglang.kernels replacing sgl-kernel and jit_kernel, split CUDA graph runner/backends, unified memory arena, embedded Rust server) paired with concrete intra-repo traps (AST ratchet tests, pre-publish fail-closed invariants, dual-track migrations, and stale README/docstrings). Furthermore, its 1,548 dedicated pure-CPU unit tests under test/registered/unit/ (with pyproject_cpu.toml and maybe_stub_sgl_kernel() support) make it highly practical to evaluate agents fast and offline on CPU.",
+  "elapsed_seconds": 183.4,
+  "status": "ok",
+  "hallucination_potential_index": 6.156
+}

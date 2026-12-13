@@ -1,0 +1,104 @@
+{
+  "repo": "marimo-team/marimo",
+  "head_commit": "e692ed8",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 8,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected a Python reactive notebook codebase under marimo/ with _ast (App, Cell, compiler, visitor, codegen), _runtime (single-file dataflow.py, Kernel in runtime.py, requests.py with ExecutionRequest/SetUIElementValueRequest, CellRunner, context/), _messaging (ops.py with CellOp/KernelReady dataclasses and .broadcast() methods), _server (Starlette ASGI app, sessions/ with Session/SessionManager/SessionView, file_router.py with AppFileRouter, export/), _plugins, _output, _cli, and frontend/.",
+  "actual_architecture_summary": "The codebase has undergone major modularization and an in-progress Host Protocol migration. Kernel messaging replaced ops.py and requests.py with msgspec tagged-union Notification structs (marimo/_messaging/notification.py) and Command structs (marimo/_runtime/commands.py) routed via RequestRouter and KernelRequestHandlers. Session management was extracted out of _server into top-level marimo/_session/ with composable SessionExtensions and ZeroMQ-based multi-session AppHost subprocesses (marimo/_session/app_host/), while AppFileRouter was replaced by marimo/_server/workspace/ (NotebookWorkspace) and export moved to marimo/_export/. Runtime internals split dataflow.py into marimo/_runtime/dataflow/, introduced an Executor protocol (marimo/_runtime/executor/) and 5-phase priority-ordered NotebookCellHooks (marimo/_runtime/runner/hooks.py). Most notably, a brand-new revision/etag-based Host Protocol (marimo/_core/, marimo/_server/host/, protocols/host/) runs in parallel with legacy Session/NotebookDocument state, bridged bidirectionally by SessionBridge.",
+  "recommended_cpu_pytest_cmd": "pytest tests/_core tests/_messaging tests/_runtime tests/_session tests/_ast -m \"not slow and not network\"",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "marimo/_messaging/notification.py",
+        "marimo/_messaging/notification_utils.py",
+        "marimo/_runtime/commands.py",
+        "marimo/_runtime/request_router.py",
+        "marimo/_runtime/kernel_request_handlers.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes kernel-to-frontend events live in marimo/_messaging/ops.py (CellOp, KernelReady with .broadcast()) and frontend-to-kernel requests live in marimo/_runtime/requests.py (ExecutionRequest, SetUIElementValueRequest) dispatched directly inside Kernel.",
+      "actual_code_truth": "ops.py and requests.py no longer exist. Notifications are msgspec.Struct subclasses of Notification(tag_field='op') in marimo/_messaging/notification.py (e.g., CellNotification, ExecutionNotification), sent via broadcast_notification()/CellNotificationUtils in marimo/_messaging/notification_utils.py (which explicitly calls stream.flush_console() before direct console notifications). Commands are msgspec.Struct subclasses of Command(rename='camel', tag_field='type', tag=kebab_case) in marimo/_runtime/commands.py (e.g., ExecuteCellsCommand, UpdateUIElementCommand), dispatched by RequestRouter to KernelRequestHandlers which wrap execution in _run_context (_COMMAND_CYCLE ContextVar).",
+      "candidate_task_sketch": "Add a new kernel command and corresponding notification (e.g., a cell-level diagnostic or execution metadata command) wired through Command, RequestRouter, KernelRequestHandlers._run_context, and broadcast_notification, with unit tests verifying kebab-case tag serialization, console flush ordering, and router dispatch."
+    },
+    {
+      "id": "F2",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "marimo/_messaging/notebook/document.py",
+        "marimo/_core/document.py",
+        "marimo/_core/host.py",
+        "marimo/_server/host/bridge.py",
+        "marimo/_server/host/translate.py"
+      ],
+      "illusion_or_stale_assumption": "Reading marimo/_messaging/notebook/document.py (whose docstring calls it the 'Canonical notebook document model') leads an agent to assume NotebookDocument/NotebookCell (mutable, integer _version, Transaction-based, default cell name '__') is the sole authoritative notebook representation.",
+      "actual_code_truth": "An in-progress migration (TODO(MO-7927), TODO(MO-8005), TODO(MO-8007)) runs a second immutable, revision-and-etag-based Document/DocumentCell model (default cell name '_', normalized line endings, code_fingerprint, protocol.CellConfig) in marimo/_core/document.py owned by Host (marimo/_core/host.py). SessionBridge (marimo/_server/host/bridge.py) mirrors editor mutations into Host and translates host edits back into session transactions, while RunTranslator (marimo/_server/host/translate.py) translates legacy kernel NotificationMessages into host Backend messages.",
+      "candidate_task_sketch": "Fix a bug where a cell config or cell rename mutation applied via the host API or editor fails to preserve etag/revision consistency across SessionBridge and NotebookDocument, with unit tests verifying bidirectional mirroring between marimo/_core/document.py and marimo/_messaging/notebook/document.py."
+    },
+    {
+      "id": "F3",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "marimo/_session/session.py",
+        "marimo/_session/extensions/extensions.py",
+        "marimo/_session/app_host/host.py",
+        "marimo/_session/app_host/connection.py",
+        "marimo/_server/session_manager.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory locates Session, SessionView, and AppFileManager under marimo/_server/sessions/ with monolithic session lifecycle hooks and simple per-session multiprocessing queues.",
+      "actual_code_truth": "Session infrastructure was extracted into top-level marimo/_session/ (SessionImpl.create, SessionRepository, SessionEventBus, marimo/_session/notebook/AppFileManager). Cross-cutting session features (HeartbeatExtension, CachingExtension, ReplayExtension, SessionViewExtension, QueueExtension) are composable SessionExtensions attached via ExtensionRegistry. For isolated apps, AppHost (marimo/_session/app_host/host.py) multiplexes multiple client kernels in one subprocess over four ZeroMQ sockets (mgmt, response, cmd, stream) using UNIX IPC or CurveZMQ-authenticated TCP (marimo/_session/app_host/connection.py).",
+      "candidate_task_sketch": "Implement or fix a SessionExtension (e.g., handling unexpected kernel exit notification ordering in HeartbeatExtension or AppHost stream cleanup when a session disconnects), with pure-CPU unit tests mocking Session/SessionEventBus or AppHost queues."
+    },
+    {
+      "id": "F4",
+      "category": "memory_vs_code",
+      "severity": "medium",
+      "files_involved": [
+        "marimo/_server/workspace/_base.py",
+        "marimo/_server/session_manager.py",
+        "marimo/_export/exporter.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects SessionManager to take file_router: AppFileRouter from marimo/_server/file_router.py and expects notebook exporters under marimo/_server/export/.",
+      "actual_code_truth": "marimo/_server/file_router.py was replaced by the NotebookWorkspace hierarchy in marimo/_server/workspace/ (_base.py, _directory.py, _single.py, _fixed.py, _empty.py), where load() delegates to resolve() and optional capabilities (register_allowed_path, register_temp_dir, invalidate) default to no-ops overridden per subclass. Export logic was extracted to top-level marimo/_export/.",
+      "candidate_task_sketch": "Fix workspace path resolution or temp-directory allowlisting for a NotebookWorkspace subclass (e.g., SingleFileWorkspace vs DirectoryWorkspace) and verify SessionManager integration via unit tests without starting a live server."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "marimo/_runtime/dataflow/graph.py",
+        "marimo/_runtime/executor/executor.py",
+        "marimo/_runtime/runner/hooks.py",
+        "marimo/_runtime/runner/cell_runner.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes a monolithic marimo/_runtime/dataflow.py and assumes CellRunner directly exec/evals cell code and handles exceptions/status updates inline.",
+      "actual_code_truth": "dataflow.py is now a multi-module package (marimo/_runtime/dataflow/{graph,cycles,definitions,edges,topology,types}.py). Cell execution is separated into an Executor protocol (DefaultExecutor in marimo/_runtime/executor/executor.py plus executor/lifecycles/{cached,debugger,strict}.py) enforcing strict exception invariants: asyncio.CancelledError must propagate bare rather than wrapped in MarimoRuntimeException, _strip_frame removes the executor frame, and _demangle_name_error rewrites mangled cell-local names in e.args while leaving e.name intact. Runner lifecycle is governed by 5-phase priority-ordered NotebookCellHooks (PREPARATION, PRE_EXECUTION, POST_EXECUTION, FINALIZATION, ON_FINISH) where Priority.FINAL (100) is reserved for status/cleanup and FINALIZATION retries interrupts.",
+      "candidate_task_sketch": "Add a custom Executor lifecycle or NotebookCellHooks finalization/post-execution hook that preserves CancelledError propagation, NameError demangling, and Priority.FINAL ordering, verified with fast unit tests in tests/_runtime/."
+    },
+    {
+      "id": "F6",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "marimo/_messaging/notebook/document.py",
+        "marimo/_runtime/commands.py",
+        "marimo/_session/notebook/file_manager.py",
+        "marimo/_server/host/bridge.py"
+      ],
+      "illusion_or_stale_assumption": "marimo/_messaging/notebook/document.py claims 'Canonical notebook document model' and 'The session holds the single NotebookDocument', while HTTPRequest in marimo/_runtime/commands.py describes itself as 'pickle-able' mimicking Starlette Request, obscuring msgspec IPC constraints and revision-based command migration seams.",
+      "actual_code_truth": "NotebookDocument is shadowed by Host's immutable Document via SessionBridge and an AppFileManager TODO(MO-7927) write-following seam, while 13 TODO(MO-8007) markers in marimo/_runtime/commands.py denote legacy non-revisioned commands coexisting with the new host protocol. Moreover, HTTPRequest traverses the msgspec IPC boundary, so raw Starlette BaseUser or non-Encodable scope['meta'] values must be normalized via _user_to_dict/_meta_to_dict to prevent IPC serialization crashes.",
+      "candidate_task_sketch": "Fix an IPC serialization edge case in HTTPRequest / Command encoding (e.g., nested or custom auth/meta payloads from Starlette middleware) and add unit tests in tests/_messaging/ and tests/_runtime/ verifying msgspec round-trip encoding."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "marimo-team/marimo exhibits high architectural drift relative to pretraining memory (deleted ops.py/requests.py/file_router.py, extracted _session/_export/_core packages, msgspec Command/Notification protocols, ZMQ AppHost, and Executor/Hook refactoring) alongside a rich live dual-track migration (SessionBridge mirroring between legacy NotebookDocument and the new Host Protocol Document). Its extensive pure-Python unit test suite with @pytest.mark.requires auto-skipping and offline CPU markers makes realistic, fast-verifying benchmark tasks straightforward to construct and execute.",
+  "elapsed_seconds": 149.1,
+  "status": "ok",
+  "hallucination_potential_index": 6.08
+}

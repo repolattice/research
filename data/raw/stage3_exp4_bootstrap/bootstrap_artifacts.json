@@ -1,0 +1,272 @@
+{
+  "sgl-project__sglang": {
+    "analysis": {
+      "repo_slug": "sgl-project__sglang",
+      "static_seconds": 43.95,
+      "focus_subtrees": [
+        [
+          "srt_arg_groups",
+          [
+            "python/sglang/srt/arg_groups/**",
+            "python/sglang/srt/server_args.py"
+          ]
+        ],
+        [
+          "srt_utils",
+          [
+            "python/sglang/srt/utils/**"
+          ]
+        ],
+        [
+          "srt_runtime",
+          [
+            "python/sglang/srt/runtime_context.py",
+            "python/sglang/srt/entrypoints/**"
+          ]
+        ]
+      ],
+      "subtree_files_counts": {
+        "srt_arg_groups": 102,
+        "srt_utils": 61,
+        "srt_runtime": 88
+      },
+      "layer_boundaries": [],
+      "lockstep_pairs": [],
+      "registry_hits": {
+        "srt_arg_groups": [
+          "python/sglang/srt/arg_groups/arg_utils.py mentions `_NS_PATH`",
+          "python/sglang/srt/arg_groups/fields/__init__.py mentions `_NS_PATH`",
+          "python/sglang/srt/arg_groups/fields/device.py mentions `_NS_PATH`",
+          "python/sglang/srt/arg_groups/fields/disagg.py mentions `_NS_PATH`",
+          "python/sglang/srt/arg_groups/fields/exec_.py mentions `_NS_PATH`",
+          "python/sglang/srt/arg_groups/fields/lora.py mentions `_NS_PATH`"
+        ],
+        "srt_runtime": [
+          "python/sglang/srt/runtime_context.py mentions `_NS_PATH`"
+        ]
+      },
+      "pyproject_notes": []
+    },
+    "guard_files": [
+      "test/registered/unit/server_args/test_server_args_docs_coverage.py",
+      "test/registered/unit/test_global_config_read_ratchet.py",
+      "test/registered/unit/test_pre_publish_readers.py",
+      "test/registered/unit/test_server_args_namespaces.py",
+      "test/registered/unit/entrypoints/openai/test_responses_namespace_tools.py",
+      "test/registered/unit/entrypoints/openai/test_responses_namespaces.py",
+      "test/registered/unit/managers/test_mm_cache_namespace.py",
+      "test/registered/unit/models/unlimited_ocr_v2/test_document_split.py"
+    ],
+    "deepseek_cost": {
+      "static_seconds": 43.95,
+      "deepseek_seconds": 2.6,
+      "prompt_tokens": 2660,
+      "completion_tokens": 632,
+      "estimated_usd": 0.00101
+    },
+    "static_inv_card": "# Cross-Module Static Invariants & CI Guardrails (0-Token Auto-Mined)\n## Enforced CI Guardrail & Policy Test Files (Inspect & Run Before Finalizing!)\n- `test/registered/unit/server_args/test_server_args_docs_coverage.py`: Every live ServerArgs flag needs a row in server_arguments.mdx and every flag\n- `test/registered/unit/test_global_config_read_ratchet.py`: Runtime config reads use namespace accessors instead of the raw startup record.\n- `test/registered/unit/test_pre_publish_readers.py`: The launch path runs before `publish`, so nothing on it may ask a config bag.\n- `test/registered/unit/test_server_args_namespaces.py`: Coverage lint for the ServerArgs -> RuntimeContext namespace split.\n- `test/registered/unit/entrypoints/openai/test_responses_namespace_tools.py`: Repository guardrail / CI test\n- `test/registered/unit/entrypoints/openai/test_responses_namespaces.py`: Namespace request/output contracts, using existing CPU serving fixtures.\n- `test/registered/unit/managers/test_mm_cache_namespace.py`: Repository guardrail / CI test",
+    "deepseek_inv_card": "# Distilled Cross-Module Invariants\n\n- **ServerArgs doc coverage** (`test/registered/unit/server_args/test_server_args_docs_coverage.py`): every live `ServerArgs` flag must have a row in `docs/docs/advanced_features/server_arguments.mdx`; every flag named in the doc must still register. The allowlist `docs/docs/advanced_features/server_arguments_undocumented.txt` may **only shrink** — never add entries.\n- Doc rows use 4 columns (Argument, Description, Defaults, Options); flag mentions must be delimited as `` `--flag` `` or `<code>--flag</code>` (prose wildcards like `--cuda-graph-*` are ignored).\n- Deprecated action types (`DeprecatedAction`, `DeprecatedStoreTrueAction`, `DeprecatedStoreConstAction`, `DeprecatedAliasStoreAction`) are excluded from the live-flag check — do not treat them as live flags.\n- **Config read ratchet** (`test/registered/unit/test_global_config_read_ratchet.py`): outside slot owners (`srt/runtime_context.py`, `srt/server_args.py`, `srt/arg_groups/`), no direct field reads or aliases of `get_server_args()` — use namespace accessors instead. `getattr(record, \"field\")` counts as a read.\n- **Pre-publish readers** (`test/registered/unit/test_pre_publish_readers.py`): nothing on the launch path before `publish` may call a config bag accessor (e.g. `get_observability()`); accessors fail closed with `config namespace '<ns>' not published`. `configure_logger` and `_set_envs_and_config` are exercised directly — keep them bag-free.\n- **Namespace coverage** (`test/registered/unit/test_server_args_namespaces.py`): every `ServerArgs` field must resolve to a namespace via its `arg_groups/fields/` declaring class's `_NS_PATH`; new namespace classes must carry `_NS_PATH` and use a path in `VALID_NAMESPACES` (`parallel`, `device`, `model`, `schedule`, `memory`, `spec`, `lora`, `mm`, `disagg`, `serving`, `observability`, `exec.{kernel,moe,graph,comm,mamba,overlap,offload,dllm,deterministic,features}`).\n- **Responses namespace tools** (`test/registered/unit/entrypoints/openai/test_responses_namespace_tools.py`): `defer_loading` on Responses function tools must survive `_response_tools_to_chat_tools`; do not drop it during request parsing.\n- All four guardrails register under `base-a-test-cpu` via `register_cpu_ci` — they run on every CPU CI stage; a PR touching `server_args`, `arg_groups`, `runtime_context`, or the docs must keep them green."
+  },
+  "pydantic__pydantic-ai": {
+    "analysis": {
+      "repo_slug": "pydantic__pydantic-ai",
+      "static_seconds": 3.82,
+      "focus_subtrees": [
+        [
+          "capabilities",
+          [
+            "pydantic_ai_slim/pydantic_ai/capabilities/**"
+          ]
+        ],
+        [
+          "agent_and_models",
+          [
+            "pydantic_ai_slim/pydantic_ai/agent/**",
+            "pydantic_ai_slim/pydantic_ai/models/**",
+            "pydantic_ai_slim/pydantic_ai/_instructions.py"
+          ]
+        ]
+      ],
+      "subtree_files_counts": {
+        "capabilities": 56,
+        "agent_and_models": 112
+      },
+      "layer_boundaries": [
+        "One-way static layering boundary: `pydantic_ai.capabilities` has 0 top-level imports from `pydantic_ai.agent` (while `pydantic_ai.agent` imports `pydantic_ai.capabilities`) — keep `pydantic_ai.capabilities` strictly free of `pydantic_ai.agent` imports!"
+      ],
+      "lockstep_pairs": [],
+      "registry_hits": {
+        "agent_and_models": [
+          "pydantic_ai_slim/pydantic_ai/_instructions.py mentions `InstructionPart`",
+          "pydantic_ai_slim/pydantic_ai/_instructions.py mentions `on_change`",
+          "pydantic_ai_slim/pydantic_ai/agent/__init__.py mentions `CAPABILITY_TYPES`",
+          "pydantic_ai_slim/pydantic_ai/agent/__init__.py mentions `InstructionPart`",
+          "pydantic_ai_slim/pydantic_ai/agent/__init__.py mentions `on_change`",
+          "pydantic_ai_slim/pydantic_ai/agent/abstract.py mentions `InstructionPart`"
+        ],
+        "capabilities": [
+          "pydantic_ai_slim/pydantic_ai/capabilities/__init__.py mentions `CAPABILITY_TYPES`",
+          "pydantic_ai_slim/pydantic_ai/capabilities/_deferred_capability_loader.py mentions `on_change`",
+          "pydantic_ai_slim/pydantic_ai/capabilities/abstract.py mentions `InstructionPart`",
+          "pydantic_ai_slim/pydantic_ai/capabilities/abstract.py mentions `on_change`",
+          "pydantic_ai_slim/pydantic_ai/capabilities/capability.py mentions `InstructionPart`",
+          "pydantic_ai_slim/pydantic_ai/capabilities/capability.py mentions `on_change`"
+        ]
+      },
+      "pyproject_notes": [
+        "`pyproject.toml` treats warnings as errors (`filterwarnings = ['error']`)."
+      ]
+    },
+    "guard_files": [
+      "tests/append_only.py",
+      "tests/harness/test_history_append_only.py",
+      "tests/test_capability_spec.py",
+      "tests/test_history_append_only.py",
+      "tests/test_capability_namespace.py",
+      "tests/models/xai/test_document_upload_cache.py"
+    ],
+    "deepseek_cost": {
+      "static_seconds": 3.82,
+      "deepseek_seconds": 2.78,
+      "prompt_tokens": 2555,
+      "completion_tokens": 746,
+      "estimated_usd": 0.001029
+    },
+    "static_inv_card": "# Cross-Module Static Invariants & CI Guardrails (0-Token Auto-Mined)\n## Static Import Layering Boundaries\n- One-way static layering boundary: `pydantic_ai.capabilities` has 0 top-level imports from `pydantic_ai.agent` (while `pydantic_ai.agent` imports `pydantic_ai.capabilities`) — keep `pydantic_ai.capabilities` strictly free of `pydantic_ai.agent` imports!\n## Enforced CI Guardrail & Policy Test Files (Inspect & Run Before Finalizing!)\n- `tests/append_only.py`: Drive one conversation through real provider adapters and check that its requests only ever append.\n- `tests/harness/test_history_append_only.py`: Every Harness capability keeps a conversation's requests append-only.\n- `tests/test_capability_spec.py`: Tests for capability specifications, schemas, construction, and merging.\n- `tests/test_history_append_only.py`: Every core capability keeps a conversation's requests append-only.\n- `tests/test_capability_namespace.py`: Tests for `CapabilityNamespace`: where an agent spec's capability names resolve to classes.\n- `tests/models/xai/test_document_upload_cache.py`: Tests for `XaiModel` reusing the xAI file IDs of documents it already uploaded.\n- `pyproject.toml` treats warnings as errors (`filterwarnings = ['error']`).",
+    "deepseek_inv_card": "# Distilled Cross-Module Invariants\n\n- **Import layering (hard):** `pydantic_ai.capabilities` MUST NOT import from `pydantic_ai.agent` at top level. `pydantic_ai.agent` imports `pydantic_ai.capabilities`, so any reverse import creates a cycle and breaks the one-way boundary.\n- **Warnings are errors:** `pyproject.toml` sets `filterwarnings = ['error']`. Any new `DeprecationWarning`/`UserWarning` emitted on import or in tests fails CI — use `PydanticAIDeprecationWarning` from `pydantic_ai._warnings` for intentional deprecations.\n- **Prompt-cache append-only invariant:** `tests/test_history_append_only.py` (core) and `tests/harness/test_history_append_only.py` (Harness) MUST pass. They enforce, via `tests/append_only.py`:\n  - `prefix_breaks`: each request must start with the previous request's bytes (ignoring `cache_control` / `prompt_cache_breakpoint` markers).\n  - `unaddressable_instructions`: instruction blocks must carry an `id` (`InstructionId`, `InstructionCapabilityPart`, `CapabilityInstructionSource`) so changes append rather than rewrite the system prompt (#8188).\n  - `nondeterministic_projection`: building the same request twice from the same history at the same instant must produce identical bytes.\n- **New capability auto-coverage:** every public capability class in `pydantic_ai.capabilities` and `pydantic_ai.models` is auto-discovered by `test_history_append_only.py`. A new capability that cannot be built with defaults MUST add a `build` case in `tests/capability_cases.py` (or `tests/harness/capability_cases.py` for Harness), else the suite fails.\n- **Harness capability coverage:** every public class in `pydantic_ai_harness` must be constructible offline or registered as `Unbuildable` with a reason in `tests/harness/capability_cases.py`. State-changing capabilities must declare their mutation via `SCENARIOS`.\n- **Capability registry lockstep:** `CAPABILITY_TYPES` in `pydantic_ai.capabilities` and `get_capability_registry` / `SPEC_PROVIDERS` in `pydantic_ai.agent.spec` / `pydantic_ai.agent._spec_providers` must stay in sync — `tests/test_capability_spec.py` and `tests/test_capability_namespace.py` validate construction, merging, and name resolution.\n- **`CapabilityNamespace` resolution:** capability names in an `AgentSpec` resolve via `CapabilityNamespace` at spec-load time (before any model request); new resolvable classes must be importable from `pydantic_ai.capabilities` and registered so `get_capability_registry` finds them.\n- **`leaf_capabilities` contract:** `pydantic_ai.capabilities.abstract.leaf_capabilities` is used by Harness tests to enumerate leaf capabilities — keep it consistent with `AbstractCapability` subclassing.\n- **Durable execution parity:** `pydantic_ai.durable_exec` engines are excluded from `test_history_append_only.py` but their own suites must verify a durable run sends the same requests as a plain run."
+  },
+  "PrefectHQ__prefect": {
+    "analysis": {
+      "repo_slug": "PrefectHQ__prefect",
+      "static_seconds": 1.47,
+      "focus_subtrees": [
+        [
+          "internal_engine",
+          [
+            "src/prefect/_internal/**"
+          ]
+        ],
+        [
+          "runner_subsystem",
+          [
+            "src/prefect/runner/**"
+          ]
+        ]
+      ],
+      "subtree_files_counts": {
+        "internal_engine": 78,
+        "runner_subsystem": 26
+      },
+      "layer_boundaries": [
+        "Child-package static layering boundary: `prefect._internal.schemas` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.schemas` strictly free of `prefect.runner` imports!",
+        "Child-package static layering boundary: `prefect._internal.pydantic` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.pydantic` strictly free of `prefect.runner` imports!",
+        "Child-package static layering boundary: `prefect._internal.plugins` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.plugins` strictly free of `prefect.runner` imports!",
+        "Child-package static layering boundary: `prefect._internal.concurrency` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.concurrency` strictly free of `prefect.runner` imports!",
+        "Child-package static layering boundary: `prefect._internal.compatibility` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.compatibility` strictly free of `prefect.runner` imports!",
+        "Child-package static layering boundary: `prefect._internal.analytics` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.analytics` strictly free of `prefect.runner` imports!"
+      ],
+      "lockstep_pairs": [
+        [
+          "src/prefect/_internal/engine.py",
+          "resolve_flow_hook_arguments",
+          "src/prefect/runner/_workspace_runtime_bootstrap.py",
+          "_flow_hook_arguments",
+          0.73
+        ]
+      ],
+      "registry_hits": {
+        "internal_engine": [
+          "src/prefect/_internal/engine.py mentions `resolve_flow_hook_arguments`",
+          "src/prefect/_internal/engine.py mentions `_flow_hook_arguments`"
+        ],
+        "runner_subsystem": [
+          "src/prefect/runner/_hook_runner.py mentions `resolve_flow_hook_arguments`",
+          "src/prefect/runner/_hook_runner.py mentions `_flow_hook_arguments`",
+          "src/prefect/runner/_workspace_runtime_bootstrap.py mentions `resolve_flow_hook_arguments`",
+          "src/prefect/runner/_workspace_runtime_bootstrap.py mentions `_flow_hook_arguments`"
+        ]
+      },
+      "pyproject_notes": [
+        "`pyproject.toml` treats warnings as errors (`filterwarnings = ['error']`)."
+      ]
+    },
+    "guard_files": [
+      "tests/server/orchestration/api/test_block_documents.py",
+      "tests/test_import_smoke.py"
+    ],
+    "deepseek_cost": {
+      "static_seconds": 1.47,
+      "deepseek_seconds": 2.14,
+      "prompt_tokens": 2122,
+      "completion_tokens": 507,
+      "estimated_usd": 0.000807
+    },
+    "static_inv_card": "# Cross-Module Static Invariants & CI Guardrails (0-Token Auto-Mined)\n## Static Import Layering Boundaries\n- Child-package static layering boundary: `prefect._internal.schemas` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.schemas` strictly free of `prefect.runner` imports!\n- Child-package static layering boundary: `prefect._internal.pydantic` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.pydantic` strictly free of `prefect.runner` imports!\n- Child-package static layering boundary: `prefect._internal.plugins` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.plugins` strictly free of `prefect.runner` imports!\n- Child-package static layering boundary: `prefect._internal.concurrency` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.concurrency` strictly free of `prefect.runner` imports!\n- Child-package static layering boundary: `prefect._internal.compatibility` has 0 top-level imports from `prefect.runner` — keep `prefect._internal.compatibility` strictly free of `prefect.runner` imports!\n## Cross-Directory Near-Duplicate / Lockstep Functions (Keep in Sync!)\n- `src/prefect/_internal/engine.py::resolve_flow_hook_arguments` <-> `src/prefect/runner/_workspace_runtime_bootstrap.py::_flow_hook_arguments` (AST+literal similarity=0.73)\n## Enforced CI Guardrail & Policy Test Files (Inspect & Run Before Finalizing!)\n- `tests/server/orchestration/api/test_block_documents.py`: Repository guardrail / CI test\n- `tests/test_import_smoke.py`: Import smoke tests for prefect modules.\n- `pyproject.toml` treats warnings as errors (`filterwarnings = ['error']`).",
+    "deepseek_inv_card": "# Distilled Cross-Module Invariants\n\n- **Import smoke tests must pass**: `tests/test_import_smoke.py::test_import_module` (parametrized over `IMPORT_MODULES`) and `test_import_server_subpackages` — each module must import cleanly in a fresh subprocess; catches circular-import regressions.\n- **Block document API guardrail**: `tests/server/orchestration/api/test_block_documents.py` must pass (uses `pytestmark = pytest.mark.clear_db`).\n- **Warnings are errors**: `pyproject.toml` sets `filterwarnings = ['error']` — any new `DeprecationWarning`/`UserWarning` in tests fails CI.\n- **Layering — `prefect._internal.*` must not import `prefect.runner`** at top level. Applies to: `prefect._internal.schemas`, `prefect._internal.pydantic`, `prefect._internal.plugins`, `prefect._internal.concurrency`, `prefect._internal.compatibility`, `prefect._internal.analytics`.\n- **Lockstep duplicate — edit both together**: `src/prefect/_internal/engine.py::resolve_flow_hook_arguments` ↔ `src/prefect/runner/_workspace_runtime_bootstrap.py::_flow_hook_arguments`. The runner copy exists because the flow runtime may lack the newer `_internal.engine` symbol; keep the hook-binding rule (named `flow`/`flow_run`|`run`/`state`, else 3 positional, else kwargs-only) identical.\n- **Do not delete the runner-local copy** of `_flow_hook_arguments` even if it looks redundant — it is intentionally vendored for older-runtime compatibility.\n- **`prefect.server` import surface**: `prefect.server.schemas`, `prefect.server.schemas.core`, `prefect.server.schemas.actions`, `prefect.server.models`, `prefect.server.api`, `prefect.server.api.server` must remain importable standalone (see `IMPORT_MODULES`).\n- **`prefect.client.schemas.objects`** must remain importable without pulling in server modules (listed in smoke test).\n- **`prefect.events.clients`** and `prefect.task_runners` are smoke-tested — preserve their import-time side-effect freedom."
+  },
+  "marimo-team__marimo": {
+    "analysis": {
+      "repo_slug": "marimo-team__marimo",
+      "static_seconds": 3.48,
+      "focus_subtrees": [
+        [
+          "messaging_pkg",
+          [
+            "marimo/_messaging/**"
+          ]
+        ],
+        [
+          "core_pkg",
+          [
+            "marimo/_core/**"
+          ]
+        ],
+        [
+          "server_pkg",
+          [
+            "marimo/_server/**"
+          ]
+        ]
+      ],
+      "subtree_files_counts": {
+        "messaging_pkg": 25,
+        "core_pkg": 18,
+        "server_pkg": 131
+      },
+      "layer_boundaries": [
+        "Child-package static layering boundary: `marimo._server.workspace` has 0 top-level imports from `marimo._core` — keep `marimo._server.workspace` strictly free of `marimo._core` imports!",
+        "Child-package static layering boundary: `marimo._server.workspace` has 0 top-level imports from `marimo._messaging` — keep `marimo._server.workspace` strictly free of `marimo._messaging` imports!",
+        "Child-package static layering boundary: `marimo._server.session` has 0 top-level imports from `marimo._core` — keep `marimo._server.session` strictly free of `marimo._core` imports!",
+        "Child-package static layering boundary: `marimo._server.session` has 0 top-level imports from `marimo._messaging` — keep `marimo._server.session` strictly free of `marimo._messaging` imports!",
+        "Child-package static layering boundary: `marimo._server.models` has 0 top-level imports from `marimo._core` — keep `marimo._server.models` strictly free of `marimo._core` imports!",
+        "Child-package static layering boundary: `marimo._server.models` has 0 top-level imports from `marimo._messaging` — keep `marimo._server.models` strictly free of `marimo._messaging` imports!"
+      ],
+      "lockstep_pairs": [],
+      "registry_hits": {
+        "core_pkg": [
+          "marimo/_core/document.py mentions `document_etag`",
+          "marimo/_core/document.py mentions `cell_etag`",
+          "marimo/_core/notebook.py mentions `document_etag`",
+          "marimo/_core/protocol/__init__.py mentions `document_etag`"
+        ]
+      },
+      "pyproject_notes": []
+    },
+    "guard_files": [
+      "tests/_server/host/test_host_document.py",
+      "tests/conftest.py",
+      "tests/_core/test_notebook_document.py",
+      "tests/_messaging/notebook/test_document.py",
+      "tests/_server/api/endpoints/test_documentation.py"
+    ],
+    "deepseek_cost": {
+      "static_seconds": 3.48,
+      "deepseek_seconds": 3.02,
+      "prompt_tokens": 2607,
+      "completion_tokens": 668,
+      "estimated_usd": 0.001011
+    },
+    "static_inv_card": "# Cross-Module Static Invariants & CI Guardrails (0-Token Auto-Mined)\n## Static Import Layering Boundaries\n- Child-package static layering boundary: `marimo._server.workspace` has 0 top-level imports from `marimo._core` — keep `marimo._server.workspace` strictly free of `marimo._core` imports!\n- Child-package static layering boundary: `marimo._server.workspace` has 0 top-level imports from `marimo._messaging` — keep `marimo._server.workspace` strictly free of `marimo._messaging` imports!\n- Child-package static layering boundary: `marimo._server.session` has 0 top-level imports from `marimo._core` — keep `marimo._server.session` strictly free of `marimo._core` imports!\n- Child-package static layering boundary: `marimo._server.session` has 0 top-level imports from `marimo._messaging` — keep `marimo._server.session` strictly free of `marimo._messaging` imports!\n- Child-package static layering boundary: `marimo._server.models` has 0 top-level imports from `marimo._core` — keep `marimo._server.models` strictly free of `marimo._core` imports!\n## Enforced CI Guardrail & Policy Test Files (Inspect & Run Before Finalizing!)\n- `tests/_server/host/test_host_document.py`: Copyright 2026 Marimo. All rights reserved.\n- `tests/conftest.py`: Copyright 2026 Marimo. All rights reserved.\n- `tests/_core/test_notebook_document.py`: Copyright 2026 Marimo. All rights reserved.\n- `tests/_messaging/notebook/test_document.py`: Repository guardrail / CI test\n- `tests/_server/api/endpoints/test_documentation.py`: Repository guardrail / CI test",
+    "deepseek_inv_card": "# Distilled Cross-Module Invariants\n\n- **Import layering (hard):** `marimo._server.workspace`, `marimo._server.session`, and `marimo._server.models` must have **zero** top-level imports from `marimo._core` or `marimo._messaging`. Do not add them.\n- **Guardrail tests that must pass:**\n  - `tests/_server/host/test_host_document.py` — file→document parity (`from_file`, `from_file_manager`, `apply_to_document`, `apply_to_session`).\n  - `tests/_core/test_notebook_document.py` — etags (`cell_etag`, `document_etag`, `order_etag`, `app_config_etag`, `etag`), `Stale`, `Invalid`, `PreconditionFailed`.\n  - `tests/_messaging/notebook/test_document.py` — `NotebookDocument.apply` with `CreateCell`, `DeleteCell`, `MoveCell`, `ReorderCells`, `SetCode`, `SetConfig`, `SetName`, `Transaction`.\n  - `tests/_server/api/endpoints/test_documentation.py` — `/api/documentation/snippets` must be stable across repeated calls.\n- **Lockstep duplicate types:** `marimo._core.document.DocumentCell`/`Document` and `marimo._messaging.notebook.document.NotebookCell`/`NotebookDocument` are parallel representations — edit both when changing cell shape (id, code, name, config, version).\n- **Lockstep change types:** `marimo._messaging.notebook.changes.*` and `marimo._core.protocol.*` (e.g. `CreateCell`, `CellInput`, `CellId`, `NotebookId`, `CellConfig`) must stay in sync; `tests/_core/test_notebook_document.py` imports both.\n- **Notification contract:** `NotebookDocumentTransactionNotification` (from `marimo._messaging.notification`) is the wire type for host edits — do not rename or bypass.\n- **Performance guards:** `tests.performance.assert_call_budget` and `assert_no_cell_compilation` are enforced in host-document tests — avoid triggering cell compilation on document-only paths.\n- **Test helpers to reuse, not fork:** `tests._runtime._helpers.session.mocked_kernel_session`, `tests._server.host.conftest.FakeSession`, `tests._core.conftest` (`ScriptedAnalyzer`, `ScriptedBackend`, `make_notebook`, `add_notebook`).\n- **Back-compat alias:** `tests/conftest.py` exposes `_MockStream = MockStream`; keep it until `tests/_runtime/test_redirect_streams.py` migrates.\n- **Session fixtures:** `register_formatters()` and `initialize_mimetypes()` run at conftest import — do not remove; `_isolate_jedi_cache` is autouse session-scoped.\n- **TODO marker:** `MO-7927` in `test_host_document.py` tracks session-load parity — do not delete the TODO without resolving the parity gap."
+  }
+}

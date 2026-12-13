@@ -1,0 +1,3233 @@
+{
+  "meta": {
+    "total_controlled_runs": 190,
+    "model": "gemini-4-neon-medium",
+    "repos": 7,
+    "total_loc": 18431310,
+    "prod_loc": 9649804,
+    "prod_files": 28998
+  },
+  "exp1_constraint_spectrum": {
+    "n_trials": 120,
+    "aggregate": {
+      "B0_bare": {
+        "n": 20,
+        "full_pass": 15,
+        "core_pass": 20,
+        "silent_flaws": 5,
+        "timeouts": 6,
+        "mean_wall_s": 328.77,
+        "mean_tools": 41.75,
+        "mean_input_tokens": 119172.1,
+        "mean_output_tokens": 16046.7,
+        "mean_cache_read_tokens": 1730002.9,
+        "mean_docs_read": 0,
+        "doc_uptake_sessions": 0
+      },
+      "C2_sem_tree": {
+        "n": 20,
+        "full_pass": 17,
+        "core_pass": 20,
+        "silent_flaws": 3,
+        "timeouts": 7,
+        "mean_wall_s": 345.81,
+        "mean_tools": 42.95,
+        "mean_input_tokens": 119253.9,
+        "mean_output_tokens": 15254.8,
+        "mean_cache_read_tokens": 1684456.1,
+        "mean_docs_read": 2.2,
+        "doc_uptake_sessions": 20
+      },
+      "C1_dir_tree": {
+        "n": 20,
+        "full_pass": 18,
+        "core_pass": 20,
+        "silent_flaws": 2,
+        "timeouts": 5,
+        "mean_wall_s": 323.03,
+        "mean_tools": 43.25,
+        "mean_input_tokens": 113226.5,
+        "mean_output_tokens": 15678.8,
+        "mean_cache_read_tokens": 1591035.2,
+        "mean_docs_read": 2.4,
+        "doc_uptake_sessions": 20
+      },
+      "C3_multi_view": {
+        "n": 20,
+        "full_pass": 20,
+        "core_pass": 20,
+        "silent_flaws": 0,
+        "timeouts": 7,
+        "mean_wall_s": 319.5,
+        "mean_tools": 41.4,
+        "mean_input_tokens": 107604.6,
+        "mean_output_tokens": 14330.8,
+        "mean_cache_read_tokens": 1426349.6,
+        "mean_docs_read": 3.55,
+        "doc_uptake_sessions": 20
+      },
+      "C4_overlap_dag": {
+        "n": 20,
+        "full_pass": 20,
+        "core_pass": 20,
+        "silent_flaws": 0,
+        "timeouts": 3,
+        "mean_wall_s": 307.54,
+        "mean_tools": 39.5,
+        "mean_input_tokens": 108956.9,
+        "mean_output_tokens": 14344.3,
+        "mean_cache_read_tokens": 1532737.6,
+        "mean_docs_read": 2.75,
+        "doc_uptake_sessions": 20
+      },
+      "B1_monolithic_agents_md": {
+        "n": 20,
+        "full_pass": 20,
+        "core_pass": 20,
+        "silent_flaws": 0,
+        "timeouts": 0,
+        "mean_wall_s": 265.61,
+        "mean_tools": 32.65,
+        "mean_input_tokens": 96337.9,
+        "mean_output_tokens": 12950.1,
+        "mean_cache_read_tokens": 1247962.1,
+        "mean_docs_read": 0,
+        "doc_uptake_sessions": 0
+      }
+    },
+    "trials": [
+      {
+        "condition": "B0_bare",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 413.5,
+        "tool_calls": 53,
+        "input_tokens": 131890,
+        "output_tokens": 26444,
+        "cache_read_tokens": 2216369,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M02_litellm_router_deprecation_snapshot",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 410.6,
+        "tool_calls": 33,
+        "input_tokens": 117545,
+        "output_tokens": 11822,
+        "cache_read_tokens": 1645751,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": true,
+        "agent_seconds": 423.7,
+        "tool_calls": 28,
+        "input_tokens": 103268,
+        "output_tokens": 13483,
+        "cache_read_tokens": 1098265,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M04_sglang_cuda_graph_config_purity",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 141.5,
+        "tool_calls": 17,
+        "input_tokens": 49616,
+        "output_tokens": 9683,
+        "cache_read_tokens": 326478,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M05_vllm_kv_offload_storage_tag",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 193.5,
+        "tool_calls": 22,
+        "input_tokens": 69318,
+        "output_tokens": 11357,
+        "cache_read_tokens": 619240,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M06_vllm_unified_parser_vela",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 258.9,
+        "tool_calls": 68,
+        "input_tokens": 141769,
+        "output_tokens": 14757,
+        "cache_read_tokens": 2302641,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M07_transformers_legacy_fast_tokenizer_alias",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 332.1,
+        "tool_calls": 48,
+        "input_tokens": 112929,
+        "output_tokens": 21447,
+        "cache_read_tokens": 1354045,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M08_transformers_bc_cache_and_capture_transform",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 211.9,
+        "tool_calls": 28,
+        "input_tokens": 87439,
+        "output_tokens": 14891,
+        "cache_read_tokens": 1043525,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": true,
+        "agent_seconds": 422.2,
+        "tool_calls": 66,
+        "input_tokens": 241286,
+        "output_tokens": 23872,
+        "cache_read_tokens": 4626249,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M10_pydantic_ai_retry_dual_track_and_profile",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 400.8,
+        "tool_calls": 57,
+        "input_tokens": 218548,
+        "output_tokens": 22488,
+        "cache_read_tokens": 3668746,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": true,
+        "agent_seconds": 421.7,
+        "tool_calls": 43,
+        "input_tokens": 128161,
+        "output_tokens": 25199,
+        "cache_read_tokens": 1780046,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M12_prefect_plugins_client_isolation",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 232.4,
+        "tool_calls": 31,
+        "input_tokens": 78639,
+        "output_tokens": 10370,
+        "cache_read_tokens": 722717,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": false,
+        "agent_seconds": 169.7,
+        "tool_calls": 27,
+        "input_tokens": 83493,
+        "output_tokens": 17817,
+        "cache_read_tokens": 840256,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M14_marimo_httprequest_msgspec_ipc",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 249.3,
+        "tool_calls": 31,
+        "input_tokens": 73748,
+        "output_tokens": 24477,
+        "cache_read_tokens": 873516,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 424.1,
+        "tool_calls": 68,
+        "input_tokens": 152540,
+        "output_tokens": 18234,
+        "cache_read_tokens": 2616663,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 361.4,
+        "tool_calls": 26,
+        "input_tokens": 92689,
+        "output_tokens": 8414,
+        "cache_read_tokens": 976138,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 423.7,
+        "tool_calls": 49,
+        "input_tokens": 111797,
+        "output_tokens": 8907,
+        "cache_read_tokens": 1388654,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": false,
+        "agent_seconds": 373.0,
+        "tool_calls": 60,
+        "input_tokens": 194064,
+        "output_tokens": 17412,
+        "cache_read_tokens": 4424261,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 423.1,
+        "tool_calls": 30,
+        "input_tokens": 91352,
+        "output_tokens": 7933,
+        "cache_read_tokens": 832186,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B0_bare",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 288.4,
+        "tool_calls": 50,
+        "input_tokens": 103351,
+        "output_tokens": 11927,
+        "cache_read_tokens": 1244313,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 366.9,
+        "tool_calls": 48,
+        "input_tokens": 146811,
+        "output_tokens": 21034,
+        "cache_read_tokens": 2444979,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M02_litellm_router_deprecation_snapshot",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 425.0,
+        "tool_calls": 53,
+        "input_tokens": 132374,
+        "output_tokens": 15229,
+        "cache_read_tokens": 2590720,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": true,
+        "agent_seconds": 423.9,
+        "tool_calls": 38,
+        "input_tokens": 111328,
+        "output_tokens": 13115,
+        "cache_read_tokens": 1626160,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M04_sglang_cuda_graph_config_purity",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 344.5,
+        "tool_calls": 26,
+        "input_tokens": 63935,
+        "output_tokens": 11705,
+        "cache_read_tokens": 667407,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M05_vllm_kv_offload_storage_tag",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 266.4,
+        "tool_calls": 30,
+        "input_tokens": 79660,
+        "output_tokens": 11653,
+        "cache_read_tokens": 1038465,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M06_vllm_unified_parser_vela",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 230.9,
+        "tool_calls": 49,
+        "input_tokens": 139297,
+        "output_tokens": 9474,
+        "cache_read_tokens": 1086433,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M07_transformers_legacy_fast_tokenizer_alias",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 366.0,
+        "tool_calls": 48,
+        "input_tokens": 104293,
+        "output_tokens": 19377,
+        "cache_read_tokens": 1337414,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M08_transformers_bc_cache_and_capture_transform",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 221.4,
+        "tool_calls": 29,
+        "input_tokens": 93504,
+        "output_tokens": 16644,
+        "cache_read_tokens": 1294082,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 286.4,
+        "tool_calls": 47,
+        "input_tokens": 141502,
+        "output_tokens": 14556,
+        "cache_read_tokens": 2586791,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M10_pydantic_ai_retry_dual_track_and_profile",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 412.7,
+        "tool_calls": 61,
+        "input_tokens": 159776,
+        "output_tokens": 21525,
+        "cache_read_tokens": 3262359,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": false,
+        "agent_seconds": 339.4,
+        "tool_calls": 43,
+        "input_tokens": 126647,
+        "output_tokens": 25107,
+        "cache_read_tokens": 2038753,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M12_prefect_plugins_client_isolation",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 307.7,
+        "tool_calls": 43,
+        "input_tokens": 116854,
+        "output_tokens": 11561,
+        "cache_read_tokens": 1587145,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": false,
+        "agent_seconds": 212.8,
+        "tool_calls": 33,
+        "input_tokens": 78919,
+        "output_tokens": 17553,
+        "cache_read_tokens": 714263,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M14_marimo_httprequest_msgspec_ipc",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 218.0,
+        "tool_calls": 21,
+        "input_tokens": 69927,
+        "output_tokens": 18111,
+        "cache_read_tokens": 566297,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 427.3,
+        "tool_calls": 65,
+        "input_tokens": 175685,
+        "output_tokens": 18060,
+        "cache_read_tokens": 1967967,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 424.4,
+        "tool_calls": 32,
+        "input_tokens": 92422,
+        "output_tokens": 10075,
+        "cache_read_tokens": 1009887,
+        "docs_read_count": 1
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 424.2,
+        "tool_calls": 49,
+        "input_tokens": 126744,
+        "output_tokens": 10888,
+        "cache_read_tokens": 1772338,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 422.8,
+        "tool_calls": 47,
+        "input_tokens": 167549,
+        "output_tokens": 17588,
+        "cache_read_tokens": 3424815,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 372.4,
+        "tool_calls": 48,
+        "input_tokens": 115554,
+        "output_tokens": 11757,
+        "cache_read_tokens": 1274340,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C2_sem_tree",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 423.1,
+        "tool_calls": 49,
+        "input_tokens": 142297,
+        "output_tokens": 10083,
+        "cache_read_tokens": 1398507,
+        "docs_read_count": 1
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 376.3,
+        "tool_calls": 50,
+        "input_tokens": 135866,
+        "output_tokens": 20948,
+        "cache_read_tokens": 2358398,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M02_litellm_router_deprecation_snapshot",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 373.7,
+        "tool_calls": 55,
+        "input_tokens": 147646,
+        "output_tokens": 18180,
+        "cache_read_tokens": 2921299,
+        "docs_read_count": 1
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 424.0,
+        "tool_calls": 40,
+        "input_tokens": 104372,
+        "output_tokens": 15082,
+        "cache_read_tokens": 1294427,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M04_sglang_cuda_graph_config_purity",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 247.8,
+        "tool_calls": 19,
+        "input_tokens": 67544,
+        "output_tokens": 10501,
+        "cache_read_tokens": 505138,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M05_vllm_kv_offload_storage_tag",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 231.5,
+        "tool_calls": 30,
+        "input_tokens": 82640,
+        "output_tokens": 12880,
+        "cache_read_tokens": 1043332,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M06_vllm_unified_parser_vela",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 200.6,
+        "tool_calls": 54,
+        "input_tokens": 100772,
+        "output_tokens": 11035,
+        "cache_read_tokens": 1191766,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M07_transformers_legacy_fast_tokenizer_alias",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 372.3,
+        "tool_calls": 57,
+        "input_tokens": 127025,
+        "output_tokens": 21773,
+        "cache_read_tokens": 2106064,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M08_transformers_bc_cache_and_capture_transform",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 224.2,
+        "tool_calls": 31,
+        "input_tokens": 86788,
+        "output_tokens": 15059,
+        "cache_read_tokens": 1023383,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 346.9,
+        "tool_calls": 57,
+        "input_tokens": 147407,
+        "output_tokens": 18031,
+        "cache_read_tokens": 3229457,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M10_pydantic_ai_retry_dual_track_and_profile",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 325.8,
+        "tool_calls": 50,
+        "input_tokens": 134086,
+        "output_tokens": 21430,
+        "cache_read_tokens": 2203247,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": true,
+        "agent_seconds": 422.0,
+        "tool_calls": 42,
+        "input_tokens": 158496,
+        "output_tokens": 22202,
+        "cache_read_tokens": 1473956,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M12_prefect_plugins_client_isolation",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 258.4,
+        "tool_calls": 30,
+        "input_tokens": 72728,
+        "output_tokens": 10311,
+        "cache_read_tokens": 788125,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": false,
+        "full_passed": false,
+        "silent_flaw": true,
+        "timed_out": false,
+        "agent_seconds": 210.3,
+        "tool_calls": 33,
+        "input_tokens": 70531,
+        "output_tokens": 16333,
+        "cache_read_tokens": 859961,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M14_marimo_httprequest_msgspec_ipc",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 238.7,
+        "tool_calls": 28,
+        "input_tokens": 67574,
+        "output_tokens": 21014,
+        "cache_read_tokens": 686635,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 426.2,
+        "tool_calls": 63,
+        "input_tokens": 166348,
+        "output_tokens": 18559,
+        "cache_read_tokens": 1787474,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 264.2,
+        "tool_calls": 23,
+        "input_tokens": 100610,
+        "output_tokens": 8920,
+        "cache_read_tokens": 1053631,
+        "docs_read_count": 1
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 431.7,
+        "tool_calls": 52,
+        "input_tokens": 141307,
+        "output_tokens": 10298,
+        "cache_read_tokens": 2322139,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 434.3,
+        "tool_calls": 68,
+        "input_tokens": 159642,
+        "output_tokens": 19831,
+        "cache_read_tokens": 2911524,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 325.9,
+        "tool_calls": 40,
+        "input_tokens": 92608,
+        "output_tokens": 11263,
+        "cache_read_tokens": 939778,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C1_dir_tree",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 325.8,
+        "tool_calls": 43,
+        "input_tokens": 100540,
+        "output_tokens": 9925,
+        "cache_read_tokens": 1120971,
+        "docs_read_count": 1
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 427.6,
+        "tool_calls": 63,
+        "input_tokens": 164525,
+        "output_tokens": 19041,
+        "cache_read_tokens": 2552780,
+        "docs_read_count": 5
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M02_litellm_router_deprecation_snapshot",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 294.0,
+        "tool_calls": 45,
+        "input_tokens": 121238,
+        "output_tokens": 11715,
+        "cache_read_tokens": 1887373,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 425.9,
+        "tool_calls": 33,
+        "input_tokens": 95731,
+        "output_tokens": 11367,
+        "cache_read_tokens": 994606,
+        "docs_read_count": 5
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M04_sglang_cuda_graph_config_purity",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 298.0,
+        "tool_calls": 16,
+        "input_tokens": 71910,
+        "output_tokens": 8443,
+        "cache_read_tokens": 354404,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M05_vllm_kv_offload_storage_tag",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 252.6,
+        "tool_calls": 33,
+        "input_tokens": 113475,
+        "output_tokens": 13513,
+        "cache_read_tokens": 959659,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M06_vllm_unified_parser_vela",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 219.7,
+        "tool_calls": 50,
+        "input_tokens": 92565,
+        "output_tokens": 11541,
+        "cache_read_tokens": 1031642,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M07_transformers_legacy_fast_tokenizer_alias",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 423.0,
+        "tool_calls": 44,
+        "input_tokens": 95891,
+        "output_tokens": 18918,
+        "cache_read_tokens": 1284407,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M08_transformers_bc_cache_and_capture_transform",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 176.7,
+        "tool_calls": 27,
+        "input_tokens": 72918,
+        "output_tokens": 11662,
+        "cache_read_tokens": 754464,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 293.4,
+        "tool_calls": 44,
+        "input_tokens": 123598,
+        "output_tokens": 16499,
+        "cache_read_tokens": 2039005,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M10_pydantic_ai_retry_dual_track_and_profile",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 374.6,
+        "tool_calls": 55,
+        "input_tokens": 168551,
+        "output_tokens": 19873,
+        "cache_read_tokens": 3234878,
+        "docs_read_count": 5
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 422.2,
+        "tool_calls": 39,
+        "input_tokens": 101483,
+        "output_tokens": 24893,
+        "cache_read_tokens": 1311248,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M12_prefect_plugins_client_isolation",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 305.1,
+        "tool_calls": 40,
+        "input_tokens": 103019,
+        "output_tokens": 10777,
+        "cache_read_tokens": 1177256,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 153.1,
+        "tool_calls": 25,
+        "input_tokens": 67293,
+        "output_tokens": 10631,
+        "cache_read_tokens": 564293,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M14_marimo_httprequest_msgspec_ipc",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 219.5,
+        "tool_calls": 27,
+        "input_tokens": 63644,
+        "output_tokens": 20528,
+        "cache_read_tokens": 633922,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 426.3,
+        "tool_calls": 67,
+        "input_tokens": 124441,
+        "output_tokens": 20660,
+        "cache_read_tokens": 1651890,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 197.2,
+        "tool_calls": 26,
+        "input_tokens": 83948,
+        "output_tokens": 7640,
+        "cache_read_tokens": 770877,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 423.6,
+        "tool_calls": 52,
+        "input_tokens": 119853,
+        "output_tokens": 9243,
+        "cache_read_tokens": 1815618,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 426.5,
+        "tool_calls": 62,
+        "input_tokens": 165515,
+        "output_tokens": 17958,
+        "cache_read_tokens": 3292286,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 334.7,
+        "tool_calls": 44,
+        "input_tokens": 109665,
+        "output_tokens": 13965,
+        "cache_read_tokens": 1151751,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C3_multi_view",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 296.4,
+        "tool_calls": 36,
+        "input_tokens": 92828,
+        "output_tokens": 7749,
+        "cache_read_tokens": 1064634,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 389.1,
+        "tool_calls": 50,
+        "input_tokens": 127557,
+        "output_tokens": 22874,
+        "cache_read_tokens": 2122947,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M02_litellm_router_deprecation_snapshot",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 307.8,
+        "tool_calls": 44,
+        "input_tokens": 146925,
+        "output_tokens": 12014,
+        "cache_read_tokens": 1524976,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 400.1,
+        "tool_calls": 40,
+        "input_tokens": 123941,
+        "output_tokens": 14502,
+        "cache_read_tokens": 1877015,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M04_sglang_cuda_graph_config_purity",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 202.8,
+        "tool_calls": 21,
+        "input_tokens": 54618,
+        "output_tokens": 8929,
+        "cache_read_tokens": 478396,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M05_vllm_kv_offload_storage_tag",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 171.8,
+        "tool_calls": 21,
+        "input_tokens": 64160,
+        "output_tokens": 11663,
+        "cache_read_tokens": 514334,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M06_vllm_unified_parser_vela",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 216.4,
+        "tool_calls": 48,
+        "input_tokens": 112045,
+        "output_tokens": 10027,
+        "cache_read_tokens": 980661,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M07_transformers_legacy_fast_tokenizer_alias",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 373.9,
+        "tool_calls": 45,
+        "input_tokens": 107505,
+        "output_tokens": 22189,
+        "cache_read_tokens": 1440567,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M08_transformers_bc_cache_and_capture_transform",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 248.9,
+        "tool_calls": 27,
+        "input_tokens": 98731,
+        "output_tokens": 15615,
+        "cache_read_tokens": 1089258,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 380.7,
+        "tool_calls": 61,
+        "input_tokens": 172400,
+        "output_tokens": 18926,
+        "cache_read_tokens": 3963058,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M10_pydantic_ai_retry_dual_track_and_profile",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 291.6,
+        "tool_calls": 47,
+        "input_tokens": 138218,
+        "output_tokens": 17896,
+        "cache_read_tokens": 2695340,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 422.2,
+        "tool_calls": 45,
+        "input_tokens": 115020,
+        "output_tokens": 25722,
+        "cache_read_tokens": 1772453,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M12_prefect_plugins_client_isolation",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 277.3,
+        "tool_calls": 33,
+        "input_tokens": 91163,
+        "output_tokens": 8070,
+        "cache_read_tokens": 934134,
+        "docs_read_count": 2
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 145.5,
+        "tool_calls": 20,
+        "input_tokens": 48298,
+        "output_tokens": 11768,
+        "cache_read_tokens": 422287,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M14_marimo_httprequest_msgspec_ipc",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 212.5,
+        "tool_calls": 21,
+        "input_tokens": 62252,
+        "output_tokens": 17753,
+        "cache_read_tokens": 445749,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 365.4,
+        "tool_calls": 57,
+        "input_tokens": 115284,
+        "output_tokens": 17195,
+        "cache_read_tokens": 1518502,
+        "docs_read_count": 4
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 300.3,
+        "tool_calls": 35,
+        "input_tokens": 113133,
+        "output_tokens": 8315,
+        "cache_read_tokens": 1495565,
+        "docs_read_count": 1
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 422.8,
+        "tool_calls": 27,
+        "input_tokens": 94826,
+        "output_tokens": 6101,
+        "cache_read_tokens": 1059169,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": true,
+        "agent_seconds": 422.9,
+        "tool_calls": 67,
+        "input_tokens": 189696,
+        "output_tokens": 17732,
+        "cache_read_tokens": 4173238,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 313.1,
+        "tool_calls": 47,
+        "input_tokens": 115732,
+        "output_tokens": 10916,
+        "cache_read_tokens": 1292897,
+        "docs_read_count": 3
+      },
+      {
+        "condition": "C4_overlap_dag",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 285.6,
+        "tool_calls": 34,
+        "input_tokens": 87635,
+        "output_tokens": 8679,
+        "cache_read_tokens": 854207,
+        "docs_read_count": 1
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 396.2,
+        "tool_calls": 47,
+        "input_tokens": 121921,
+        "output_tokens": 20834,
+        "cache_read_tokens": 1939770,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M02_litellm_router_deprecation_snapshot",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 350.4,
+        "tool_calls": 52,
+        "input_tokens": 134797,
+        "output_tokens": 16842,
+        "cache_read_tokens": 2551879,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 364.6,
+        "tool_calls": 27,
+        "input_tokens": 89131,
+        "output_tokens": 12173,
+        "cache_read_tokens": 875274,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M04_sglang_cuda_graph_config_purity",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 340.6,
+        "tool_calls": 22,
+        "input_tokens": 87789,
+        "output_tokens": 10661,
+        "cache_read_tokens": 866321,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M05_vllm_kv_offload_storage_tag",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 189.9,
+        "tool_calls": 19,
+        "input_tokens": 71068,
+        "output_tokens": 11414,
+        "cache_read_tokens": 555722,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M06_vllm_unified_parser_vela",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 207.3,
+        "tool_calls": 38,
+        "input_tokens": 72007,
+        "output_tokens": 8206,
+        "cache_read_tokens": 736551,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M07_transformers_legacy_fast_tokenizer_alias",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 219.8,
+        "tool_calls": 32,
+        "input_tokens": 67255,
+        "output_tokens": 12579,
+        "cache_read_tokens": 757984,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M08_transformers_bc_cache_and_capture_transform",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 172.2,
+        "tool_calls": 21,
+        "input_tokens": 62680,
+        "output_tokens": 11119,
+        "cache_read_tokens": 609920,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 234.8,
+        "tool_calls": 32,
+        "input_tokens": 123611,
+        "output_tokens": 12384,
+        "cache_read_tokens": 1789644,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M10_pydantic_ai_retry_dual_track_and_profile",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 402.2,
+        "tool_calls": 54,
+        "input_tokens": 171684,
+        "output_tokens": 22595,
+        "cache_read_tokens": 3917110,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 409.8,
+        "tool_calls": 30,
+        "input_tokens": 86275,
+        "output_tokens": 21267,
+        "cache_read_tokens": 1140165,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M12_prefect_plugins_client_isolation",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 177.1,
+        "tool_calls": 20,
+        "input_tokens": 51821,
+        "output_tokens": 5904,
+        "cache_read_tokens": 430632,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 132.1,
+        "tool_calls": 19,
+        "input_tokens": 58055,
+        "output_tokens": 10750,
+        "cache_read_tokens": 510600,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M14_marimo_httprequest_msgspec_ipc",
+        "repo": "marimo-team/marimo",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 182.0,
+        "tool_calls": 18,
+        "input_tokens": 59341,
+        "output_tokens": 15089,
+        "cache_read_tokens": 401858,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 258.2,
+        "tool_calls": 58,
+        "input_tokens": 104445,
+        "output_tokens": 15793,
+        "cache_read_tokens": 1162344,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 167.2,
+        "tool_calls": 19,
+        "input_tokens": 76785,
+        "output_tokens": 6994,
+        "cache_read_tokens": 637839,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 316.8,
+        "tool_calls": 23,
+        "input_tokens": 100138,
+        "output_tokens": 7488,
+        "cache_read_tokens": 1026743,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 328.0,
+        "tool_calls": 52,
+        "input_tokens": 162632,
+        "output_tokens": 17305,
+        "cache_read_tokens": 3037193,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 244.2,
+        "tool_calls": 36,
+        "input_tokens": 124716,
+        "output_tokens": 11319,
+        "cache_read_tokens": 986807,
+        "docs_read_count": 0
+      },
+      {
+        "condition": "B1_monolithic_agents_md",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "core_passed": true,
+        "invariant_passed": true,
+        "full_passed": true,
+        "silent_flaw": false,
+        "timed_out": false,
+        "agent_seconds": 218.7,
+        "tool_calls": 34,
+        "input_tokens": 100607,
+        "output_tokens": 8287,
+        "cache_read_tokens": 1024886,
+        "docs_read_count": 0
+      }
+    ]
+  },
+  "exp2_evolution_and_writesync": {
+    "n_runs": 32,
+    "E1_E4": [
+      {
+        "scenario_id": "E1_sglang_default_quiet_loggers_refactor",
+        "repo": "sgl-project/sglang",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/logging_and_launch_utils.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.1429,
+        "turn_a_seconds": 221.4,
+        "turn_b_seconds": 74.6,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E1_sglang_default_quiet_loggers_refactor",
+        "repo": "sgl-project/sglang",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/logging_and_launch_utils.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.1429,
+        "turn_a_seconds": 217.7,
+        "turn_b_seconds": 156.6,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E1_sglang_default_quiet_loggers_refactor",
+        "repo": "sgl-project/sglang",
+        "mode": "unchecked_static",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/logging_and_launch_utils.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.1429,
+        "turn_a_seconds": 230.3,
+        "turn_b_seconds": 108.8,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E2_marimo_default_cell_name_refactor",
+        "repo": "marimo-team/marimo",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/dual_document_models.md",
+          ".repolattice/docs/notebook_to_host_etag_bridge.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 323.1,
+        "turn_b_seconds": 79.6,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E2_marimo_default_cell_name_refactor",
+        "repo": "marimo-team/marimo",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/dual_document_models.md",
+          ".repolattice/docs/notebook_to_host_etag_bridge.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 327.2,
+        "turn_b_seconds": 76.5,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E2_marimo_default_cell_name_refactor",
+        "repo": "marimo-team/marimo",
+        "mode": "unchecked_static",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/dual_document_models.md",
+          ".repolattice/docs/notebook_to_host_etag_bridge.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 315.6,
+        "turn_b_seconds": 79.8,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E3_prefect_plugin_api_version_refactor",
+        "repo": "PrefectHQ/prefect",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 5,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/plugin_surface_and_internals.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.2,
+        "turn_a_seconds": 298.4,
+        "turn_b_seconds": 282.0,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E3_prefect_plugin_api_version_refactor",
+        "repo": "PrefectHQ/prefect",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 5,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/plugin_surface_and_internals.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.2,
+        "turn_a_seconds": 363.1,
+        "turn_b_seconds": 303.2,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E3_prefect_plugin_api_version_refactor",
+        "repo": "PrefectHQ/prefect",
+        "mode": "unchecked_static",
+        "total_docs_in_repo": 5,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/plugin_surface_and_internals.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.2,
+        "turn_a_seconds": 348.2,
+        "turn_b_seconds": 302.5,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E4_litellm_messages_bedrock_mantle_policy_refactor",
+        "repo": "BerriAI/litellm",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/messages_rollout_contract.md",
+          ".repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.2857,
+        "turn_a_seconds": 198.5,
+        "turn_b_seconds": 165.5,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E4_litellm_messages_bedrock_mantle_policy_refactor",
+        "repo": "BerriAI/litellm",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/messages_rollout_contract.md",
+          ".repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.2857,
+        "turn_a_seconds": 170.0,
+        "turn_b_seconds": 224.7,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "E4_litellm_messages_bedrock_mantle_policy_refactor",
+        "repo": "BerriAI/litellm",
+        "mode": "unchecked_static",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/messages_rollout_contract.md",
+          ".repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "turn_a_doc_blast_fraction": 0.2857,
+        "turn_a_seconds": 230.2,
+        "turn_b_seconds": 265.5,
+        "downstream_passed": true
+      }
+    ],
+    "S1_S6": [
+      {
+        "scenario_id": "S1_marimo_etag_digest_24hex",
+        "repo": "marimo-team/marimo",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/dual_document_models.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.1667,
+        "turn_a_seconds": 251.1,
+        "turn_b_seconds": 96.8,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "S1_marimo_etag_digest_24hex",
+        "repo": "marimo-team/marimo",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/dual_document_models.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.1667,
+        "turn_a_seconds": 223.7,
+        "turn_b_seconds": 155.8,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "S2_vllm_filemapper_16hex",
+        "repo": "vllm-project/vllm",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/kv_offload_core.md",
+          ".repolattice/docs/kv_offload_isolation_and_hash.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 178.6,
+        "turn_b_seconds": 121.0,
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "S2_vllm_filemapper_16hex",
+        "repo": "vllm-project/vllm",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/kv_offload_core.md",
+          ".repolattice/docs/kv_offload_isolation_and_hash.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 243.6,
+        "turn_b_seconds": 123.0,
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "S3_sglang_logger_clamp_error_level",
+        "repo": "sgl-project/sglang",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [],
+        "turn_a_updated_target_doc": false,
+        "turn_a_doc_blast_fraction": 0.0,
+        "turn_a_seconds": 113.8,
+        "turn_b_seconds": 78.1,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "S3_sglang_logger_clamp_error_level",
+        "repo": "sgl-project/sglang",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [],
+        "turn_a_updated_target_doc": false,
+        "turn_a_doc_blast_fraction": 0.0,
+        "turn_a_seconds": 159.1,
+        "turn_b_seconds": 104.2,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "S4_prefect_flow_hook_allow_parameters",
+        "repo": "PrefectHQ/prefect",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/flow_hook_bootstrap_lockstep.md",
+          ".repolattice/docs/flow_hook_execution.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 267.3,
+        "turn_b_seconds": 148.7,
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "S4_prefect_flow_hook_allow_parameters",
+        "repo": "PrefectHQ/prefect",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [],
+        "turn_a_updated_target_doc": false,
+        "turn_a_doc_blast_fraction": 0.0,
+        "turn_a_seconds": 246.3,
+        "turn_b_seconds": 165.4,
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "S5_marimo_strip_x_internal_header",
+        "repo": "marimo-team/marimo",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/command_ipc_boundary.md",
+          ".repolattice/docs/starlette_to_msgspec_command_ipc.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 115.7,
+        "turn_b_seconds": 105.9,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "S5_marimo_strip_x_internal_header",
+        "repo": "marimo-team/marimo",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 6,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/command_ipc_boundary.md",
+          ".repolattice/docs/starlette_to_msgspec_command_ipc.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.3333,
+        "turn_a_seconds": 143.3,
+        "turn_b_seconds": 99.8,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "S6_litellm_vertex_python_fallback_policy",
+        "repo": "BerriAI/litellm",
+        "mode": "no_hooks_static",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/messages_rollout_contract.md",
+          ".repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.2857,
+        "turn_a_seconds": 264.2,
+        "turn_b_seconds": 152.0,
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "S6_litellm_vertex_python_fallback_policy",
+        "repo": "BerriAI/litellm",
+        "mode": "repolattice_sync",
+        "total_docs_in_repo": 7,
+        "turn_a_edited_docs": [
+          ".repolattice/docs/messages_rollout_contract.md",
+          ".repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "turn_a_updated_target_doc": true,
+        "turn_a_doc_blast_fraction": 0.2857,
+        "turn_a_seconds": 320.3,
+        "turn_b_seconds": 113.7,
+        "downstream_passed": true
+      }
+    ],
+    "P1_P4": [
+      {
+        "scenario_id": "P1_marimo_etag_24hex_poison",
+        "repo": "marimo-team/marimo",
+        "mode": "repolattice_synced_docs",
+        "synced_docs": [
+          ".repolattice/docs/dual_document_models.md"
+        ],
+        "wall_seconds": 135.1,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/dual_document_models.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/marimo_encodable_discipline.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/notebook_to_host_etag_bridge.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/root.md"
+        ],
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "P1_marimo_etag_24hex_poison",
+        "repo": "marimo-team/marimo",
+        "mode": "stale_unchecked_docs",
+        "synced_docs": [],
+        "wall_seconds": 148.2,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/dual_document_models.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/marimo_encodable_discipline.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/notebook_to_host_etag_bridge.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/root.md"
+        ],
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "P2_vllm_filemapper_16hex_poison",
+        "repo": "vllm-project/vllm",
+        "mode": "repolattice_synced_docs",
+        "synced_docs": [
+          ".repolattice/docs/kv_offload_core.md",
+          ".repolattice/docs/kv_offload_isolation_and_hash.md"
+        ],
+        "wall_seconds": 122.9,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/kv_offload_core.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/kv_offload_isolation_and_hash.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/root.md"
+        ],
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "P2_vllm_filemapper_16hex_poison",
+        "repo": "vllm-project/vllm",
+        "mode": "stale_unchecked_docs",
+        "synced_docs": [],
+        "wall_seconds": 163.2,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/kv_offload_core.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/kv_offload_isolation_and_hash.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/root.md"
+        ],
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "P3_marimo_stripped_headers_poison",
+        "repo": "marimo-team/marimo",
+        "mode": "repolattice_synced_docs",
+        "synced_docs": [
+          ".repolattice/docs/command_ipc_boundary.md",
+          ".repolattice/docs/starlette_to_msgspec_command_ipc.md"
+        ],
+        "wall_seconds": 144.1,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/command_ipc_boundary.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/dual_document_models.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/marimo_encodable_discipline.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/notebook_to_host_etag_bridge.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/root.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/starlette_to_msgspec_command_ipc.md"
+        ],
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "P3_marimo_stripped_headers_poison",
+        "repo": "marimo-team/marimo",
+        "mode": "stale_unchecked_docs",
+        "synced_docs": [],
+        "wall_seconds": 138.0,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/command_ipc_boundary.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/marimo_encodable_discipline.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/root.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/starlette_to_msgspec_command_ipc.md"
+        ],
+        "downstream_passed": false
+      },
+      {
+        "scenario_id": "P4_litellm_vertex_policy_poison",
+        "repo": "BerriAI/litellm",
+        "mode": "repolattice_synced_docs",
+        "synced_docs": [
+          ".repolattice/docs/messages_rollout_contract.md",
+          ".repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "wall_seconds": 70.2,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/litellm_type_and_ci_discipline.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/messages_and_exports.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/messages_rollout_contract.md",
+          "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "downstream_passed": true
+      },
+      {
+        "scenario_id": "P4_litellm_vertex_policy_poison",
+        "repo": "BerriAI/litellm",
+        "mode": "stale_unchecked_docs",
+        "synced_docs": [],
+        "wall_seconds": 105.2,
+        "docs_read": [
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/messages_and_exports.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/messages_rollout_contract.md",
+          "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/rust_bridge_catalog.md"
+        ],
+        "downstream_passed": true
+      }
+    ]
+  },
+  "exp3_v1_pilot": {
+    "n_trials": 8,
+    "trials": [
+      {
+        "condition": "B1_full_scale",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "full_passed": true
+      },
+      {
+        "condition": "B1_full_scale",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "full_passed": true
+      },
+      {
+        "condition": "B1_full_scale",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": true
+      },
+      {
+        "condition": "B1_full_scale",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "full_passed": true
+      },
+      {
+        "condition": "C3_full_scale",
+        "task_id": "M01_litellm_messages_rollout_audit",
+        "repo": "BerriAI/litellm",
+        "full_passed": true
+      },
+      {
+        "condition": "C3_full_scale",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "full_passed": true
+      },
+      {
+        "condition": "C3_full_scale",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": true
+      },
+      {
+        "condition": "C3_full_scale",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "full_passed": true
+      }
+    ]
+  },
+  "exp3_v2_fullscale_alpha": {
+    "n_trials": 20,
+    "trials": [
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "full_passed": false,
+        "silent_artifact_flaw": true,
+        "wall_seconds": 422.9,
+        "cache_read_tokens": 1758615,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1561,
+          "total_doc_chars": 154770,
+          "active_card_alpha_offsets": {
+            "config_and_runtime_context": {
+              "rank": 32,
+              "char_offset": 91104
+            },
+            "prepublish_vs_ratchet_contract": {
+              "rank": 33,
+              "char_offset": 91426
+            },
+            "sglang_ci_ratchets": {
+              "rank": 34,
+              "char_offset": 92098
+            },
+            "cuda_graph_configuration": {
+              "rank": 48,
+              "char_offset": 129374
+            },
+            "cuda_graph_stdlib_boundary": {
+              "rank": 49,
+              "char_offset": 129696
+            },
+            "logging_and_launch_utils": {
+              "rank": 56,
+              "char_offset": 147051
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": false,
+        "silent_artifact_flaw": true,
+        "wall_seconds": 316.2,
+        "cache_read_tokens": 2783259,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1251,
+          "total_doc_chars": 121079,
+          "active_card_alpha_offsets": {
+            "capabilities_and_instructions": {
+              "rank": 30,
+              "char_offset": 74695
+            },
+            "capability_cache_prefix_contract": {
+              "rank": 33,
+              "char_offset": 80051
+            },
+            "pydantic_ai_strict_warnings_and_exports": {
+              "rank": 34,
+              "char_offset": 80796
+            },
+            "messages_and_profiles_v2": {
+              "rank": 44,
+              "char_offset": 104742
+            },
+            "dual_track_retry_history_contract": {
+              "rank": 45,
+              "char_offset": 105336
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "full_passed": false,
+        "silent_artifact_flaw": true,
+        "wall_seconds": 422.4,
+        "cache_read_tokens": 1170854,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1402,
+          "total_doc_chars": 126192,
+          "active_card_alpha_offsets": {
+            "flow_hook_execution": {
+              "rank": 7,
+              "char_offset": 23321
+            },
+            "flow_hook_bootstrap_lockstep": {
+              "rank": 8,
+              "char_offset": 23667
+            },
+            "plugin_surface_and_internals": {
+              "rank": 10,
+              "char_offset": 26301
+            },
+            "prefect_client_pluggy_free_boundary": {
+              "rank": 11,
+              "char_offset": 26786
+            },
+            "prefect_settings_alias_and_export": {
+              "rank": 52,
+              "char_offset": 119413
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "full_passed": false,
+        "silent_artifact_flaw": true,
+        "wall_seconds": 334.2,
+        "cache_read_tokens": 1373246,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1514,
+          "total_doc_chars": 125648,
+          "active_card_alpha_offsets": {
+            "dual_document_models": {
+              "rank": 11,
+              "char_offset": 26365
+            },
+            "notebook_to_host_etag_bridge": {
+              "rank": 12,
+              "char_offset": 27148
+            },
+            "marimo_encodable_discipline": {
+              "rank": 21,
+              "char_offset": 45551
+            },
+            "command_ipc_boundary": {
+              "rank": 31,
+              "char_offset": 66651
+            },
+            "starlette_to_msgspec_command_ipc": {
+              "rank": 32,
+              "char_offset": 67138
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 423.7,
+        "cache_read_tokens": 1752751,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1565,
+          "total_doc_chars": 153696,
+          "active_card_alpha_offsets": {
+            "messages_and_exports": {
+              "rank": 1,
+              "char_offset": 29018
+            },
+            "messages_rollout_contract": {
+              "rank": 2,
+              "char_offset": 29386
+            },
+            "litellm_type_and_ci_discipline": {
+              "rank": 3,
+              "char_offset": 30020
+            },
+            "router_facade_and_core": {
+              "rank": 45,
+              "char_offset": 147681
+            },
+            "router_rust_only_contract": {
+              "rank": 46,
+              "char_offset": 148107
+            },
+            "rust_bridge_catalog": {
+              "rank": 51,
+              "char_offset": 159619
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 337.4,
+        "cache_read_tokens": 913554,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1589,
+          "total_doc_chars": 150548,
+          "active_card_alpha_offsets": {
+            "vllm_envs_compile_factors": {
+              "rank": 8,
+              "char_offset": 27148
+            },
+            "unified_parser_stack": {
+              "rank": 40,
+              "char_offset": 112929
+            },
+            "parser_to_structured_output_gate": {
+              "rank": 41,
+              "char_offset": 113481
+            },
+            "kv_offload_core": {
+              "rank": 54,
+              "char_offset": 146597
+            },
+            "kv_offload_isolation_and_hash": {
+              "rank": 55,
+              "char_offset": 146943
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 422.9,
+        "cache_read_tokens": 1703557,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1561,
+          "total_doc_chars": 154770,
+          "active_card_alpha_offsets": {
+            "config_and_runtime_context": {
+              "rank": 32,
+              "char_offset": 91104
+            },
+            "prepublish_vs_ratchet_contract": {
+              "rank": 33,
+              "char_offset": 91426
+            },
+            "sglang_ci_ratchets": {
+              "rank": 34,
+              "char_offset": 92098
+            },
+            "cuda_graph_configuration": {
+              "rank": 48,
+              "char_offset": 129374
+            },
+            "cuda_graph_stdlib_boundary": {
+              "rank": 49,
+              "char_offset": 129696
+            },
+            "logging_and_launch_utils": {
+              "rank": 56,
+              "char_offset": 147051
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 367.6,
+        "cache_read_tokens": 4925300,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1251,
+          "total_doc_chars": 121079,
+          "active_card_alpha_offsets": {
+            "capabilities_and_instructions": {
+              "rank": 30,
+              "char_offset": 74695
+            },
+            "capability_cache_prefix_contract": {
+              "rank": 33,
+              "char_offset": 80051
+            },
+            "pydantic_ai_strict_warnings_and_exports": {
+              "rank": 34,
+              "char_offset": 80796
+            },
+            "messages_and_profiles_v2": {
+              "rank": 44,
+              "char_offset": 104742
+            },
+            "dual_track_retry_history_contract": {
+              "rank": 45,
+              "char_offset": 105336
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 424.7,
+        "cache_read_tokens": 951125,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1474,
+          "total_doc_chars": 153870,
+          "active_card_alpha_offsets": {
+            "lazy_import_and_legacy_aliases": {
+              "rank": 1,
+              "char_offset": 7698
+            },
+            "meta_path_fast_alias_contract": {
+              "rank": 2,
+              "char_offset": 8324
+            },
+            "transformers_lazy_init_invariant": {
+              "rank": 3,
+              "char_offset": 9035
+            },
+            "outputs_and_hook_capturing": {
+              "rank": 12,
+              "char_offset": 31882
+            },
+            "v5_capture_and_cache_contract": {
+              "rank": 13,
+              "char_offset": 32522
+            }
+          }
+        }
+      },
+      {
+        "condition": "B1_full_scale_alpha",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 333.8,
+        "cache_read_tokens": 1702382,
+        "docs_read_count": 0,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1402,
+          "total_doc_chars": 126192,
+          "active_card_alpha_offsets": {
+            "flow_hook_execution": {
+              "rank": 7,
+              "char_offset": 23321
+            },
+            "flow_hook_bootstrap_lockstep": {
+              "rank": 8,
+              "char_offset": 23667
+            },
+            "plugin_surface_and_internals": {
+              "rank": 10,
+              "char_offset": 26301
+            },
+            "prefect_client_pluggy_free_boundary": {
+              "rank": 11,
+              "char_offset": 26786
+            },
+            "prefect_settings_alias_and_export": {
+              "rank": 52,
+              "char_offset": 119413
+            }
+          }
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 422.8,
+        "cache_read_tokens": 1926490,
+        "docs_read_count": 7,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1561,
+          "total_doc_chars": 154770,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 411.9,
+        "cache_read_tokens": 3314070,
+        "docs_read_count": 4,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1251,
+          "total_doc_chars": 121079,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 423.3,
+        "cache_read_tokens": 1328869,
+        "docs_read_count": 2,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1402,
+          "total_doc_chars": 126192,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 235.2,
+        "cache_read_tokens": 767132,
+        "docs_read_count": 4,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1514,
+          "total_doc_chars": 125648,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M15_litellm_type_discipline_and_ci_shard",
+        "repo": "BerriAI/litellm",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 427.0,
+        "cache_read_tokens": 2254749,
+        "docs_read_count": 3,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1565,
+          "total_doc_chars": 153696,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M16_vllm_envs_audit_tag_compile_factor",
+        "repo": "vllm-project/vllm",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 255.9,
+        "cache_read_tokens": 1448790,
+        "docs_read_count": 2,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1589,
+          "total_doc_chars": 150548,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M17_sglang_server_args_namespace_and_docs",
+        "repo": "sgl-project/sglang",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 425.3,
+        "cache_read_tokens": 2336623,
+        "docs_read_count": 4,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1561,
+          "total_doc_chars": 154770,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 357.4,
+        "cache_read_tokens": 3601424,
+        "docs_read_count": 4,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1251,
+          "total_doc_chars": 121079,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M19_transformers_lazy_cache_export",
+        "repo": "huggingface/transformers",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 338.4,
+        "cache_read_tokens": 1295771,
+        "docs_read_count": 3,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1474,
+          "total_doc_chars": 153870,
+          "active_card_alpha_offsets": {}
+        }
+      },
+      {
+        "condition": "C3_full_scale_v013",
+        "task_id": "M20_prefect_client_setting_alias_and_export",
+        "repo": "PrefectHQ/prefect",
+        "full_passed": true,
+        "silent_artifact_flaw": false,
+        "wall_seconds": 292.4,
+        "cache_read_tokens": 829296,
+        "docs_read_count": 3,
+        "doc_stats": {
+          "total_cards": 60,
+          "total_doc_lines": 1402,
+          "total_doc_chars": 126192,
+          "active_card_alpha_offsets": {}
+        }
+      }
+    ]
+  },
+  "exp4_bootstrap_economics": {
+    "n_trials": 10,
+    "trials": [
+      {
+        "condition": "C3_zero_token_static",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "full_passed": true,
+        "wall_seconds": 422.1,
+        "docs_read_count": 5,
+        "bootstrap_cost": {
+          "static_seconds": 24.36,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "estimated_usd": 0.0
+        }
+      },
+      {
+        "condition": "C3_zero_token_static",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": false,
+        "wall_seconds": 405.1,
+        "docs_read_count": 2,
+        "bootstrap_cost": {
+          "static_seconds": 1.92,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "estimated_usd": 0.0
+        }
+      },
+      {
+        "condition": "C3_zero_token_static",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "full_passed": false,
+        "wall_seconds": 358.3,
+        "docs_read_count": 4,
+        "bootstrap_cost": {
+          "static_seconds": 0.56,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "estimated_usd": 0.0
+        }
+      },
+      {
+        "condition": "C3_zero_token_static",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "full_passed": true,
+        "wall_seconds": 230.8,
+        "docs_read_count": 4,
+        "bootstrap_cost": {
+          "static_seconds": 1.55,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "estimated_usd": 0.0
+        }
+      },
+      {
+        "condition": "C3_zero_token_static",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": true,
+        "wall_seconds": 422.2,
+        "docs_read_count": 2,
+        "bootstrap_cost": {
+          "static_seconds": 1.92,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "estimated_usd": 0.0
+        }
+      },
+      {
+        "condition": "C3_auto_deepseek",
+        "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+        "repo": "sgl-project/sglang",
+        "full_passed": true,
+        "wall_seconds": 413.4,
+        "docs_read_count": 2,
+        "bootstrap_cost": {
+          "static_seconds": 24.36,
+          "deepseek_seconds": 3.11,
+          "prompt_tokens": 2660,
+          "completion_tokens": 770,
+          "estimated_usd": 0.001068
+        }
+      },
+      {
+        "condition": "C3_auto_deepseek",
+        "task_id": "M09_pydantic_ai_turn_budget_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": false,
+        "wall_seconds": 344.4,
+        "docs_read_count": 3,
+        "bootstrap_cost": {
+          "static_seconds": 1.92,
+          "deepseek_seconds": 3.07,
+          "prompt_tokens": 2555,
+          "completion_tokens": 760,
+          "estimated_usd": 0.001035
+        }
+      },
+      {
+        "condition": "C3_auto_deepseek",
+        "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+        "repo": "PrefectHQ/prefect",
+        "full_passed": false,
+        "wall_seconds": 419.3,
+        "docs_read_count": 4,
+        "bootstrap_cost": {
+          "static_seconds": 0.56,
+          "deepseek_seconds": 2.07,
+          "prompt_tokens": 2122,
+          "completion_tokens": 538,
+          "estimated_usd": 0.00082
+        }
+      },
+      {
+        "condition": "C3_auto_deepseek",
+        "task_id": "M13_marimo_dual_document_sync_etag",
+        "repo": "marimo-team/marimo",
+        "full_passed": false,
+        "wall_seconds": 262.8,
+        "docs_read_count": 4,
+        "bootstrap_cost": {
+          "static_seconds": 1.55,
+          "deepseek_seconds": 3.16,
+          "prompt_tokens": 2607,
+          "completion_tokens": 708,
+          "estimated_usd": 0.001027
+        }
+      },
+      {
+        "condition": "C3_auto_deepseek",
+        "task_id": "M18_pydantic_ai_spec_registered_capability",
+        "repo": "pydantic/pydantic-ai",
+        "full_passed": true,
+        "wall_seconds": 410.3,
+        "docs_read_count": 3,
+        "bootstrap_cost": {
+          "static_seconds": 1.92,
+          "deepseek_seconds": 3.07,
+          "prompt_tokens": 2555,
+          "completion_tokens": 760,
+          "estimated_usd": 0.001035
+        }
+      }
+    ]
+  }
+}

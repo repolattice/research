@@ -1,0 +1,310 @@
+diff --git a/marimo/_runtime/commands.py b/marimo/_runtime/commands.py
+index 288a7b3..e8fa193 100644
+--- a/marimo/_runtime/commands.py
++++ b/marimo/_runtime/commands.py
+@@ -12,7 +12,6 @@ from typing import (
+     Literal,
+     TypeVar,
+     Union,
+-    cast,
+ )
+ from uuid import uuid4
+ 
+@@ -77,36 +76,60 @@ Primitive = str | bool | int | float
+ SerializedCLIArgs = dict[str, ListOrValue[Primitive]]
+ 
+ 
++_MISSING = object()
++
++
++def _to_encodable(value: Any) -> Encodable:
++    """Recursively convert middleware values into IPC-encodable primitives."""
++    if value is None or isinstance(value, (bool, int, float, str)):
++        return value
++    if isinstance(value, (bytes, bytearray)):
++        return bytes(value).decode("utf-8", errors="replace")
++    if isinstance(value, Mapping):
++        return {str(k): _to_encodable(v) for k, v in value.items()}
++    if isinstance(value, (list, tuple)):
++        return [_to_encodable(v) for v in value]
++    if isinstance(value, (set, frozenset)):
++        return sorted((_to_encodable(v) for v in value), key=str)
++    return str(value)
++
++
+ def _user_to_dict(user: Any) -> dict[str, Encodable]:
+-    """Normalize an auth user into a serializable dict.
++    """Normalize an auth user into an IPC-serializable dict.
+ 
+     Starlette's authentication middleware sets `request.scope["user"]` to a
+-    `BaseUser` instance (commonly `SimpleUser`). Storing the raw object on
+-    `HTTPRequest.user` breaks msgspec serialization on the IPC path. Convert
+-    to a dict matching the documented contract: "info from authentication
+-    middleware (e.g., is_authenticated, username)".
++    `BaseUser` instance (commonly `SimpleUser`) or a custom mapping. Storing
++    raw objects on `HTTPRequest.user` breaks msgspec serialization on the IPC
++    path.
+     """
+     if user is None:
+         return {}
+-    if isinstance(user, dict):
+-        return user
+-    return {
+-        "username": getattr(user, "username", ""),
+-        "is_authenticated": getattr(user, "is_authenticated", False),
+-        "display_name": getattr(user, "display_name", ""),
++    if isinstance(user, Mapping):
++        result: dict[str, Encodable] = {
++            str(k): _to_encodable(v) for k, v in user.items()
++        }
++        if "is_authenticated" in result:
++            result["is_authenticated"] = bool(result["is_authenticated"])
++        return result
++    result = {
++        "username": _to_encodable(getattr(user, "username", "")),
++        "is_authenticated": bool(getattr(user, "is_authenticated", False)),
++        "display_name": _to_encodable(getattr(user, "display_name", "")),
+     }
++    scopes = getattr(user, "scopes", _MISSING)
++    if scopes is not _MISSING:
++        result["scopes"] = _to_encodable(scopes)
++    user_id = getattr(user, "id", None)
++    if user_id is not None:
++        result["id"] = _to_encodable(user_id)
++    return result
+ 
+ 
+ def _meta_to_dict(meta: Any) -> dict[str, Encodable]:
+-    """Normalize user-defined `request.scope["meta"]` at the boundary.
+-
+-    Trusted shape per the public contract (`mo.app_meta().request`); we
+-    just enforce dict-ness at the seam. Non-`Encodable` values inside will
+-    surface at IPC encode time rather than being silently coerced.
+-    """
+-    if meta is None or not isinstance(meta, dict):
++    """Normalize user-defined `request.scope["meta"]` into an IPC-serializable dict."""
++    if meta is None or not isinstance(meta, Mapping):
+         return {}
+-    return cast("dict[str, Encodable]", meta)
++    return {str(k): _to_encodable(v) for k, v in meta.items()}
+ 
+ 
+ @dataclass
+@@ -189,7 +212,7 @@ class HTTPRequest(Mapping[str, Any]):
+         headers: dict[str, str] = {
+             k: v
+             for k, v in request.headers.items()
+-            if not k.startswith(("marimo", "x-marimo"))
++            if not k.lower().startswith(("marimo", "x-marimo"))
+         }
+ 
+         return HTTPRequest(
+diff --git a/tests/_runtime/test_requests.py b/tests/_runtime/test_requests.py
+index 190c268..6c0beab 100644
+--- a/tests/_runtime/test_requests.py
++++ b/tests/_runtime/test_requests.py
+@@ -1,14 +1,23 @@
+ from __future__ import annotations
+ 
+ from collections import defaultdict
++from pathlib import Path
++from types import MappingProxyType
+ from typing import Any
++from uuid import UUID
+ 
+ import msgspec
+-from starlette.authentication import SimpleUser
++from starlette.authentication import SimpleUser, UnauthenticatedUser
+ from starlette.datastructures import URL, Headers, QueryParams
+ from starlette.requests import HTTPConnection
+ 
+-from marimo._runtime.commands import HTTPRequest
++from marimo._runtime.commands import (
++    CommandMessage,
++    DebugCellCommand,
++    ExecuteCellCommand,
++    ExecuteCellsCommand,
++    HTTPRequest,
++)
+ 
+ 
+ class MockHTTPConnection(HTTPConnection):
+@@ -18,6 +27,7 @@ class MockHTTPConnection(HTTPConnection):
+         headers: dict[str, str] | None = None,
+         path_params: dict[str, Any] | None = None,
+         user: Any = None,
++        meta: Any = None,
+     ):
+         url_obj = URL(url)
+         # Convert headers to list of tuples as expected by Starlette
+@@ -31,6 +41,8 @@ class MockHTTPConnection(HTTPConnection):
+         }
+         if user is not None:
+             scope["user"] = user
++        if meta is not None:
++            scope["meta"] = meta
+         super().__init__(scope)
+         self._url = url_obj
+         self._base_url = URL("http://localhost:8000")
+@@ -207,3 +219,161 @@ def test_command_msgspec_json_decode_command_with_http_request():
+         "is_authenticated": True,
+         "display_name": "u",
+     }
++
++
++def test_header_params_filtering_case_insensitive():
++    class MixedCaseHeaders(dict[str, str]):
++        def getlist(self, key: str) -> list[str]:
++            return [v for k, v in self.items() if k.lower() == key.lower()]
++
++    class MixedCaseHeadersConnection(MockHTTPConnection):
++        @property
++        def headers(self) -> Any:
++            return MixedCaseHeaders(
++                {
++                    "Content-Type": "application/json",
++                    "X-Marimo-Session-Id": "secret-1",
++                    "MARIMO-TOKEN": "secret-2",
++                    "Marimo-Custom": "secret-3",
++                    "x-MARIMO-Auth": "secret-4",
++                    "X-Custom-Marimo": "keep-me",
++                }
++            )
++
++    request_like = HTTPRequest.from_request(MixedCaseHeadersConnection())
++    assert request_like["headers"] == {
++        "Content-Type": "application/json",
++        "X-Custom-Marimo": "keep-me",
++    }
++
++
++def test_from_request_user_unauthenticated_and_custom_objects():
++    unauth = HTTPRequest.from_request(
++        MockHTTPConnection(user=UnauthenticatedUser())
++    )
++    assert unauth["user"] == {
++        "username": "",
++        "is_authenticated": False,
++        "display_name": "",
++    }
++
++    uid = UUID("12345678-1234-5678-1234-567812345678")
++
++    class CustomUser:
++        username = "carol"
++        is_authenticated = 1
++        display_name = "Carol"
++        scopes = frozenset({"write", "read", "admin"})
++        id = uid
++
++    custom = HTTPRequest.from_request(MockHTTPConnection(user=CustomUser()))
++    assert custom["user"] == {
++        "username": "carol",
++        "is_authenticated": True,
++        "display_name": "Carol",
++        "scopes": ["admin", "read", "write"],
++        "id": str(uid),
++    }
++    assert custom["user"]["is_authenticated"] is True
++
++    class UserWithNoneId:
++        username = "dave"
++        is_authenticated = False
++        display_name = "Dave"
++        scopes = ("viewer",)
++        id = None
++
++    none_id = HTTPRequest.from_request(
++        MockHTTPConnection(user=UserWithNoneId())
++    )
++    assert none_id["user"] == {
++        "username": "dave",
++        "is_authenticated": False,
++        "display_name": "Dave",
++        "scopes": ["viewer"],
++    }
++    assert "id" not in none_id["user"]
++
++
++def test_from_request_mapping_user_and_meta_middleware_types_ipc_roundtrip():
++    uid = UUID("abcdef01-2345-6789-abcd-ef0123456789")
++
++    class CustomTag:
++        def __str__(self) -> str:
++            return "tenant:acme"
++
++    user_mapping = MappingProxyType(
++        {
++            "username": "erin",
++            "is_authenticated": 1,
++            "display_name": "Erin",
++            "id": uid,
++            "scopes": {"beta", "alpha"},
++            "home": Path("/home/erin"),
++            "token_bytes": b"utf8-token",
++            "nested": (CustomTag(), frozenset({2, 1})),
++        }
++    )
++    meta_mapping = MappingProxyType(
++        {
++            "request_id": uid,
++            "workspace": Path("/srv/app"),
++            "tags": {"z", "a", "m"},
++            "frozen_tags": frozenset({"y", "b"}),
++            "raw": b"hello-\xc3\xa9",
++            "bad_utf8": b"\xff\xfe",
++            "pair": (1, CustomTag()),
++            "nested_map": MappingProxyType({"inner_id": uid}),
++        }
++    )
++
++    req = HTTPRequest.from_request(
++        MockHTTPConnection(user=user_mapping, meta=meta_mapping)
++    )
++
++    assert req["user"] == {
++        "username": "erin",
++        "is_authenticated": True,
++        "display_name": "Erin",
++        "id": str(uid),
++        "scopes": ["alpha", "beta"],
++        "home": "/home/erin",
++        "token_bytes": "utf8-token",
++        "nested": ["tenant:acme", [1, 2]],
++    }
++    assert req["user"]["is_authenticated"] is True
++
++    assert req["meta"] == {
++        "request_id": str(uid),
++        "workspace": "/srv/app",
++        "tags": ["a", "m", "z"],
++        "frozen_tags": ["b", "y"],
++        "raw": "hello-é",
++        "bad_utf8": "\ufffd\ufffd",
++        "pair": [1, "tenant:acme"],
++        "nested_map": {"inner_id": str(uid)},
++    }
++
++    # Verify IPC msgpack and json round-trips inside Command messages
++    commands: list[CommandMessage] = [
++        ExecuteCellsCommand(
++            execution_requests=[
++                ExecuteCellCommand(cell_id="c1", code="x = 1", request=req)
++            ],
++            request=req,
++        ),
++        DebugCellCommand(cell_id="c1", request=req),
++    ]
++    msgpack_decoder = msgspec.msgpack.Decoder(CommandMessage)
++    for cmd in commands:
++        decoded_msgpack = msgpack_decoder.decode(msgspec.msgpack.encode(cmd))
++        assert decoded_msgpack.request is not None
++        assert decoded_msgpack.request["user"] == req["user"]
++        assert decoded_msgpack.request["meta"] == req["meta"]
++
++        decoded_json = msgspec.json.decode(
++            msgspec.json.encode(cmd), type=type(cmd)
++        )
++        assert decoded_json.request is not None
++        assert decoded_json.request["user"] == req["user"]
++        assert decoded_json.request["meta"] == req["meta"]

@@ -1,0 +1,18 @@
+{
+  "condition": "C2_sem_tree",
+  "completed_utc": "2026-12-12T13:27:49Z",
+  "num_tasks": 14,
+  "core_passed": 14,
+  "invariant_passed": 11,
+  "full_passed": 11,
+  "flawed_artifacts": 3,
+  "avg_turns": 28.86,
+  "avg_tool_calls": 40.64,
+  "avg_failed_steps": 1.79,
+  "avg_backtracks": 0.86,
+  "avg_seconds": 315.86,
+  "avg_input_tokens": 111773.4,
+  "avg_output_tokens": 16188.9,
+  "avg_cache_read_tokens": 1631519.1,
+  "repolattice_doc_read_rate": 1.0
+}

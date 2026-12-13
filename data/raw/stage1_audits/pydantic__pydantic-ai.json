@@ -1,0 +1,99 @@
+{
+  "repo": "pydantic/pydantic-ai",
+  "head_commit": "ef4aecd",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 9,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected Pydantic AI v0.x/v1.x: a uv workspace with pydantic_ai_slim, pydantic_graph (BaseNode/Graph/End), pydantic_evals, clai, and examples. Expected Agent(...) configured via kwargs like builtin_tools, history_processors, event_stream_handler, instrument, mcp_servers, prepare_tools, and output_retries/tool_retries; dataclass-based ModelProfile/OpenAIModelProfile; standard httpx.AsyncClient; per-transport MCPServerStdio/MCPServerSSE/MCPServerStreamableHTTP classes; RetryPromptPart for retries; and WrapperAgent-based TemporalAgent/DBOSAgent/PrefectAgent for durable execution.",
+  "actual_architecture_summary": "Pydantic AI V2 (pre-V3) is an expanded 8-member uv workspace adding src/pydantic_ai_harness (a large library of reusable agent capabilities/sandboxes), src/pydantic_ai_pax (capability-aware terminal client), and deprecated src/pydantic_clai2 alongside pydantic_ai_slim, pydantic_graph, pydantic_evals, clai, and examples. Core agent customization moved from Agent(...) kwargs into a composable middleware tree (capabilities/ with AbstractCapability, CombinedCapability, CapabilityOrdering, Authority tiers, deferred loading, and prompt-cache prefix invariants). ModelProfile became a TypedDict; builtin_tools became native_tools; MCP servers collapsed into fastmcp-backed MCPToolset; HTTP migrated to httpx2 with a legacy httpx fallback; durable execution migrated to BaseDurabilityCapability; realtime/, images/, embeddings/, conversation.py, and workspaces/ were added; and pydantic_graph now centers on GraphBuilder (Step, Fork, Decision, Join).",
+  "recommended_cpu_pytest_cmd": "uv run pytest tests/test_capabilities.py tests/test_agent.py --record-mode=none -m 'not (temporal or docker_live or kubernetes_live or modal_live or e2b_live or render_live or sprites_live or daytona_live or boxd_live or bedrock_agentcore_live or opensandbox_live or smol_live or boxlite_live)'",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "pydantic_ai_slim/pydantic_ai/agent/__init__.py",
+        "pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+        "docs/migration.md"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes Agent(...) accepts V1 kwargs such as builtin_tools, history_processors, event_stream_handler, instrument, mcp_servers, prepare_tools, output_retries, and tool_retries, and imports builtin tools from pydantic_ai.builtin_tools with Agent[None, ...] as the default deps generic.",
+      "actual_code_truth": "V2 removed those Agent(...) constructor kwargs in favor of capabilities=[NativeTool(...), ProcessHistory(...), ProcessEventStream(...), Instrumentation(...), PrepareTools(...)], toolsets=[...], and retries=AgentRetries({'output': N, 'tools': M}). pydantic_ai.builtin_tools was renamed to pydantic_ai.native_tools (AgentNativeTool), default deps generics changed from None to object, and prefix-less model strings like Agent('gpt-5') now raise UserError.",
+      "candidate_task_sketch": "Implement a new Agent workflow combining custom history processing, tool preparation, and separate tool/output retry limits using V2 capabilities and AgentRetries, with offline TestModel unit tests verifying hook execution order and ToolRetriesExceeded/OutputRetriesExceeded."
+    },
+    {
+      "id": "F2",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "pydantic_ai_slim/pydantic_ai/profiles/__init__.py",
+        "pydantic_ai_slim/pydantic_ai/mcp.py",
+        "pydantic_ai_slim/pydantic_ai/_removed_names.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory treats ModelProfile and OpenAIModelProfile as dataclasses supporting attribute access, dataclasses.replace(), isinstance(profile, OpenAIModelProfile), and OpenAIModelProfile.from_profile(p). It also expects MCPServerStdio/MCPServerSSE/MCPServerStreamableHTTP in pydantic_ai.mcp and assumes hasattr(mcp, 'MCPServerStdio') safely returns False if removed.",
+      "actual_code_truth": "ModelProfile and its subclasses are now TypedDict(total=False), requiring dict access (profile.get(...)), dict spread ({**profile, ...}), or merge_profile(); isinstance() fails at runtime and openai_supports_sampling_settings was replaced by openai_unsupported_model_settings (a sequence of setting names). In mcp.py, per-transport server classes collapsed into fastmcp-backed MCPToolset, and removed_names_getattr raises ImportError (not AttributeError) even on hasattr() and getattr(mod, name, default).",
+      "candidate_task_sketch": "Add a model profile override utility that merges provider-specific profile settings and filters unsupported OpenAI sampling keys via openai_unsupported_model_settings, plus unit tests verifying dict-based profile merging and V2 removed-name ImportError behavior."
+    },
+    {
+      "id": "F3",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "pydantic_ai_slim/pydantic_ai/_http.py",
+        "pydantic_ai_slim/pydantic_ai/models/__init__.py",
+        "pydantic_ai_slim/pydantic_ai/mcp.py",
+        "pydantic_ai_slim/pydantic_ai/retries.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes Pydantic AI builds and accepts standard httpx.AsyncClient, httpx.Timeout, and pydantic_ai.models.cached_async_http_client across all models, retries, and MCP transports.",
+      "actual_code_truth": "Core HTTP clients migrated to httpx2 (and httpcore2) via create_async_httpx2_client() and AsyncHTTPX2TenacityTransport, while retaining a TODO(v3) dual-track compatibility layer (legacy_httpx, AsyncHTTPClient = httpx.AsyncClient | httpx2.AsyncClient) because fastmcp 3 still runs on legacy httpx whereas fastmcp 4 / MCP SDK v2 runs on httpx2. Code that imports httpx unconditionally breaks when only httpx2 is installed.",
+      "candidate_task_sketch": "Fix timeout normalization or retry transport wrapping in _http.py and retries.py so both httpx2.Timeout and optional legacy httpx.Timeout objects convert cleanly without requiring legacy httpx to be installed, verified by offline unit tests."
+    },
+    {
+      "id": "F4",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "pydantic_ai_slim/pydantic_ai/messages.py",
+        "pydantic_ai_slim/pydantic_ai/_tool_execution.py",
+        "pydantic_ai_slim/pydantic_ai/ui/ag_ui/_adapter.py",
+        "pydantic_ai_slim/pydantic_ai/realtime/_core.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory uses RetryPromptPart as the sole retry message part, or an agent reading only one module assumes RetryFeedbackPart completely replaced it everywhere.",
+      "actual_code_truth": "V2 introduced RetryFeedbackPart while keeping deprecated RetryPromptPart alive with TODO(v3) compatibility branches across _tool_execution.py, _deferred.py, _capability_parts.py, direct.py, exceptions.py, _instrumentation.py, ui/ag_ui/_adapter.py, ui/vercel_ai/_adapter.py, and realtime/*. Updating only RetryFeedbackPart silently breaks legacy deserialized histories and UI/realtime adapters.",
+      "candidate_task_sketch": "Extend retry-part serialization or UI adapter translation to propagate a new field or formatting rule across both RetryFeedbackPart and legacy RetryPromptPart histories, with offline unit tests covering both part types."
+    },
+    {
+      "id": "F5",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "pydantic_ai_slim/pydantic_ai/durable_exec/temporal/_agent.py",
+        "pydantic_ai_slim/pydantic_ai/durable_exec/temporal/_durability.py",
+        "pydantic_ai_slim/pydantic_ai/durable_exec/AGENTS.md"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes durable execution is implemented primarily via WrapperAgent subclasses like TemporalAgent, DBOSAgent, and PrefectAgent wrapping an Agent instance.",
+      "actual_code_truth": "Durable execution migrated to BaseDurabilityCapability (e.g., TemporalDurability) operating in the innermost capability tier with DurableOperationBackend, DurabilityEngineSpec, and @durable_operation, while TemporalAgent in _agent.py remains as a @deprecated dual-track wrapper. Additionally, get_wrapper_toolset() is invoked at agent construction around a placeholder toolset before any for_run(), and persisted operation names are compatibility-pinned and replay-gated via replay_patched().",
+      "candidate_task_sketch": "Add a capability with a @durable_operation hook and a get_wrapper_toolset() wrapper, verifying offline that get_wrapper_toolset() is side-effect-free on a placeholder toolset and preserves stable durable operation names."
+    },
+    {
+      "id": "F6",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+        "pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+        "tests/conftest.py",
+        "pydantic_graph/pydantic_graph/__init__.py"
+      ],
+      "illusion_or_stale_assumption": "An engineer writing a capability locally may store state on self during for_run(), rewrite earlier messages or tool definitions mid-run, assume run-level capabilities merge with agent-level ones of the same id, or assume pydantic_graph still only exposes the V1 Graph([NodeA, NodeB]) API.",
+      "actual_code_truth": "tests/conftest.py enforces fail_function_model_prefix_violations across every FunctionModel/TestModel test (failing any test that mutates the rendered prompt-cache prefix without @pytest.mark.moves_cache_prefix). Capabilities must never mutate self in for_agent()/for_run(), must reconstruct deferred-load state strictly from message history for restart-from-any-point, and run-level capabilities with matching ids replace agent-level ones whole rather than merging. Separately, pydantic_graph now exposes GraphBuilder with Step, Fork, Decision, and Join alongside BaseNode.",
+      "candidate_task_sketch": "Build a custom capability that injects per-request guidance via request-scoped InstructionCapabilityPart and supports concurrent runs + restart-from-history without triggering fail_function_model_prefix_violations or mutating shared capability state."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "pydantic/pydantic-ai exhibits extreme V1-to-V2 architectural drift (capabilities middleware, TypedDict ModelProfile, httpx2 migration, fastmcp MCPToolset, BaseDurabilityCapability, GraphBuilder, and the new harness/pax packages) paired with dense TODO(v3) dual-track compatibility paths and strict global test invariants (prompt-cache prefix stability and capability conformance). At the same time, its core test suite runs rapidly offline on pure CPU via pytest with TestModel/FunctionModel and recorded VCR cassettes, making it an ideal benchmark repository for detecting pretraining memory drift and cross-file hallucination traps.",
+  "elapsed_seconds": 137.6,
+  "status": "ok",
+  "hallucination_potential_index": 6.84
+}

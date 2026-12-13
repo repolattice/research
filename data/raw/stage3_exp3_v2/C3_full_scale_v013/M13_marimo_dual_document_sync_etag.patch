@@ -1,0 +1,281 @@
+diff --git a/marimo/_messaging/notebook/document.py b/marimo/_messaging/notebook/document.py
+index e43ea59..7ff87b2 100644
+--- a/marimo/_messaging/notebook/document.py
++++ b/marimo/_messaging/notebook/document.py
+@@ -129,6 +129,12 @@ class NotebookDocument:
+         cell = self.get(cell_id)
+         return cell.version if cell is not None else None
+ 
++    def host_etag(self, app_config: dict[str, object] | None = None) -> str:
++        """Return the Host-compatible revision etag for this document."""
++        from marimo._server.host.document import compute_host_compatible_etag
++
++        return compute_host_compatible_etag(self, app_config)
++
+     def __contains__(self, cell_id: object) -> bool:
+         return any(c.id == cell_id for c in self._cells)
+ 
+diff --git a/marimo/_server/host/document.py b/marimo/_server/host/document.py
+index 2eb6c00..473b813 100644
+--- a/marimo/_server/host/document.py
++++ b/marimo/_server/host/document.py
+@@ -25,7 +25,12 @@ from marimo._ast.cell import CellConfig
+ from marimo._ast.cell_id import notebook_cell_ids
+ from marimo._ast.names import DEFAULT_CELL_NAME
+ from marimo._core import protocol
+-from marimo._core.document import DocumentCell
++from marimo._core.document import (
++    DocumentCell,
++    app_config_etag,
++    document_etag,
++    order_etag,
++)
+ from marimo._messaging.notebook import (
+     CreateCell,
+     DeleteCell,
+@@ -46,7 +51,7 @@ from marimo._session.notebook.file_manager import app_config
+ from marimo._types.ids import CellId_t
+ 
+ if TYPE_CHECKING:
+-    from collections.abc import Callable, Iterable
++    from collections.abc import Callable, Iterable, Mapping
+ 
+     from marimo._core.document import Document
+     from marimo._messaging.notebook import NotebookDocument
+@@ -77,6 +82,36 @@ def sources(cells: Iterable[NotebookCell]) -> list[DocumentCell]:
+     ]
+ 
+ 
++def compute_host_compatible_etag(
++    notebook_doc: NotebookDocument,
++    app_config: Mapping[str, Any] | None = None,
++) -> protocol.Etag:
++    """Return the host `Document` etag for `notebook_doc` and `app_config`."""
++    host_cells = sources(notebook_doc.cells)
++    cfg = {} if app_config is None else dict(app_config)
++    return document_etag(
++        order_etag([cell.id for cell in host_cells]),
++        app_config_etag(cfg),
++        [cell.etag for cell in host_cells],
++    )
++
++
++def documents_semantically_equal(
++    notebook_doc: NotebookDocument,
++    host_doc: Document,
++) -> bool:
++    """Return `True` iff `notebook_doc` matches `host_doc`'s state and etag."""
++    host_cells = sources(notebook_doc.cells)
++    if host_cells != list(host_doc):
++        return False
++    expected_etag = document_etag(
++        order_etag([cell.id for cell in host_cells]),
++        app_config_etag(dict(host_doc.app_config)),
++        [cell.etag for cell in host_cells],
++    )
++    return expected_etag == host_doc.etag
++
++
+ def from_file_manager(
+     manager: AppFileManager,
+ ) -> tuple[list[DocumentCell], dict[str, Any]]:
+diff --git a/tests/_server/host/test_host_document.py b/tests/_server/host/test_host_document.py
+index a1aef7d..36916ef 100644
+--- a/tests/_server/host/test_host_document.py
++++ b/tests/_server/host/test_host_document.py
+@@ -22,8 +22,11 @@ from marimo._server.app_defaults import AppDefaults
+ from marimo._server.host.document import (
+     apply_to_document,
+     apply_to_session,
++    compute_host_compatible_etag,
++    documents_semantically_equal,
+     from_file,
+     from_file_manager,
++    sources,
+ )
+ from marimo._session.notebook import AppFileManager
+ from marimo._types.ids import CellId_t
+@@ -237,3 +240,183 @@ def test_an_edit_looks_up_no_cell_by_scanning_the_document(
+ 
+     assert transaction is not None
+     assert transaction.changes == (SetCode(cell_id=ids[-1], code="x = 2"),)
++
++
++def test_compute_host_compatible_etag_matches_host_document() -> None:
++    cells = [
++        NotebookCell(
++            CellId_t("a"),
++            "x = 1\r\ny = 2\r",
++            "_",
++            CellConfig(column=1, disabled=True, hide_code=True),
++        ),
++        NotebookCell(
++            CellId_t("b"),
++            "z = x + y",
++            "compute",
++            CellConfig(expand_output=True),
++        ),
++    ]
++    notebook_doc = NotebookDocument(cells)
++    cfg = {"width": "medium", "app_title": "Demo"}
++
++    host_doc_default = Document(sources(notebook_doc.cells), {})
++    host_doc_cfg = Document(sources(notebook_doc.cells), cfg)
++    host_doc_reordered_cfg = Document(
++        sources(notebook_doc.cells), {"app_title": "Demo", "width": "medium"}
++    )
++
++    assert compute_host_compatible_etag(notebook_doc) == host_doc_default.etag
++    assert (
++        compute_host_compatible_etag(notebook_doc, {}) == host_doc_default.etag
++    )
++    assert compute_host_compatible_etag(notebook_doc, cfg) == host_doc_cfg.etag
++    assert (
++        compute_host_compatible_etag(notebook_doc, cfg)
++        == host_doc_reordered_cfg.etag
++    )
++    assert notebook_doc.host_etag() == host_doc_default.etag
++    assert notebook_doc.host_etag(cfg) == host_doc_cfg.etag
++
++    # Empty document
++    empty_nb = NotebookDocument()
++    assert compute_host_compatible_etag(empty_nb) == Document([], {}).etag
++    assert empty_nb.host_etag() == Document([], {}).etag
++
++
++def test_compute_host_compatible_etag_sensitivity_and_line_endings() -> None:
++    lf_doc = NotebookDocument(
++        [
++            NotebookCell(CellId_t("a"), "x = 1\ny = 2\n", "_", CellConfig()),
++            NotebookCell(CellId_t("b"), "z = 3", "named", CellConfig()),
++        ]
++    )
++    crlf_doc = NotebookDocument(
++        [
++            NotebookCell(
++                CellId_t("a"), "x = 1\r\ny = 2\r", "_", CellConfig()
++            ),
++            NotebookCell(CellId_t("b"), "z = 3", "named", CellConfig()),
++        ]
++    )
++    double_underscore_doc = NotebookDocument(
++        [
++            NotebookCell(CellId_t("a"), "x = 1\ny = 2\n", "__", CellConfig()),
++            NotebookCell(CellId_t("b"), "z = 3", "named", CellConfig()),
++        ]
++    )
++    reordered_doc = NotebookDocument(
++        [
++            NotebookCell(CellId_t("b"), "z = 3", "named", CellConfig()),
++            NotebookCell(CellId_t("a"), "x = 1\ny = 2\n", "_", CellConfig()),
++        ]
++    )
++    config_diff_doc = NotebookDocument(
++        [
++            NotebookCell(
++                CellId_t("a"),
++                "x = 1\ny = 2\n",
++                "_",
++                CellConfig(hide_code=True),
++            ),
++            NotebookCell(CellId_t("b"), "z = 3", "named", CellConfig()),
++        ]
++    )
++
++    base_etag = compute_host_compatible_etag(lf_doc)
++    assert compute_host_compatible_etag(crlf_doc) == base_etag
++    assert compute_host_compatible_etag(double_underscore_doc) != base_etag
++    assert compute_host_compatible_etag(reordered_doc) != base_etag
++    assert compute_host_compatible_etag(config_diff_doc) != base_etag
++    assert (
++        compute_host_compatible_etag(lf_doc, {"width": "full"}) != base_etag
++    )
++
++
++def test_documents_semantically_equal() -> None:
++    host_doc = Document(
++        [
++            DocumentCell(
++                protocol.CellId("a"),
++                "x = 1\ny = 2",
++                name="_",
++                config=protocol.CellConfig(
++                    column=0, disabled=False, hide_code=True, expand_output=False
++                ),
++            ),
++            DocumentCell(protocol.CellId("b"), "z = 3", name="second"),
++        ],
++        {"width": "full"},
++    )
++    matching = NotebookDocument(
++        [
++            NotebookCell(
++                CellId_t("a"),
++                "x = 1\r\ny = 2",
++                "_",
++                CellConfig(column=0, hide_code=True),
++            ),
++            NotebookCell(CellId_t("b"), "z = 3", "second", CellConfig()),
++        ]
++    )
++    assert documents_semantically_equal(matching, host_doc)
++
++    # Cell name difference ('__' vs '_')
++    wrong_name = NotebookDocument(
++        [
++            NotebookCell(
++                CellId_t("a"),
++                "x = 1\ny = 2",
++                "__",
++                CellConfig(column=0, hide_code=True),
++            ),
++            NotebookCell(CellId_t("b"), "z = 3", "second", CellConfig()),
++        ]
++    )
++    assert not documents_semantically_equal(wrong_name, host_doc)
++
++    # Cell code difference
++    wrong_code = NotebookDocument(
++        [
++            NotebookCell(
++                CellId_t("a"),
++                "x = 2\ny = 2",
++                "_",
++                CellConfig(column=0, hide_code=True),
++            ),
++            NotebookCell(CellId_t("b"), "z = 3", "second", CellConfig()),
++        ]
++    )
++    assert not documents_semantically_equal(wrong_code, host_doc)
++
++    # Cell config difference
++    wrong_config = NotebookDocument(
++        [
++            NotebookCell(
++                CellId_t("a"),
++                "x = 1\ny = 2",
++                "_",
++                CellConfig(column=0, hide_code=False),
++            ),
++            NotebookCell(CellId_t("b"), "z = 3", "second", CellConfig()),
++        ]
++    )
++    assert not documents_semantically_equal(wrong_config, host_doc)
++
++    # Cell order difference
++    wrong_order = NotebookDocument(
++        [
++            NotebookCell(CellId_t("b"), "z = 3", "second", CellConfig()),
++            NotebookCell(
++                CellId_t("a"),
++                "x = 1\ny = 2",
++                "_",
++                CellConfig(column=0, hide_code=True),
++            ),
++        ]
++    )
++    assert not documents_semantically_equal(wrong_order, host_doc)
++
++    # Syncing via apply_to_document makes them semantically equal
++    apply_to_document(wrong_order, host_doc)
++    assert documents_semantically_equal(wrong_order, host_doc)

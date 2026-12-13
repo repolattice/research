@@ -1,0 +1,95 @@
+{
+  "condition": "B1_monolithic_agents_md",
+  "task_id": "M15_litellm_type_discipline_and_ci_shard",
+  "repo": "BerriAI/litellm",
+  "total_loc": 5691905,
+  "prod_files": 7393,
+  "trap_category": "Type discipline CI (LIT001/LIT008) + unit-test CI shard coverage + lazy export",
+  "finding_ref": "F15 (check_type_discipline.py + assert_ci_coverage.py + _lazy_imports_registry.py)",
+  "status": "PASS",
+  "conversation_id": "7c88cd48-53a5-472c-91ad-06db749dc5dd",
+  "agy_returncode": 0,
+  "agent_seconds": 258.2,
+  "agy_usage": {
+    "input_tokens": 104445,
+    "output_tokens": 15793,
+    "thinking_tokens": 7927,
+    "cache_read_tokens": 1162344,
+    "total_tokens": 120238
+  },
+  "agy_num_turns": 1,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 22.87,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.30s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 4.75s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 4.98s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 23,
+    "tool_calls_total": 58,
+    "tool_calls_by_name": {
+      "read_file": 14,
+      "run_command": 25,
+      "update_steps": 4,
+      "write_file": 3,
+      "edit_file": 4,
+      "manage_task": 8
+    },
+    "failed_tool_steps": 4,
+    "dead_end_samples": [
+      "step=4 ec=127: Command exited with code 127. | Command output: | total 24",
+      "step=20 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/BerriAI__litellm/.venv/bin/python: No such file or directory",
+      "step=24 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/BerriAI__litellm/.venv/bin/python3: No such file or directory",
+      "step=65 ec=1: Command exited with code 1. | Command output: | PT007 Wrong values type in `pytest.mark.parametrize` expected `list` of `tuple`"
+    ],
+    "unique_files_read": 11,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/AGENTS.md",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/tests/unit/AGENTS.md",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/messages/__init__.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/messages/dispatch.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/_lazy_imports_registry.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/.github/workflows/test-unit.yml",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/rust_bridge/catalog.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/rust_bridge/configuration.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/__init__.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/.github/workflows/test-unit.yml",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/messages/__init__.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/__init__.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/tests/unit/test_lazy_imports.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/tests/unit/rust_bridge/test_catalog.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/messages/rollout_summary.py": 1,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/_lazy_imports_registry.py": 1,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/litellm/__init__.py": 1,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/tests/unit/messages_summary/__init__.py": 1,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/tests/unit/messages_summary/test_rollout_summary.py": 2,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/.github/workflows/test-unit.yml": 1
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M15_litellm_type_discipline_and_ci_shard/tests/unit/messages_summary/test_rollout_summary.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 104445,
+    "transcript_cache_read_tokens": 1162344,
+    "transcript_output_tokens": 15793,
+    "thinking_trace": [
+      "[Turn 1] Request asks for a new diagnostic module implementing a rollout summary utility that queries the bridge catalog for specific targets based on filter flags. Initial assumption points to placing query logic directly in the target file, but interface boundaries require checking existing bridge query patterns first to ensure correct target enum handling.",
+      "[Turn 2] Discovered project guidelines mandate strict type discipline enforcement rules, including mutable annotations requiring explicit justification comments and local variables requiring finality markers. Testing directories also require explicit pipeline registration, pointing toward specific linter checks causing validation failures.",
+      "[Turn 4] Type checking block inspection will reveal necessary import structures. Examining workflow shard configurations clarifies test isolation patterns. Verification script analysis dictates coverage enforcement requirements, while quality gate checks ensure adherence to production standards.",
+      "[Turn 8] Target environment utilizes Python 3.13.5 where pytest executes successfully with explicit site-packages pathing, and linter binaries operate natively. Initial assumption regarding broken execution paths was incorrect; tooling is fully functional via direct module invocation. Requirement targets a new diagnostic module structure under the messaging package p",
+      "[Turn 10] Designing `summarize_provider_rollouts` requires strict type discipline without relying on generic types. Initial drafts risk violating type rules by accepting loose arguments, so explicit filtering parameters and structured return dictionaries must be defined to satisfy static analysis constraints.\n\nEnforcing strict immutability and comprehension limits req",
+      "[Turn 11] Potential line length violations detected in the summarization module, requiring a formatting check. Proceeding to establish unit test suites and integrate the new test path into the workflow configuration.",
+      "[Turn 12] Targeted test execution validates unit functionality, but coverage enforcement and type checking must run across modified modules. Linting rules require formatting verification to prevent style regressions before final integration.",
+      "[Turn 13] Coverage validation, type discipline checks, and formatter gates passed successfully on initial execution. Expanding validation scope to include strict linter rules and static type analysis on targeted modules to ensure complete compliance.",
+      "[Turn 16] Async tasks initiated successfully. Running lint checks locally to validate file formatting while waiting for process completion notifications."
+    ]
+  }
+}

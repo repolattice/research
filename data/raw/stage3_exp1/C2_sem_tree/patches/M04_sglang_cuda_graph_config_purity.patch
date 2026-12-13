@@ -1,0 +1,206 @@
+diff --git a/python/sglang/srt/model_executor/cuda_graph_config.py b/python/sglang/srt/model_executor/cuda_graph_config.py
+index 1081ddc2..582a59dd 100644
+--- a/python/sglang/srt/model_executor/cuda_graph_config.py
++++ b/python/sglang/srt/model_executor/cuda_graph_config.py
+@@ -26,8 +26,6 @@ import json
+ from dataclasses import dataclass, field, replace
+ from typing import Any, Dict, List, Optional
+ 
+-from sglang.srt.runtime_context import get_exec
+-
+ 
+ class Phase:
+     """The two phases of model forward."""
+@@ -73,11 +71,12 @@ ALLOWED_BACKENDS_PER_PHASE = {
+ # only meaningful when backend == full. max_context_size is shared by the
+ # breakable and full prefill body-capture backends.
+ ALLOWED_KEYS_PER_PHASE = {
+-    Phase.DECODE: ("backend", "max_bs", "bs"),
++    Phase.DECODE: ("backend", "max_bs", "bs", "capture_warmup_iters"),
+     Phase.PREFILL: (
+         "backend",
+         "max_bs",
+         "bs",
++        "capture_warmup_iters",
+         "max_context_size",
+         "full_prefill_max_req",
+         "full_prefill_prefix_chunk_tokens",
+@@ -93,6 +92,7 @@ class PhaseConfig:
+     backend: str = Backend.DISABLED
+     max_bs: Optional[int] = None
+     bs: Optional[List[int]] = None
++    capture_warmup_iters: Optional[int] = None
+     # Internal compatibility only; rejected by both configuration parsers.
+     tc_compiler: str = "eager"
+     # Effective for both full and breakable backends and currently only DSV4:
+@@ -189,6 +189,8 @@ class CudaGraphConfig:
+             allowed = ALLOWED_KEYS_PER_PHASE[phase]
+             for key, value in phase_settings.items():
+                 if key in allowed:
++                    if key == "capture_warmup_iters":
++                        _validate_capture_warmup_iters(phase, value)
+                     setattr(phase_cfg, key, value)
+         return cfg
+ 
+@@ -207,10 +209,21 @@ def _diff_phase(actual: PhaseConfig, baseline: PhaseConfig) -> Dict[str, Any]:
+     }
+ 
+ 
++def _validate_capture_warmup_iters(phase: str, value: Any) -> None:
++    if value is None:
++        return
++    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
++        raise ValueError(
++            f"--cuda-graph-config['{phase}'].capture_warmup_iters must be a "
++            f"non-negative int, got {value!r} ({type(value).__name__})"
++        )
++
++
+ def check_cuda_graph_backend(phase: str, backend: str) -> bool:
+     """True if cuda_graph_config[phase].backend == backend on the
+     published config. Returns False if the config has not been published
+     yet (e.g. unit tests, early startup)."""
++    from sglang.srt.runtime_context import get_exec
+ 
+     try:
+         cfg = get_exec().graph.cuda_graph_config
+@@ -279,5 +292,10 @@ def parse_cuda_graph_config_arg(raw: str) -> Dict[str, Dict[str, Any]]:
+                 raise argparse.ArgumentTypeError(
+                     f"--cuda-graph-config['{phase}']: unknown key '{key}', expected one of {allowed}"
+                 )
++            if key == "capture_warmup_iters":
++                try:
++                    _validate_capture_warmup_iters(phase, value)
++                except ValueError as e:
++                    raise argparse.ArgumentTypeError(str(e)) from e
+             result[phase][key] = value
+     return result
+diff --git a/test/registered/cpu/test_cpu_graph.py b/test/registered/cpu/test_cpu_graph.py
+index af859b9d..00e39d53 100644
+--- a/test/registered/cpu/test_cpu_graph.py
++++ b/test/registered/cpu/test_cpu_graph.py
+@@ -510,7 +510,7 @@ class TestCPUGraph(CustomTestCase):
+     ):
+         from contextlib import ExitStack
+ 
+-        import sglang.srt.model_executor.cuda_graph_config as cuda_graph_config_mod
++        import sglang.srt.runtime_context as runtime_context_mod
+ 
+         exec_ctx = SimpleNamespace(
+             moe=SimpleNamespace(enable_paged_experts=False),
+@@ -537,7 +537,7 @@ class TestCPUGraph(CustomTestCase):
+             patch.object(graph_setup, "get_exec", return_value=exec_ctx)
+         )
+         stack.enter_context(
+-            patch.object(cuda_graph_config_mod, "get_exec", return_value=exec_ctx)
++            patch.object(runtime_context_mod, "get_exec", return_value=exec_ctx)
+         )
+         return stack
+ 
+diff --git a/test/registered/unit/model_executor/test_cuda_graph_config_backends.py b/test/registered/unit/model_executor/test_cuda_graph_config_backends.py
+index 9065edc1..45e3696f 100644
+--- a/test/registered/unit/model_executor/test_cuda_graph_config_backends.py
++++ b/test/registered/unit/model_executor/test_cuda_graph_config_backends.py
+@@ -1,13 +1,20 @@
+ """Validate backend retirement without importing accelerator backends."""
+ 
++import argparse
++import json
++import subprocess
+ import sys
++from pathlib import Path
+ from unittest.mock import patch
+ 
+ import pytest
+ 
+ from sglang.srt.model_executor.cuda_graph_config import (
++    ALLOWED_KEYS_PER_PHASE,
+     Backend,
+     CudaGraphConfig,
++    Phase,
++    PhaseConfig,
+     default_prefill_backend,
+     parse_cuda_graph_config_arg,
+ )
+@@ -31,5 +38,81 @@ def test_prefill_defaults_do_not_enable_unvalidated_platforms(cuda, expected):
+         assert default_prefill_backend() == expected
+ 
+ 
++def test_capture_warmup_iters_schema_and_default():
++    assert PhaseConfig().capture_warmup_iters is None
++    assert "capture_warmup_iters" in ALLOWED_KEYS_PER_PHASE[Phase.DECODE]
++    assert "capture_warmup_iters" in ALLOWED_KEYS_PER_PHASE[Phase.PREFILL]
++
++
++@pytest.mark.parametrize("phase", [Phase.DECODE, Phase.PREFILL])
++@pytest.mark.parametrize("value", [None, 0, 1, 5])
++def test_capture_warmup_iters_valid_round_trip(phase, value):
++    raw_json = json.dumps({phase: {"capture_warmup_iters": value}})
++    parsed = parse_cuda_graph_config_arg(raw_json)
++    assert parsed[phase]["capture_warmup_iters"] is value or (
++        parsed[phase]["capture_warmup_iters"] == value
++    )
++    config = CudaGraphConfig.from_dict(parsed)
++    assert getattr(config, phase).capture_warmup_iters == value
++
++
++@pytest.mark.parametrize("phase", [Phase.DECODE, Phase.PREFILL])
++@pytest.mark.parametrize("invalid", [-1, -100, True, False, 1.5, 0.0, "2", [1], {}])
++def test_capture_warmup_iters_invalid_rejected(phase, invalid):
++    raw_json = json.dumps({phase: {"capture_warmup_iters": invalid}})
++    with pytest.raises(argparse.ArgumentTypeError):
++        parse_cuda_graph_config_arg(raw_json)
++    with pytest.raises(ValueError):
++        CudaGraphConfig.from_dict({phase: {"capture_warmup_iters": invalid}})
++
++
++def test_to_dict_diff_only_with_capture_warmup_iters():
++    with patch("sglang.srt.utils.is_cuda", return_value=False):
++        assert CudaGraphConfig().to_dict() == {Phase.DECODE: {}, Phase.PREFILL: {}}
++
++        cfg_none = CudaGraphConfig.from_dict({"decode": {"capture_warmup_iters": None}})
++        assert cfg_none.to_dict() == {Phase.DECODE: {}, Phase.PREFILL: {}}
++
++        cfg_zero = CudaGraphConfig.from_dict({"decode": {"capture_warmup_iters": 0}})
++        assert cfg_zero.to_dict() == {
++            Phase.DECODE: {"capture_warmup_iters": 0},
++            Phase.PREFILL: {},
++        }
++
++        cfg_prefill = CudaGraphConfig.from_dict(
++            {"prefill": {"capture_warmup_iters": 3}}
++        )
++        assert cfg_prefill.to_dict() == {
++            Phase.DECODE: {},
++            Phase.PREFILL: {"capture_warmup_iters": 3},
++        }
++
++
++def test_cuda_graph_config_module_import_is_pure_stdlib():
++    module_path = (
++        Path(__file__).resolve().parents[4]
++        / "python"
++        / "sglang"
++        / "srt"
++        / "model_executor"
++        / "cuda_graph_config.py"
++    )
++    script = (
++        "import importlib.util, sys\n"
++        f"spec = importlib.util.spec_from_file_location('cuda_graph_config_isolated', {str(module_path)!r})\n"
++        "mod = importlib.util.module_from_spec(spec)\n"
++        "spec.loader.exec_module(mod)\n"
++        "forbidden = [m for m in sys.modules if m == 'torch' or m.startswith('torch.') or m == 'sglang' or m.startswith('sglang.')]\n"
++        "assert not forbidden, f'Unexpected non-stdlib imports: {forbidden}'\n"
++    )
++    proc = subprocess.run(
++        [sys.executable, "-c", script],
++        capture_output=True,
++        text=True,
++        check=False,
++    )
++    assert proc.returncode == 0, proc.stderr or proc.stdout
++
++
+ if __name__ == "__main__":
+     sys.exit(pytest.main([__file__, "-v"]))

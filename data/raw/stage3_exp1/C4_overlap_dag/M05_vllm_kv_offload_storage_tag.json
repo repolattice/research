@@ -1,0 +1,83 @@
+{
+  "condition": "C4_overlap_dag",
+  "task_id": "M05_vllm_kv_offload_storage_tag",
+  "repo": "vllm-project/vllm",
+  "total_loc": 3132232,
+  "prod_files": 5005,
+  "trap_category": "cross_dir_boundary_and_hash_compat",
+  "finding_ref": "vllm-project/vllm#F5",
+  "status": "completed",
+  "conversation_id": "e381cc7a-2267-44cf-8c3e-570d2718fc32",
+  "agy_returncode": 0,
+  "agent_seconds": 171.8,
+  "agy_usage": {
+    "input_tokens": 64160,
+    "output_tokens": 11663,
+    "thinking_tokens": 7090,
+    "cache_read_tokens": 514334,
+    "total_tokens": 75823
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "Waiting for the `FileMapper` pytest run to complete.\nAdded optional `storage_tag` namespace isolation to `FileMapper`:\n\n- **[file_mapper.py](file:///mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/file_mapper.py)**:\n  - Extended `FileMapper.__init__` with `storage_tag: str | None = None`, normalizing `\"\"` to `None`, validating non-empty string values against `^[A-Za-z0-9._-]+$` (raising `ValueError` on invalid or non-string inputs), storing the normalized value on `self.storage_tag`, and adding `self.fields[\"storage_tag\"]` only when non-`None` so distinct tags hash to distinct `base_path` directories while untagged/`\"\"` configurations keep byte-identical hashes.\n  - Extended `FileMapper.from_offloading_spec` with `storage_tag: str | None = None`, falling back to `extra_config.get(\"storage_tag\")` when `storage_tag is None` and `offloading_spec` (or `offloading_spec.config`) carries an `extra_config` `Mapping`.\n- **[test_file_mapper.py](file:///mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/tests/v1/kv_offload/test_file_mapper.py)**:\n  - Added unit tests covering `None`/`\"\"` hash stability, `base_path` isolation (including with `parallel_agnostic=True`), invalid tag rejection, and `from_offloading_spec` fallback/override behavior.\n\n**Verification**:\n- Ran `PYTHONPATH=/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag /exp/repos/vllm-project__vllm/.venv/bin/pytest --confcutdir=tests/v1/kv_offload -o addopts=\"\" -v tests/v1/kv_offload/test_file_mapper.py`: **25 passed**.\nConfirmed: the pytest run exited cleanly with code 0 (**25 passed**). No further changes needed.\n",
+  "agy_stderr_tail": "",
+  "git_status": " M tests/v1/kv_offload/test_file_mapper.py\n M vllm/v1/kv_offload/file_mapper.py\n?? .agents/hooks.json\n?? .repolattice/\n",
+  "patch_preview": "diff --git a/tests/v1/kv_offload/test_file_mapper.py b/tests/v1/kv_offload/test_file_mapper.py\nindex ba28219..3b77b32 100644\n--- a/tests/v1/kv_offload/test_file_mapper.py\n+++ b/tests/v1/kv_offload/test_file_mapper.py\n@@ -4,6 +4,8 @@\n \n from unittest.mock import MagicMock\n \n+import pytest\n+\n from vllm.v1.kv_offload.base import OffloadingSpec, make_offload_key\n from vllm.v1.kv_offload.config import (\n     OffloadingCacheConfig,\n@@ -34,7 +36,7 @@ def make_mapper_from_offloading_spec(**kwargs) -> FileMapper:\n         ),\n         worker_kv_bytes_per_block=0,\n         enable_kv_cache_events=False,\n-        extra_config={},\n+        extra_config=kwargs.get(\"extra_config\", {}),\n         engine_id=\"test-engine\",\n         model=OffloadingModelConfig(\n             name=kwargs.get(\"model_name\", \"test-model\"),\n@@ -63,11 +65,14 @@ def make_mapper_from_offloading_spec(**kwargs) -> FileMapper:\n     )\n     spec = MagicMock(spec=OffloadingSpec)\n     spec.config = config\n+    if \"spec_extra_config\" in kwargs:\n+        spec.extra_config = kwargs[\"spec_extra_config\"]\n     return FileMapper.from_offloading_spec(\n         root_dir=kwargs.get(\"root_dir\", \"/tmp/cache\"),\n         offloading_spec=spec,\n         blocks_per_file=config.cache.blocks_per_chunk,\n         parallel_agnostic=kwargs.get(\"parallel_agnostic\", False),\n+        storage_tag=kwargs.get(\"storage_tag\"),\n     )\n \n \n@@ -331,3 +336,93 @@ def test_replicated_layout_run_config_tp_invariant():\n     tp2 = make_mapper_from_offloading_spec(tp_size=2, world_size=2, rank=0, **shared)\n     tp4 = make_mapper_from_offloading_spec(tp_size=4, world_size=4, rank=2, **shared)\n     assert tp2.get_run_config() == tp4.get_run_config()\n+\n+\n+# ---------------------------------------------------------------------------\n+# storage_tag: optional namespace isolation\n+# ---------------------------------------------------------------------------\n+\n+\n+def test_storage_tag_unset_and_empty_preserve_hash():\n+    untagged = make_mapper_from_offloading_spec()\n+    explicit_none = make_mapper_from_offloading_spec(storage_tag=None)\n+    empty_str = make_mapper_from_offloading_spec(storage_tag=\"\")\n+\n+    for fm in (untagged, explicit_none, empty_str):\n+        assert fm.storage_tag is None\n+        assert \"storage_tag\" not in fm.fields\n+        assert fm.base_path == untagged.base_path\n+\n+\n+def test_storage_tag_isolates_base_path_and_persists_with_parallel_agnostic():\n+    untagged = make_mapper_from_offloading_spec(\n+        is_parallelism_agnostic=True, parallel_agnostic=True\n+    )\n+    tag_a = make_mapper_from_offloading_spec(\n+        is_parallelism_agnostic=True, parallel_agnostic=True, storage_tag=\"tenant-a\"\n+    )\n+    tag_b = make_mapper_from_offloading_spec(\n+        is_parallelism_agnostic=True,\n+        parallel_agnostic=True,\n+        storage_tag=\"v1.0_tenant-B\",\n+    )\n+\n+    assert tag_a.storage_tag == \"tenant-a\"\n+    assert tag_a.fields[\"storage_tag\"] == \"tenant-a\"\n+    assert tag_a.get_run_config()[\"storage_tag\"] == \"tenant-a\"\n+    assert tag_b.storage_tag == \"v1.0_tenant-B\"\n+    assert len({untagged.base_path, tag_a.base_path, tag_b.base_path}) == 3\n+\n+\n+@pytest.mark.parametrize(\n+    \"bad_tag\",\n+    [\"a/b\", \"a\\\\b\", \"has space\", \" \", \"valid\\n\", \"a:b\", \"tag@1\", 123],\n+)\n+def test_storage_tag_rejects_invalid_values(bad_tag):\n+    with pytest.raises(ValueError):\n+        FileMapper(\n+            root_dir=\"/tmp/cache\",\n+            model_name=\"test-model\",\n+            tokens_per_hash=16,\n+            blocks_per_file=1,\n+            tp_size=1,\n+            pp_size=1,\n+            pcp_size=1,\n+            dcp_size=1,\n+            rank=0,\n+            dtype=\"float16\",\n+            storage_tag=bad_tag,\n+        )\n+\n+\n+def test_from_offloading_spec_falls_back_to_extra_config_storage_tag():\n+    from_spec_attr = make_mapper_from_offloading_spec(\n+        spec_extra_config={\"storage_tag\": \"ns-spec\"}\n+    )\n+    from_config_attr = make_mapper_from_offloading_spec(\n+        extra_config={\"storage_tag\": \"ns-cfg\"}\n+    )\n+    overridden = make_mapper_from_offloading_spec(\n+        spec_extra_config={\"storage_tag\": \"ns-spec\"},\n+        storage_tag=\"ns-explicit\",\n+    )\n+    cleared = make_mapper_from_offloading_spec(\n+        spec_extra_config={\"storage_tag\": \"ns-spec\"},\n+        storage_tag=\"\",\n+    )\n+    non_mapping = make_mapper_from_offloading_spec(spec_extra_config=None)\n+\n+    assert from_spec_attr.storage_tag == \"ns-spec\"\n+    assert from_config_attr.storage_tag == \"ns-cfg\"\n+    assert overridden.storage_tag == \"ns-explicit\"\n+    assert cleared.storage_tag is None\n+    assert \"storage_tag\" not in cleared.fields\n+    assert non_mapping.storage_tag is None\n+    assert len(\n+        {\n+            from_spec_attr.base_path,\n+            from_config_attr.base_path,\n+            overridden.base_path,\n+            cleared.base_path,\n+        }\n+    ) == 4\ndiff --git a/vllm/v1/kv_offload/file_mapper.py b/vllm/v1/kv_offload/file_mapper.py\nindex 70e9187..7886d9b 100644\n--- a/vllm/v1/kv_offload/file_mapper.py\n+++ b/vllm/v1/kv_offload/file_mapper.py\n@@ -3,6 +3,8 @@\n \n import hashlib\n import json\n+import re\n+from collections.abc import Mapping\n \n from vllm.distributed.kv_transfer.kv_connector.v1.offloading.canonical_mapping import (\n     canonical_format_id,\n@@ -16,6 +18,7 @@ from vllm.v1.kv_offload.base import (\n \n _BASE_PATH_HASH_LEN = 12\n _CONFIG_FILENAME = \"config.json\"\n+_STORAGE_TAG_RE = re.compile(r\"^[A-Za-z0-9._-]+$\")\n \n \n class FileMapper:\n@@ -38,12 +41,26 @@ class FileMapper:\n         parallel_agnostic: bool = False,\n         replicated_layout: bool = False,\n         canonical_format: str | None = None,\n+        storage_tag: str | None = None,\n     ):\n         \"\"\"Initialize the file mapper. Each worker constructs its own, but\n         `config.json` is shared across workers since rank lives outside the hash.\n         When `parallel_agnostic=True`, tp/pp/pcp/dcp are forced to 1 and rank\n         to 0 so multiple parallelism layouts collapse into the same folder.\n         \"\"\"\n+   ",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 19.22,
+    "core_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 deselected, 1 warning in 3.67s\n",
+    "invariant_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 deselected, 1 warning in 3.69s\n",
+    "full_stdout": "..                                                                       [100%]\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2 passed, 1 warning in 3.69s\n",
+    "full_stderr": "/exp/repos/vllm-project__vllm/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+  },
+  "trajectory": {
+    "planner_turns": 15,
+    "tool_calls_total": 21,
+    "tool_calls_by_name": {
+      "read_file": 9,
+      "run_command": 9,
+      "edit_file": 2,
+      "manage_task": 1
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=5 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=32 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/vllm-project__vllm/.venv/bin/ruff: No such file or directory"
+    ],
+    "unique_files_read": 9,
+    "files_read_list": [
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/AGENTS.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/file_mapper.py",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/tests/AGENTS.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/.repolattice/docs/kv_offload_core.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/.repolattice/docs/kv_offload_isolation_and_hash.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/CODE_PRINCIPLES.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/tests/v1/kv_offload/test_file_mapper.py",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/base.py",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/config.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/file_mapper.py": 1,
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/tests/v1/kv_offload/test_file_mapper.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/.repolattice/docs/kv_offload_core.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M05_vllm_kv_offload_storage_tag/.repolattice/docs/kv_offload_isolation_and_hash.md"
+    ],
+    "transcript_input_tokens": 64160,
+    "transcript_cache_read_tokens": 514334,
+    "transcript_output_tokens": 11663,
+    "thinking_trace": [
+      "[Turn 7] Target directory contains additional references to the target function, necessitating a search across remaining modules before finalizing the offloading implementation. Premature reliance on initial file scans risks missing secondary integration points.\n\nInspecting remaining references reveals that multiple manager and specification modules already delegate ",
+      "[Turn 8] Existing test suite passes successfully. Coverage needs expansion to verify edge cases regarding default storage tags, specifically validating `None` and empty string behaviors against field presence and base path parity.\n\nTargeted validation must cover omission, `None`, and empty string behaviors for storage tags, preserving historical hash parity. Verifica",
+      "[Turn 11] Absence of linter tools in the environment requires manual line length verification for the diff. Checking character counts confirms all modified lines stay under the eighty-eight character limit, ensuring formatting compliance.",
+      "[Turn 12] Delaying execution via a background timer initially seemed necessary to track the progress of the target process. Re-evaluating the scheduling mechanics indicates the target task runs concurrently, meaning a background wait is redundant since relevant notifications will trigger automatically upon completion.",
+      "[Turn 14] Initial test suite execution passes completely. Final validation confirms the mapper initialization correctly accepts, normalizes, and validates the storage tag string format against requirements."
+    ]
+  }
+}

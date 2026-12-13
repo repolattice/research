@@ -1,0 +1,565 @@
+diff --git a/src/prefect/_internal/engine.py b/src/prefect/_internal/engine.py
+index c13d5ba..23db896 100644
+--- a/src/prefect/_internal/engine.py
++++ b/src/prefect/_internal/engine.py
+@@ -110,13 +110,16 @@ def resolve_flow_hook_arguments(
+     checking its signature without calling it.
+ 
+     A hook that names its parameters `flow`, `flow_run` (or `run`) and `state`
+-    gets them by name, in any order and including keyword-only parameters.
+-    Otherwise, a hook that takes three positional arguments gets them in that
+-    order, whatever their names, and a hook that only takes keyword arguments
+-    gets them by name.
++    gets them by name, in any order and including keyword-only parameters. A
++    hook that declares only a non-empty subset of those names (without `*args`,
++    `**kwargs`, or both `flow_run` and `run`) receives only the requested
++    keyword arguments. Otherwise, a hook that takes three positional arguments
++    gets them in that order, whatever their names, and a hook that only takes
++    keyword arguments gets them by name.
+ 
+     Raises:
+-        TypeError: if the hook accepts none of these forms.
++        TypeError: if the hook declares both `flow_run` and `run` or accepts
++            none of these forms.
+     """
+     try:
+         signature = inspect.signature(hook)
+@@ -131,11 +134,37 @@ def resolve_flow_hook_arguments(
+         return True
+ 
+     named = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
++    parameters = signature.parameters
++
++    if (
++        "flow_run" in parameters
++        and "run" in parameters
++        and parameters["flow_run"].kind in named
++        and parameters["run"].kind in named
++    ):
++        raise TypeError(
++            f"Hook {get_hook_name(hook)!r} cannot declare both `flow_run` and `run`"
++        )
++
++    available = {
++        "flow": flow,
++        "flow_run": flow_run,
++        "run": flow_run,
++        "state": state,
++    }
++
++    if parameters and all(
++        name in available and parameter.kind in named
++        for name, parameter in parameters.items()
++    ):
++        kwargs = {name: available[name] for name in parameters}
++        if binds(**kwargs):
++            return (), kwargs
++
+     for flow_run_name in ("flow_run", "run"):
+         kwargs = {"flow": flow, flow_run_name: flow_run, "state": state}
+         declared = all(
+-            name in signature.parameters and signature.parameters[name].kind in named
+-            for name in kwargs
++            name in parameters and parameters[name].kind in named for name in kwargs
+         )
+         if declared and binds(**kwargs):
+             return (), kwargs
+@@ -149,6 +178,6 @@ def resolve_flow_hook_arguments(
+ 
+     raise TypeError(
+         f"Hook {get_hook_name(hook)!r} must accept the flow, the flow run and the"
+-        " state as three positional arguments or as parameters named `flow`,"
+-        " `flow_run` (or `run`) and `state`"
++        " state as three positional arguments or as any non-empty subset of"
++        " parameters named `flow`, `flow_run` (or `run`) and `state`"
+     )
+diff --git a/src/prefect/flows.py b/src/prefect/flows.py
+index e27e8ab..b272f49 100644
+--- a/src/prefect/flows.py
++++ b/src/prefect/flows.py
+@@ -124,7 +124,9 @@ class FlowStateHook(Protocol, Generic[P, R]):
+ 
+     It receives the flow, the flow run, and the state as its first three
+     parameters, whatever their names. A hook whose parameters are named `flow`,
+-    `flow_run` (or `run`), and `state` receives them by name instead.
++    `flow_run` (or `run`), and `state` — or any non-empty subset of those
++    names without `*args`, `**kwargs`, or both `flow_run` and `run` — receives
++    only the requested parameters by name instead.
+     """
+ 
+     __name__: str
+diff --git a/src/prefect/runner/_workspace_runtime_bootstrap.py b/src/prefect/runner/_workspace_runtime_bootstrap.py
+index 500d583..2d41d08 100644
+--- a/src/prefect/runner/_workspace_runtime_bootstrap.py
++++ b/src/prefect/runner/_workspace_runtime_bootstrap.py
+@@ -131,11 +131,36 @@ def _flow_hook_arguments(
+         return True
+ 
+     named = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
++    parameters = signature.parameters
++    hook_name = getattr(hook, "__name__", type(hook).__name__)
++
++    if (
++        "flow_run" in parameters
++        and "run" in parameters
++        and parameters["flow_run"].kind in named
++        and parameters["run"].kind in named
++    ):
++        raise TypeError(f"Hook {hook_name!r} cannot declare both `flow_run` and `run`")
++
++    available = {
++        "flow": flow,
++        "flow_run": flow_run,
++        "run": flow_run,
++        "state": state,
++    }
++
++    if parameters and all(
++        name in available and parameter.kind in named
++        for name, parameter in parameters.items()
++    ):
++        kwargs = {name: available[name] for name in parameters}
++        if binds(**kwargs):
++            return (), kwargs
++
+     for flow_run_name in ("flow_run", "run"):
+         kwargs = {"flow": flow, flow_run_name: flow_run, "state": state}
+         declared = all(
+-            name in signature.parameters and signature.parameters[name].kind in named
+-            for name in kwargs
++            name in parameters and parameters[name].kind in named for name in kwargs
+         )
+         if declared and binds(**kwargs):
+             return (), kwargs
+@@ -147,11 +172,10 @@ def _flow_hook_arguments(
+     if binds(**kwargs):
+         return (), kwargs
+ 
+-    hook_name = getattr(hook, "__name__", type(hook).__name__)
+     raise TypeError(
+         f"Hook {hook_name!r} must accept the flow, the flow run and the state as"
+-        " three positional arguments or as parameters named `flow`, `flow_run`"
+-        " (or `run`) and `state`"
++        " three positional arguments or as any non-empty subset of parameters"
++        " named `flow`, `flow_run` (or `run`) and `state`"
+     )
+ 
+ 
+diff --git a/tests/runner/test__hook_runner.py b/tests/runner/test__hook_runner.py
+index 2f54a32..a67a10c 100644
+--- a/tests/runner/test__hook_runner.py
++++ b/tests/runner/test__hook_runner.py
+@@ -143,8 +143,8 @@ class TestRunHooks:
+     ):
+         calls: list[object] = []
+ 
+-        def hook(flow, flow_run):
+-            calls.append(flow_run)
++        def hook(flow, other):
++            calls.append(other)
+ 
+         with caplog.at_level(logging.ERROR, logger="prefect.flow_runs"):
+             await _run_hooks([hook], _make_flow_run(), _make_flow(), _make_state())
+@@ -152,6 +152,53 @@ class TestRunHooks:
+         assert calls == []
+         assert "must accept the flow, the flow run and the state" in caplog.text
+ 
++    @pytest.mark.parametrize(
++        ("hook_factory", "expected_keys"),
++        [
++            (lambda rec: lambda state: rec.append({"state": state}), ("state",)),
++            (
++                lambda rec: (
++                    lambda flow_run, state: rec.append(
++                        {"flow_run": flow_run, "state": state}
++                    )
++                ),
++                ("flow_run", "state"),
++            ),
++            (lambda rec: lambda *, run: rec.append({"run": run}), ("run",)),
++        ],
++        ids=["state_only", "flow_run_and_state", "kwonly_run"],
++    )
++    async def test_run_hooks_supports_partial_named_subsets(
++        self, hook_factory, expected_keys
++    ):
++        received: list[dict[str, object]] = []
++        hook = hook_factory(received)
++        flow_run = _make_flow_run()
++        flow = _make_flow()
++        state = _make_state(name="Crashed")
++
++        await _run_hooks([hook], flow_run, flow, state)
++
++        available = {
++            "flow": flow,
++            "flow_run": flow_run,
++            "run": flow_run,
++            "state": state,
++        }
++        assert received == [{k: available[k] for k in expected_keys}]
++
++    async def test_run_hooks_rejects_both_flow_run_and_run(self, caplog):
++        calls: list[object] = []
++
++        def hook(flow_run, run):
++            calls.append((flow_run, run))
++
++        with caplog.at_level(logging.ERROR, logger="prefect.flow_runs"):
++            await _run_hooks([hook], _make_flow_run(), _make_flow(), _make_state())
++
++        assert calls == []
++        assert "cannot declare both `flow_run` and `run`" in caplog.text
++
+     async def test_run_hooks_logs_hook_name_on_start(self, caplog):
+         flow_run = _make_flow_run()
+         flow = _make_flow()
+diff --git a/tests/runner/test__workspace_runtime_bootstrap.py b/tests/runner/test__workspace_runtime_bootstrap.py
+index c44a143..de3c24c 100644
+--- a/tests/runner/test__workspace_runtime_bootstrap.py
++++ b/tests/runner/test__workspace_runtime_bootstrap.py
+@@ -204,8 +204,8 @@ async def test_run_hooks_does_not_call_a_hook_with_an_incompatible_signature(
+ ):
+     calls: list[object] = []
+ 
+-    def hook(flow, flow_run):
+-        calls.append(flow_run)
++    def hook(flow, other):
++        calls.append(other)
+ 
+     with caplog.at_level(logging.ERROR, logger="prefect.flow_runs"):
+         await _workspace_runtime_bootstrap._run_hooks(
+@@ -214,3 +214,55 @@ async def test_run_hooks_does_not_call_a_hook_with_an_incompatible_signature(
+ 
+     assert calls == []
+     assert "must accept the flow, the flow run and the state" in caplog.text
++
++
++@pytest.mark.parametrize(
++    ("hook_factory", "expected_keys"),
++    [
++        (lambda rec: lambda state: rec.append({"state": state}), ("state",)),
++        (
++            lambda rec: (
++                lambda flow_run, state: rec.append(
++                    {"flow_run": flow_run, "state": state}
++                )
++            ),
++            ("flow_run", "state"),
++        ),
++        (lambda rec: lambda *, run: rec.append({"run": run}), ("run",)),
++        (
++            lambda rec: (
++                lambda flow, *, state: rec.append({"flow": flow, "state": state})
++            ),
++            ("flow", "state"),
++        ),
++    ],
++    ids=["state_only", "flow_run_and_state", "kwonly_run", "flow_and_kwonly_state"],
++)
++async def test_run_hooks_supports_partial_named_subsets(
++    hook_factory, expected_keys: tuple[str, ...]
++):
++    received: list[dict[str, object]] = []
++    hook = hook_factory(received)
++    flow_run, flow, state = MagicMock(), MagicMock(), MagicMock()
++
++    await _workspace_runtime_bootstrap._run_hooks([hook], flow_run, flow, state)
++
++    available = {"flow": flow, "flow_run": flow_run, "run": flow_run, "state": state}
++    assert received == [{k: available[k] for k in expected_keys}]
++
++
++async def test_run_hooks_rejects_both_flow_run_and_run(
++    caplog: pytest.LogCaptureFixture,
++):
++    calls: list[object] = []
++
++    def hook(flow, flow_run, run):
++        calls.append((flow, flow_run, run))
++
++    with caplog.at_level(logging.ERROR, logger="prefect.flow_runs"):
++        await _workspace_runtime_bootstrap._run_hooks(
++            [hook], MagicMock(), MagicMock(), MagicMock()
++        )
++
++    assert calls == []
++    assert "cannot declare both `flow_run` and `run`" in caplog.text
+diff --git a/tests/test_flows.py b/tests/test_flows.py
+index ba61679..f7fdba4 100644
+--- a/tests/test_flows.py
++++ b/tests/test_flows.py
+@@ -3616,8 +3616,8 @@ class TestFlowHookSignatures:
+     def test_hook_with_incompatible_signature_is_not_called(self, caplog):
+         calls: list[Any] = []
+ 
+-        def hook(flow, flow_run):
+-            calls.append(flow_run)
++        def hook(flow, other):
++            calls.append(other)
+ 
+         @flow(on_completion=[hook])
+         def foo_flow():
+@@ -3628,6 +3628,110 @@ class TestFlowHookSignatures:
+         assert calls == []
+         assert "must accept the flow, the flow run and the state" in caplog.text
+ 
++    def test_hook_with_both_flow_run_and_run_is_not_called(self, caplog):
++        calls: list[Any] = []
++
++        def hook(flow, flow_run, run):
++            calls.append((flow, flow_run, run))
++
++        @flow(on_completion=[hook])
++        def foo_flow():
++            pass
++
++        foo_flow()
++
++        assert calls == []
++        assert "cannot declare both `flow_run` and `run`" in caplog.text
++
++    @pytest.mark.parametrize(
++        ("hook_builder", "expected_keys"),
++        [
++            (
++                lambda rec: lambda state: rec.append({"state": state}),
++                ("state",),
++            ),
++            (
++                lambda rec: lambda flow_run, state: rec.append(
++                    {"flow_run": flow_run, "state": state}
++                ),
++                ("flow_run", "state"),
++            ),
++            (
++                lambda rec: lambda *, run: rec.append({"run": run}),
++                ("run",),
++            ),
++            (
++                lambda rec: lambda flow: rec.append({"flow": flow}),
++                ("flow",),
++            ),
++            (
++                lambda rec: lambda state, flow: rec.append(
++                    {"state": state, "flow": flow}
++                ),
++                ("state", "flow"),
++            ),
++        ],
++        ids=["state", "flow_run_state", "kwonly_run", "flow", "state_flow"],
++    )
++    def test_hook_with_partial_named_subset(
++        self, hook_builder: Any, expected_keys: tuple[str, ...]
++    ):
++        received: list[dict[str, Any]] = []
++
++        @flow(on_completion=[hook_builder(received)])
++        def foo_flow():
++            pass
++
++        state = foo_flow(return_state=True)
++
++        assert len(received) == 1
++        actual = received[0]
++        assert set(actual) == set(expected_keys)
++        if "flow" in actual:
++            assert actual["flow"] is foo_flow
++        if "flow_run" in actual:
++            assert actual["flow_run"].id == state.state_details.flow_run_id
++        if "run" in actual:
++            assert actual["run"].id == state.state_details.flow_run_id
++        if "state" in actual:
++            assert actual["state"] == state
++
++    async def test_async_hook_with_partial_named_subset_in_async_flow(self):
++        received: list[dict[str, Any]] = []
++
++        async def hook(*, run, state):
++            received.append({"run": run, "state": state})
++
++        @flow(on_completion=[hook])
++        async def foo_flow():
++            pass
++
++        state = await foo_flow(return_state=True)
++
++        assert len(received) == 1
++        assert received[0]["run"].id == state.state_details.flow_run_id
++        assert received[0]["state"] == state
++
++    def test_partial_named_subset_hooks_for_on_running_and_on_failure(self):
++        events: list[tuple[str, Any]] = []
++
++        def running_hook(*, run):
++            events.append(("running", run.id))
++
++        def failure_hook(state):
++            events.append(("failure", state.name))
++
++        @flow(on_running=[running_hook], on_failure=[failure_hook])
++        def failing_flow():
++            raise ValueError("boom")
++
++        state = failing_flow(return_state=True)
++
++        assert events == [
++            ("running", state.state_details.flow_run_id),
++            ("failure", "Failed"),
++        ]
++
+     @pytest.mark.parametrize(
+         "base",
+         [FlowStateHook, FlowStateHook[..., None]],
+=== NEW FILE: tests/_internal/test_engine.py ===
+from __future__ import annotations
+
+from functools import partial
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+
+from prefect._internal.engine import resolve_flow_hook_arguments
+from prefect.runner._workspace_runtime_bootstrap import _flow_hook_arguments
+
+RESOLVERS = [
+    pytest.param(resolve_flow_hook_arguments, id="engine"),
+    pytest.param(_flow_hook_arguments, id="workspace_runtime_bootstrap"),
+]
+
+
+@pytest.mark.parametrize("resolver", RESOLVERS)
+class TestResolveFlowHookArguments:
+    @pytest.mark.parametrize(
+        ("hook", "expected_keys"),
+        [
+            (lambda flow: None, ("flow",)),
+            (lambda flow_run: None, ("flow_run",)),
+            (lambda run: None, ("run",)),
+            (lambda state: None, ("state",)),
+            (lambda flow, flow_run: None, ("flow", "flow_run")),
+            (lambda flow, run: None, ("flow", "run")),
+            (lambda flow, state: None, ("flow", "state")),
+            (lambda flow_run, state: None, ("flow_run", "state")),
+            (lambda run, state: None, ("run", "state")),
+            (lambda state, flow: None, ("state", "flow")),
+            (lambda state, run: None, ("state", "run")),
+            (lambda *, run: None, ("run",)),
+            (lambda *, state: None, ("state",)),
+            (lambda flow, *, state: None, ("flow", "state")),
+            (lambda state=None: None, ("state",)),
+            (lambda flow, flow_run, state: None, ("flow", "flow_run", "state")),
+            (lambda flow, run, state: None, ("flow", "run", "state")),
+            (lambda state, flow, flow_run: None, ("state", "flow", "flow_run")),
+            (lambda *, flow, run, state: None, ("flow", "run", "state")),
+        ],
+    )
+    def test_partial_and_full_named_subsets(
+        self, resolver: Any, hook: Any, expected_keys: tuple[str, ...]
+    ):
+        flow, flow_run, state = MagicMock(), MagicMock(), MagicMock()
+        available = {
+            "flow": flow,
+            "flow_run": flow_run,
+            "run": flow_run,
+            "state": state,
+        }
+
+        args, kwargs = resolver(hook, flow, flow_run, state)
+
+        assert args == ()
+        assert kwargs == {key: available[key] for key in expected_keys}
+
+    def test_three_positional_arguments_still_bind_positionally(self, resolver: Any):
+        flow, flow_run, state = MagicMock(), MagicMock(), MagicMock()
+
+        def positional(a, b, c):
+            pass
+
+        def positional_only(flow, flow_run, state, /):
+            pass
+
+        def varargs(*args):
+            pass
+
+        def varargs_and_kwargs(*args, **kwargs):
+            pass
+
+        for hook in (positional, positional_only, varargs, varargs_and_kwargs):
+            args, kwargs = resolver(hook, flow, flow_run, state)
+            assert args == (flow, flow_run, state)
+            assert kwargs == {}
+
+    def test_kwargs_and_extra_default_hooks_still_receive_all_three_by_name(
+        self, resolver: Any
+    ):
+        flow, flow_run, state = MagicMock(), MagicMock(), MagicMock()
+
+        def only_kwargs(**kwargs):
+            pass
+
+        def state_and_kwargs(state, **kwargs):
+            pass
+
+        def full_with_default(flow, flow_run, state, extra=42):
+            pass
+
+        def full_with_kwargs(flow, flow_run, state, **kwargs):
+            pass
+
+        partial_with_kwargs = partial(full_with_kwargs, extra=42)
+
+        for hook in (
+            only_kwargs,
+            state_and_kwargs,
+            full_with_default,
+            full_with_kwargs,
+            partial_with_kwargs,
+        ):
+            args, kwargs = resolver(hook, flow, flow_run, state)
+            assert args == ()
+            assert kwargs == {"flow": flow, "flow_run": flow_run, "state": state}
+
+    @pytest.mark.parametrize(
+        "hook",
+        [
+            pytest.param(lambda flow_run, run: None, id="flow_run_and_run"),
+            pytest.param(lambda flow, flow_run, run: None, id="flow_flow_run_and_run"),
+            pytest.param(
+                lambda flow, flow_run, run, state: None,
+                id="flow_flow_run_run_and_state",
+            ),
+            pytest.param(lambda *, flow_run, run: None, id="kwonly_flow_run_and_run"),
+            pytest.param(
+                lambda flow_run, run, state: None, id="flow_run_run_and_state"
+            ),
+            pytest.param(
+                lambda flow_run, run, **kwargs: None, id="flow_run_run_and_kwargs"
+            ),
+        ],
+    )
+    def test_rejects_both_flow_run_and_run(self, resolver: Any, hook: Any):
+        flow, flow_run, state = MagicMock(), MagicMock(), MagicMock()
+
+        with pytest.raises(TypeError, match="cannot declare both `flow_run` and `run`"):
+            resolver(hook, flow, flow_run, state)
+
+    @pytest.mark.parametrize(
+        "hook",
+        [
+            pytest.param(lambda: None, id="empty"),
+            pytest.param(lambda other: None, id="single_unknown"),
+            pytest.param(lambda flow, other: None, id="known_and_unknown"),
+            pytest.param(lambda state, extra=1: None, id="subset_with_extra_default"),
+            pytest.param(lambda state, /: None, id="single_positional_only"),
+            pytest.param(lambda a, b: None, id="two_unknown"),
+        ],
+    )
+    def test_rejects_incompatible_signatures(self, resolver: Any, hook: Any):
+        flow, flow_run, state = MagicMock(), MagicMock(), MagicMock()
+
+        with pytest.raises(
+            TypeError, match="must accept the flow, the flow run and the state"
+        ):
+            resolver(hook, flow, flow_run, state)

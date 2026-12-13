@@ -1,0 +1,115 @@
+diff --git a/src/prefect/_internal/plugins/manager.py b/src/prefect/_internal/plugins/manager.py
+index 5ece314..eed8a56 100644
+--- a/src/prefect/_internal/plugins/manager.py
++++ b/src/prefect/_internal/plugins/manager.py
+@@ -12,7 +12,7 @@ from typing import Any
+ import pluggy
+ from packaging.specifiers import InvalidSpecifier, SpecifierSet
+ 
+-from prefect._internal.plugins.spec import PREFECT_PLUGIN_API_VERSION
++from prefect._internal.plugins.spec import PREFECT_PLUGIN_API_VERSION, HookSpec
+ 
+ # Pluggy project name. Kept as "prefect-experimental" for backward compat —
+ # plugins decorated with the experimental-era marker continue to register
+@@ -38,6 +38,17 @@ def build_manager(hookspecs: type) -> pluggy.PluginManager:
+     return pm
+ 
+ 
++def list_hook_spec_names() -> tuple[str, ...]:
++    """
++    Return the sorted names of all registered Prefect plugin hook specifications.
++
++    Inspects Prefect's plugin `HookSpec` via a pluggy `PluginManager` and returns
++    every public (non-`_`-prefixed) hook specification method name.
++    """
++    pm = build_manager(HookSpec)
++    return tuple(sorted(name for name in dir(pm.hook) if not name.startswith("_")))
++
++
+ def load_entry_point_plugins(
+     pm: pluggy.PluginManager,
+     *,
+diff --git a/src/prefect/plugins.py b/src/prefect/plugins.py
+index 890120e..93df03e 100644
+--- a/src/prefect/plugins.py
++++ b/src/prefect/plugins.py
+@@ -27,6 +27,7 @@ if TYPE_CHECKING:
+     from pluggy import HookimplMarker as _HookimplMarker
+ 
+     from prefect._internal.plugins.diagnostics import SetupSummary
++    from prefect._internal.plugins.manager import list_hook_spec_names
+     from prefect._internal.plugins.spec import (
+         PREFECT_PLUGIN_API_VERSION,
+         HookContext,
+@@ -47,11 +48,16 @@ __all__ = [
+     "SetupSummary",
+     "PREFECT_PLUGIN_API_VERSION",
+     "register_hook",
++    "list_hook_spec_names",
+ ]
+ 
+ 
+ _LAZY_HOOK_ATTRS = {
+     "register_hook": ("prefect._internal.plugins.manager", "register_hook"),
++    "list_hook_spec_names": (
++        "prefect._internal.plugins.manager",
++        "list_hook_spec_names",
++    ),
+     "run_startup_hooks": ("prefect._internal.plugins.startup", "run_startup_hooks"),
+     "HookContext": ("prefect._internal.plugins.spec", "HookContext"),
+     "HookSpec": ("prefect._internal.plugins.spec", "HookSpec"),
+diff --git a/tests/plugins/test_plugins.py b/tests/plugins/test_plugins.py
+index 523a030..95cdd0e 100644
+--- a/tests/plugins/test_plugins.py
++++ b/tests/plugins/test_plugins.py
+@@ -7,6 +7,7 @@ from __future__ import annotations
+ import asyncio
+ import logging
+ import os
++import subprocess
+ import sys
+ from unittest.mock import Mock, patch
+ 
+@@ -24,6 +25,7 @@ from prefect.plugins import (
+     HookSpec,
+     SetupResult,
+     SetupSummary,
++    list_hook_spec_names,
+     register_hook,
+     run_startup_hooks,
+ )
+@@ -198,6 +200,34 @@ class TestPluginManager:
+         assert pm is not None
+         assert pm.project_name == "prefect-experimental"
+ 
++    def test_list_hook_spec_names(self):
++        """Test listing registered Prefect plugin hook specification names."""
++        import prefect.plugins
++
++        assert "list_hook_spec_names" in prefect.plugins.__all__
++        names = list_hook_spec_names()
++        assert isinstance(names, tuple)
++        assert names == tuple(sorted(names))
++        assert all(not name.startswith("_") for name in names)
++        assert names == ("set_database_connection_params", "setup_environment")
++
++    def test_plugins_module_importable_without_pluggy(self):
++        """Test that importing collection helpers does not require pluggy."""
++        code = (
++            "import sys; "
++            "sys.modules['pluggy'] = None; "
++            "from prefect.plugins import load_prefect_collections, __all__; "
++            "assert 'list_hook_spec_names' in __all__; "
++            "assert callable(load_prefect_collections)"
++        )
++        result = subprocess.run(
++            [sys.executable, "-c", code],
++            capture_output=True,
++            text=True,
++            check=False,
++        )
++        assert result.returncode == 0, result.stderr
++
+     async def test_async_hook_call_sync(self, mock_ctx: HookContext):
+         """Test calling a sync hook implementation."""
+ 

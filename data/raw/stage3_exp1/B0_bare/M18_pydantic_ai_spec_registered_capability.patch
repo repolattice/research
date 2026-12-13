@@ -1,0 +1,94 @@
+ M pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+ M tests/capability_cases.py
+ M tests/test_capability_spec.py
+ M tests/test_history_append_only.py
+?? pydantic_ai_slim/pydantic_ai/capabilities/audit_tag.py
+?? tests/test_capability_audit_tag.py
+---DIFF---
+diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+index aed6de4..8f73820 100644
+--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+@@ -37,6 +37,7 @@ from .abstract import (
+     WrapToolExecuteHandler,
+     WrapToolValidateHandler,
+ )
++from .audit_tag import AuditTagCapability
+ from .batch_model_requests import BatchModelRequests
+ from .caching import Caching
+ from .capability import Capability
+@@ -90,6 +91,7 @@ CAPABILITY_TYPES: dict[str, type[AbstractCapability[Any]]] = {
+     name: cls
+     for cls in (
+         NativeTool,
++        AuditTagCapability,
+         BatchModelRequests,
+         Caching,
+         Citations,
+@@ -131,6 +133,7 @@ __all__ = [
+     'AgentInstructions',
+     'AgentModel',
+     'AgentNode',
++    'AuditTagCapability',
+     'CapabilityDescription',
+     'CapabilityFunc',
+     'CapabilityOrdering',
+diff --git a/tests/capability_cases.py b/tests/capability_cases.py
+index be2e712..0773a4a 100644
+--- a/tests/capability_cases.py
++++ b/tests/capability_cases.py
+@@ -41,6 +41,7 @@ from pydantic_ai import CapabilityEvent, RunContext
+ from pydantic_ai._ssrf import ResolvedUrl, extract_host_and_port
+ from pydantic_ai.capabilities import (
+     MCP,
++    AuditTagCapability,
+     Caching,
+     Citations,
+     CombinedCapability,
+@@ -627,6 +628,10 @@ CASES: dict[str, CapabilityCase] = {
+         ),
+         build=lambda _: UseThreadExecutor(ThreadPoolExecutor(max_workers=1)),
+     ),
++    'AuditTagCapability': CapabilityCase(
++        Anonymous('each tags requests with its own audit tag; several tags can coexist'),
++        build=lambda _: AuditTagCapability(tag='audit-test'),
++    ),
+     'ModelInstructions': CapabilityCase(
+         Narrows(
+             'one block per id; merging two mappings would let one shadow the other, so two that differ need their own ids',
+diff --git a/tests/test_capability_spec.py b/tests/test_capability_spec.py
+index 8df1572..72ea153 100644
+--- a/tests/test_capability_spec.py
++++ b/tests/test_capability_spec.py
+@@ -40,6 +40,7 @@ from pydantic_ai.agent.spec import (
+ from pydantic_ai.capabilities import (
+     CAPABILITY_TYPES,
+     MCP,
++    AuditTagCapability,
+     BatchModelRequests,
+     Caching,
+     Capability,
+@@ -152,6 +153,7 @@ def test_capability_types() -> None:
+     assert CAPABILITY_TYPES == snapshot(
+         {
+             'NativeTool': NativeTool,
++            'AuditTagCapability': AuditTagCapability,
+             'BatchModelRequests': BatchModelRequests,
+             'Caching': Caching,
+             'Citations': Citations,
+diff --git a/tests/test_history_append_only.py b/tests/test_history_append_only.py
+index 70d84cf..1e1fdc3 100644
+--- a/tests/test_history_append_only.py
++++ b/tests/test_history_append_only.py
+@@ -112,6 +112,11 @@ ALLOWED: dict[str, Allowed] = {
+         max_moves=2,
+         providers=('openai-chat',),
+     ),
++    'AuditTagCapability': Allowed(
++        'Injects a dynamic per-request instruction containing the tag and current message count on every model request',
++        (('system', 'instruction:anonymous@1'),),
++        max_moves=4,
++    ),
+     'agent:dynamic_instructions': Allowed(
+         'docs/agent.md: dynamic instructions are re-rendered for every request, after the static ones and outside '
+         'the cached prefix; append mode is #8188',

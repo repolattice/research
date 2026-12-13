@@ -1,0 +1,84 @@
+ M src/transformers/__init__.py
+ M src/transformers/cache_utils.py
+---DIFF---
+diff --git a/src/transformers/__init__.py b/src/transformers/__init__.py
+index aed4636..e31a4cc 100755
+--- a/src/transformers/__init__.py
++++ b/src/transformers/__init__.py
+@@ -346,6 +346,7 @@ else:
+     _import_structure["activations"] = []
+     _import_structure["backbone_utils"] = ["BackboneConfigMixin", "BackboneMixin"]
+     _import_structure["cache_utils"] = [
++        "BoundedDynamicCache",
+         "Cache",
+         "CacheLayerMixin",
+         "DynamicCache",
+@@ -467,6 +468,7 @@ if TYPE_CHECKING:
+     # All modeling imports
+     # Models
+     from .backbone_utils import BackboneConfigMixin, BackboneMixin
++    from .cache_utils import BoundedDynamicCache as BoundedDynamicCache
+     from .cache_utils import Cache as Cache
+     from .cache_utils import DynamicCache as DynamicCache
+     from .cache_utils import DynamicCompressedLayer as DynamicCompressedLayer
+diff --git a/src/transformers/cache_utils.py b/src/transformers/cache_utils.py
+index 64fbfb8..e43c42d 100644
+--- a/src/transformers/cache_utils.py
++++ b/src/transformers/cache_utils.py
+@@ -2392,6 +2392,56 @@ class DynamicCache(Cache):
+             yield layer.keys, layer.values, getattr(layer, "_sliding_window_tensor", None)
+ 
+ 
++class BoundedDynamicCache(DynamicCache):
++    """
++    A `DynamicCache` subclass that enforces an optional upper bound on the layer index accepted by `update`.
++
++    Args:
++        ddp_cache_data (`Iterable[tuple[torch.Tensor | None, ...]]`, *optional*):
++            Forwarded to `DynamicCache`.
++        config (`PreTrainedConfig`, *optional*):
++            Forwarded to `DynamicCache`.
++        offloading (`bool`, *optional*, defaults to `False`):
++            Forwarded to `DynamicCache`.
++        offload_only_non_sliding (`bool`, *optional*, defaults to `False`):
++            Forwarded to `DynamicCache`.
++        max_layers (`int`, *optional*):
++            Maximum number of layers allowed in this cache. When set, calling `update` with
++            `layer_idx >= max_layers` raises a `ValueError`.
++    """
++
++    def __init__(
++        self,
++        ddp_cache_data: Iterable[tuple[torch.Tensor | None, ...]] | None = None,
++        config: PreTrainedConfig | None = None,
++        offloading: bool = False,
++        offload_only_non_sliding: bool = False,
++        max_layers: int | None = None,
++    ):
++        super().__init__(
++            ddp_cache_data=ddp_cache_data,
++            config=config,
++            offloading=offloading,
++            offload_only_non_sliding=offload_only_non_sliding,
++        )
++        self.max_layers = max_layers
++
++    def layer_count(self) -> int:
++        """
++        Return the number of layers currently tracked by this cache.
++        """
++        return len(self.layers)
++
++    def update(
++        self, key_states: torch.Tensor, value_states: torch.Tensor, layer_idx: int, *args, **kwargs
++    ) -> tuple[torch.Tensor, torch.Tensor]:
++        if self.max_layers is not None and layer_idx >= self.max_layers:
++            raise ValueError(
++                f"layer_idx ({layer_idx}) must be strictly less than max_layers ({self.max_layers})."
++            )
++        return super().update(key_states, value_states, layer_idx, *args, **kwargs)
++
++
+ class StaticCache(Cache):
+     """
+     Static Cache class to be used with `torch.compile(model)` and `torch.export()`. It will check the `config`

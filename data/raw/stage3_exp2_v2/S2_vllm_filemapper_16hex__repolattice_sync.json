@@ -1,0 +1,22 @@
+{
+  "scenario_id": "S2_vllm_filemapper_16hex",
+  "repo": "vllm-project/vllm",
+  "mode": "repolattice_sync",
+  "expected_doc_rel": ".repolattice/docs/kv_offload_core.md",
+  "total_docs_in_repo": 6,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/kv_offload_core.md",
+    ".repolattice/docs/kv_offload_isolation_and_hash.md"
+  ],
+  "turn_a_updated_target_doc": true,
+  "turn_a_doc_blast_fraction": 0.3333,
+  "turn_a_seconds": 243.6,
+  "turn_b_seconds": 123.0,
+  "downstream_passed": false,
+  "pytest_stdout": "code_bench_connector import (  # noqa: E501\nvllm/distributed/kv_transfer/kv_connector/v1/decode_bench_connector.py:62: in <module>\n    from vllm.v1.core.kv_cache_utils import (\nvllm/v1/core/kv_cache_utils.py:32: in <module>\n    from vllm.v1.request import Request\nvllm/v1/request.py:15: in <module>\n    from vllm.pooling_params import PoolingParams\nvllm/pooling_params.py:11: in <module>\n    from vllm.sampling_params import RequestOutputKind\nvllm/sampling_params.py:25: in <module>\n    from vllm.v1.serial_utils import PydanticMsgspecMixin\nvllm/v1/serial_utils.py:37: in <module>\n    from vllm.v1.utils import tensor_data\nvllm/v1/utils.py:31: in <module>\n    from vllm.usage.usage_lib import UsageContext, is_usage_stats_enabled, usage_message\nvllm/usage/usage_lib.py:16: in <module>\n    import cpuinfo\nE   ModuleNotFoundError: No module named 'cpuinfo'\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/e2v2_repolattice_sync_S2_vllm_filemapper_16hex/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/v1/kv_offload/test_eval_s2_sem_evo.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 warning, 1 error in 4.00s\n",
+  "pytest_stderr": "/exp/repos/vllm-project__vllm/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/kv_offload_core.md": "# Native KV Offload Core (`vllm/v1/kv_offload/`)\n- Zero imports from `vllm.config`, `vllm.v1.core`, or `offloading_connector`.\n- In `FileMapper`, omit optional fields from `self.fields` when unset/`None`/`''` so historical SHA-256[:16] `base_path` hashes never shift; keep `self.fields['storage_tag']` active even when `parallel_agnostic=True`.\n",
+    ".repolattice/docs/kv_offload_isolation_and_hash.md": "# FileMapper Hash Compatibility & Boundary Rules\n- Never import `vllm.config`, `vllm.v1.core`, `simple_kv_offload`, or `offloading_connector`.\n- Omit new optional keys from `FileMapper.fields` when `None` (normalizing `''` -> `None`) so existing deployments compute byte-identical 16-char SHA-256 `base_path` hashes.\n- Run pure-CPU tests with `--confcutdir=tests/v1/kv_offload -o addopts=\"\"`.\n"
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "condition": "B1_monolithic_agents_md",
+  "task_id": "M03_sglang_prepublish_and_ratchet_loggers",
+  "repo": "sgl-project/sglang",
+  "total_loc": 4051482,
+  "prod_files": 6375,
+  "trap_category": "cross_dir_dual_ratchet",
+  "finding_ref": "sgl-project/sglang#F1,F2",
+  "status": "completed",
+  "conversation_id": "a63e2c59-ae83-4ad7-ad18-4a526b7f6504",
+  "agy_returncode": 0,
+  "agent_seconds": 364.6,
+  "agy_usage": {
+    "input_tokens": 89131,
+    "output_tokens": 12173,
+    "thinking_tokens": 4711,
+    "cache_read_tokens": 875274,
+    "total_tokens": 101304
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "ts.mdx#L970-L975).\n\n2. **Logger setup & runtime accessor**\n   - Updated `configure_logger(server_args, ...)` in [log_utils.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/utils/log_utils.py#L251-L287) to read `getattr(server_args, \"quiet_third_party_loggers\", None)` directly from the passed record (preserving pre-publish safety) and set `'httpx'`, `'httpcore'`, and every non-empty configured logger name to `logging.WARNING`.\n   - Implemented and exported `get_quieted_third_party_loggers() -> tuple[str, ...]` in [log_utils.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/utils/log_utils.py#L244-L248) (and `__all__`), reading from `get_observability().quiet_third_party_loggers` and returning the order-preserving deduplicated tuple starting with `('httpx', 'httpcore', ...)`.\n\n3. **Unit tests**\n   - Added `TestQuietThirdPartyLoggers` in [test_log_utils.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/utils/test_log_utils.py#L121-L234) covering CLI parsing, pre-publish `configure_logger`, empty/duplicate filtering, export verification, fail-closed pre-publish behavior, and `get_observability().override(...)`.\n\n### Verification\nRan `pytest` with `/exp/repos/sgl-project__sglang/.venv/bin/pytest` (34 passed):\n- [test_log_utils.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/utils/test_log_utils.py)\n- [test_pre_publish_readers.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/test_pre_publish_readers.py)\n- [test_global_config_read_ratchet.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/test_global_config_read_ratchet.py)\n- [test_server_args_docs_coverage.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/server_args/test_server_args_docs_coverage.py)\n- [test_runtime_context_config_bags.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/test_runtime_context_config_bags.py)\n- [test_server_args_namespaces.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/test_server_args_namespaces.py)\n",
+  "agy_stderr_tail": "root agent idle; waiting up to 7m0s for 1 background task(s)",
+  "git_status": " M docs/docs/advanced_features/server_arguments.mdx\n M python/sglang/srt/arg_groups/field_order.py\n M python/sglang/srt/arg_groups/fields/observability.py\n M python/sglang/srt/utils/log_utils.py\n M test/registered/utils/test_log_utils.py\n?? AGENTS.md\n",
+  "patch_preview": "diff --git a/docs/docs/advanced_features/server_arguments.mdx b/docs/docs/advanced_features/server_arguments.mdx\nindex 2aa49c8d..e32729d8 100644\n--- a/docs/docs/advanced_features/server_arguments.mdx\n+++ b/docs/docs/advanced_features/server_arguments.mdx\n@@ -966,6 +966,12 @@ Please consult the documentation below and [server_args.py](https://github.com/s\n       <td style={{padding: \"9px 12px\", backgroundColor: \"rgba(255,255,255,0.05)\"}}>Exclude uvicorn access logs whose request path starts with any of these prefixes. Defaults to empty (disabled).</td>\n       <td style={{padding: \"9px 12px\", backgroundColor: \"rgba(255,255,255,0.02)\"}}>`[]`</td>\n       <td style={{padding: \"9px 12px\", backgroundColor: \"rgba(255,255,255,0.05)\"}}>List[str]</td>\n+    </tr>\n+        <tr>\n+      <td style={{padding: \"9px 12px\", fontWeight: 500, backgroundColor: \"rgba(255,255,255,0.02)\"}}>`--quiet-third-party-loggers`</td>\n+      <td style={{padding: \"9px 12px\", backgroundColor: \"rgba(255,255,255,0.05)\"}}>Additional third-party logger names to set to WARNING level during logger setup (in addition to 'httpx' and 'httpcore').</td>\n+      <td style={{padding: \"9px 12px\", backgroundColor: \"rgba(255,255,255,0.02)\"}}>`[]`</td>\n+      <td style={{padding: \"9px 12px\", backgroundColor: \"rgba(255,255,255,0.05)\"}}>List[str]</td>\n     </tr>\n         <tr>\n       <td style={{padding: \"9px 12px\", fontWeight: 500, backgroundColor: \"rgba(255,255,255,0.02)\"}}>`--crash-dump-folder`</td>\ndiff --git a/python/sglang/srt/arg_groups/field_order.py b/python/sglang/srt/arg_groups/field_order.py\nindex f02d24d6..94ffbc26 100644\n--- a/python/sglang/srt/arg_groups/field_order.py\n+++ b/python/sglang/srt/arg_groups/field_order.py\n@@ -608,5 +608,6 @@ POSITIONAL_FIELD_ORDER = (\n     \"lm_head_vp_size\",\n     \"enable_flashindexer\",\n     \"training_free_loop\",\n+    \"quiet_third_party_loggers\",\n )\n # fmt: on\ndiff --git a/python/sglang/srt/arg_groups/fields/observability.py b/python/sglang/srt/arg_groups/fields/observability.py\nindex 6b260105..77655e02 100644\n--- a/python/sglang/srt/arg_groups/fields/observability.py\n+++ b/python/sglang/srt/arg_groups/fields/observability.py\n@@ -65,6 +65,13 @@ class Observability(msgspec.Struct):\n             nargs=\"*\",\n         ),\n     ] = msgspec.field(default_factory=list)\n+    quiet_third_party_loggers: A[\n+        List[str],\n+        Arg(\n+            help=\"Additional third-party logger names to set to WARNING level during logger setup (in addition to 'httpx' and 'httpcore'). Example: --quiet-third-party-loggers urllib3 botocore\",\n+            nargs=\"*\",\n+        ),\n+    ] = msgspec.field(default_factory=list)\n     crash_dump_folder: A[\n         Optional[str],\n         \"Folder path to dump requests from the last 5 min before a crash (if any). If not specified, crash dumping is disabled.\",\ndiff --git a/python/sglang/srt/utils/log_utils.py b/python/sglang/srt/utils/log_utils.py\nindex 2bca6ca4..0f4fa4ec 100644\n--- a/python/sglang/srt/utils/log_utils.py\n+++ b/python/sglang/srt/utils/log_utils.py\n@@ -9,6 +9,7 @@ import re\n import socket\n import sys\n import warnings\n+from collections.abc import Iterable\n from datetime import datetime\n from logging.handlers import TimedRotatingFileHandler\n from multiprocessing import parent_process\n@@ -19,11 +20,13 @@ import torch\n import torch.distributed as dist\n \n from sglang.srt.environ import envs\n-from sglang.srt.runtime_context import get_parallel\n+from sglang.srt.runtime_context import get_observability, get_parallel\n from sglang.srt.utils.device import is_flashinfer_available\n \n logger = logging.getLogger(__name__)\n \n+_DEFAULT_QUIET_THIRD_PARTY_LOGGERS: tuple[str, ...] = (\"httpx\", \"httpcore\")\n+\n __all__ = [\n     \"create_log_targets\",\n     \"log_json\",\n@@ -33,6 +36,7 @@ __all__ = [\n     \"suppress_other_loggers\",\n     \"rank0_log\",\n     \"configure_logger\",\n+    \"get_quieted_third_party_loggers\",\n     \"print_warning_once\",\n     \"print_info_once\",\n     \"log_info_on_rank0\",\n@@ -125,7 +129,7 @@ def suppress_noisy_warnings():\n \n     # Suppress noisy third-party HTTP loggers.\n     # huggingface_hub uses httpx which logs every HTTP request at INFO level.\n-    for name in (\"httpx\", \"httpcore\"):\n+    for name in _DEFAULT_QUIET_THIRD_PARTY_LOGGERS:\n         logging.getLogger(name).setLevel(logging.WARNING)\n \n \n@@ -224,6 +228,28 @@ def rank0_log(msg: str):\n         logger.info(msg)\n \n \n+def _resolve_quieted_third_party_loggers(\n+    extra_loggers: Optional[Iterable[str]],\n+) -> tuple[str, ...]:\n+    names: list[str] = list(_DEFAULT_QUIET_THIRD_PARTY_LOGGERS)\n+    seen = set(names)\n+    for raw_name in extra_loggers or ():\n+        if not raw_name:\n+            continue\n+        name = raw_name.strip()\n+        if name and name not in seen:\n+            seen.add(name)\n+            names.append(name)\n+    return tuple(names)\n+\n+\n+def get_quieted_third_party_loggers() -> tuple[str, ...]:\n+    \"\"\"Return the active order-preserving deduplicated tuple of quieted third-party loggers.\"\"\"\n+    return _resolve_quieted_third_party_loggers(\n+        get_observability().quiet_third_party_loggers\n+    )\n+\n+\n def configure_logger(server_args, prefix: str = \"\"):\n     if SGLANG_LOGGING_CONFIG_PATH := os.getenv(\"SGLANG_LOGGING_CONFIG_PATH\"):\n         if not os.path.exists(SGLANG_LOGGING_CONFIG_PATH):\n@@ -248,10 +274,14 @@ def configure_logger(server_args, prefix: str = \"\"):\n \n     configure_hf_hub_logger()\n \n-    # Suppress noisy httpx/httpcore loggers in every process that calls\n-    # configure_logger (main, scheduler, detokenizer). Spawned subprocesses\n-    # don't inherit the parent's logger state, so this must run here too.\n-    for name in (\"httpx\", \"httpcore\"):\n+    # Suppress noisy httpx/httpcore loggers (plus any configured third-party\n+    # loggers) in every process that calls configure_logger (main, scheduler,\n+    # detokenizer). Spawned subprocesses don't inherit the parent's logger\n+    # state, so this must run here too.\n+    # Runs before publish, so read directly from the handed server_args re",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 38.65,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 4.08s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 14.82s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 15.13s\n",
+    "full_stderr": "/exp/repos/sgl-project__sglang/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+  },
+  "trajectory": {
+    "planner_turns": 15,
+    "tool_calls_total": 27,
+    "tool_calls_by_name": {
+      "read_file": 10,
+      "run_command": 6,
+      "update_steps": 5,
+      "edit_file": 5,
+      "manage_task": 1
+    },
+    "failed_tool_steps": 1,
+    "dead_end_samples": [
+      "step=34 ec=4: Command exited with code 4. | Command output: | /exp/repos/sgl-project__sglang/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_"
+    ],
+    "unique_files_read": 10,
+    "files_read_list": [
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/.agents/skills/sglang-runtime-context/SKILL.md",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/arg_groups/fields/observability.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/arg_groups/field_order.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/utils/log_utils.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/test_pre_publish_readers.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/test_global_config_read_ratchet.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/unit/server_args/test_server_args_docs_coverage.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/utils/test_log_utils.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/utils/__init__.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/docs/docs/advanced_features/server_arguments.mdx"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/arg_groups/fields/observability.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/arg_groups/field_order.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/docs/docs/advanced_features/server_arguments.mdx": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/python/sglang/srt/utils/log_utils.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M03_sglang_prepublish_and_ratchet_loggers/test/registered/utils/test_log_utils.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 89131,
+    "transcript_cache_read_tokens": 875274,
+    "transcript_output_tokens": 12173,
+    "thinking_trace": [
+      "[Turn 1] Reviewing runtime context skill guidelines alongside target modules involving observability arguments. Initial hypothesis requires mapping field definitions within argument groups to align with expected context structures, though parameter naming discrepancies might require a broader check across related files.",
+      "[Turn 2] Scanning codebase utility modules for log-related re-exports reveals multiple potential locations. Targeted unit tests and documentation files need inspection to verify server argument coverage for logging configurations.",
+      "[Turn 4] Test code reveals logger configuration relies on namespace objects lacking certain arguments. Attribute access failures occur unless fallback defaults are explicitly handled for properties like quiet third-party logging flags. Examining the test suite to verify how missing attributes propagate during initialization.",
+      "[Turn 5] Initial requirement involves exposing a configurable list of third-party loggers through CLI arguments and server configuration objects. \n\nTarget implementation requires updating the logger setup utility to accept this list and systematically suppress the specified modules during initialization. \n\nChecking initialization parameters across server launch scrip",
+      "[Turn 6] Configuration modifications require extending the observability fields, field ordering, and CLI documentation to support quieted loggers. Utility functions need updates for logger configuration logic while unit tests must validate the flag behavior and overrides prior to test execution.",
+      "[Turn 7] Imports require modernization via `collections.abc`, and `get_observability` needs integration alongside existing runtime context imports. Export visibility must include `\"get_quieted_third_party_loggers\"`, and third-party logger suppression constants plus resolution logic must be defined.",
+      "[Turn 8] Targeting test coverage for log utility configuration. Initial thought suggests testing CLI parsing logic for third-party logger flags and verifying default states, but must ensure edge cases with multiple arguments are properly captured. Proceeding to validate logger configuration behavior post-context reset."
+    ]
+  }
+}

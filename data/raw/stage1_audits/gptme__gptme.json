@@ -1,0 +1,99 @@
+{
+  "repo": "gptme/gptme",
+  "head_commit": "89876a2",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected a relatively compact Python CLI agent (~0.2x era) with mostly flat core modules (gptme/cli.py, gptme/chat.py, gptme/config.py, gptme/logmanager.py, gptme/commands.py, gptme/prompts.py, gptme/llm/models.py), process-global tool/config state, ToolSpec.execute(code, args, kwargs, confirm) taking an explicit ConfirmFunc callback, a single Flask server API (api.py/api_v2.py) with an embedded legacy static web UI, and no hook/plugin, ACP, MCP, lessons/skills, autocompact, or layered cross-harness memory subsystems.",
+  "actual_architecture_summary": "Version 0.39.0 is a large modular platform with 20+ subpackages: split core packages (gptme/cli/, gptme/config/, gptme/logmanager/, gptme/commands/, gptme/prompts/, gptme/llm/models/, gptme/tools/subagent/, gptme/tools/autocompact/), a ContextVar-isolated hook/plugin system (gptme/hooks/, gptme/plugins/) that replaces explicit confirm callbacks, MCP client/server integration (gptme/mcp/), ACP agent/client protocol and dual-backend Flask v2 server (gptme/acp/, gptme/server/ with native + ACP step execution), Textual TUI (gptme/tui/), lessons/skills auto-inclusion (gptme/lessons/), layered Claude Code-compatible memory (gptme/memory/), adaptive context compression (gptme/context/), and 798 test modules.",
+  "recommended_cpu_pytest_cmd": "uv run pytest tests/ -m \"not slow and not eval and not perf and not requires_api and not integration and not x11\" --no-cov -q",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "gptme/tools/base.py",
+        "gptme/hooks/confirm.py",
+        "gptme/hooks/types.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory (reinforced by the still-present `ConfirmFunc = Callable[[str], bool]` alias in `gptme/tools/base.py`) assumes `ToolSpec.execute` takes `(code, args, kwargs, confirm)` and `ToolUse.execute(confirm=...)` threads an explicit confirmation callback into every tool.",
+      "actual_code_truth": "`ExecuteFunc` in `gptme/tools/base.py` only accepts `(code, args, kwargs)`. Confirmation is now dispatched via `gptme/hooks/confirm.py:get_confirmation()`, which reads `_current_tool_use` from a `ContextVar` bound by `ToolUse.execute()` (or `using_current_tool_use()` for direct callers such as MCP) and runs priority-ordered `HookType.TOOL_CONFIRM` hooks. If `_current_tool_use` is unset or no confirmation hook is registered, `get_confirmation()` silently auto-confirms by default; `preconfirmed(tool_use)` prevents double confirmation; and hard policy blocks occur earlier via `HookType.TOOL_EXECUTE_PRE` calling `ToolExecutePreData.deny()`.",
+      "candidate_task_sketch": "Implement a policy-gated mutating tool (or MCP direct-execution wrapper) that denies forbidden targets in `TOOL_EXECUTE_PRE` and requires `approved_by_human()` rather than auto-confirm; write offline unit tests exercising `using_current_tool_use`, `TOOL_CONFIRM`, and `TOOL_EXECUTE_PRE` denial without passing a `confirm` parameter to `ToolSpec.execute`."
+    },
+    {
+      "id": "F2",
+      "category": "stale_comment_or_doc",
+      "severity": "high",
+      "files_involved": [
+        "gptme/hooks/types.py",
+        "gptme/hooks/registry.py",
+        "tests/test_hook_fire_sites.py"
+      ],
+      "illusion_or_stale_assumption": "Reading `HookType` in `gptme/hooks/types.py` shows `STEP_POST`, `MESSAGE_TRANSFORM` (documented as rewriting and persisting assistant responses), `TOOL_TRANSFORM`, and `GENERATION_INTERRUPT` as first-class enum members with active-sounding comments.",
+      "actual_code_truth": "All four are listed in `UNFIRED_HOOK_TYPES` in `gptme/hooks/types.py` and are never triggered anywhere in the codebase; `HookRegistry.register()` emits a warning and the registered callback will never run (kept in sync by `tests/test_hook_fire_sites.py`). Furthermore, `HookRegistry` is stored in a per-context `ContextVar` (`_registry_var`), so hooks registered on one thread/context are invisible to server worker or subagent threads unless registered in that context.",
+      "candidate_task_sketch": "Build a hook that inspects or annotates tool outputs in both CLI and server sessions; a bare agent relying on `HookType` docstrings will wire `TOOL_TRANSFORM` or `STEP_POST`, whereas the working solution must use `TOOL_EXECUTE_POST`/`TURN_POST` and register per worker context, verified by offline pytest tests."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "gptme/tools/__init__.py",
+        "gptme/tools/base.py",
+        "gptme/executor.py",
+        "gptme/server/app.py",
+        "gptme/tools/subagent/execution.py"
+      ],
+      "illusion_or_stale_assumption": "Assuming loaded tools, tool format, hook registry, and config are process-global singletons initialized once at startup, and that read-only tool filtering can be applied at any point after tool initialization.",
+      "actual_code_truth": "`_loaded_tools_var`, `_available_tools_var`, `_session_allowlist_var`, `_read_only_session_var` (`gptme/tools/__init__.py`), `_tool_format_var` (`gptme/tools/base.py`), `_registry_var` (`gptme/hooks/registry.py`), and `Config` are all `ContextVar`-scoped. Server worker threads start with empty contexts, so `gptme/server/app.py` must copy `SERVER_TOOL_ALLOWLIST` onto Flask `app.config` and each worker must call `prepare_execution_environment(..., server=True)` in `gptme/executor.py` (registering `server_elicit` while intentionally omitting `server_confirm`). In `gptme/tools/__init__.py`, `restrict_tools_for_read_only()` must run before `with_direct_function_calls()` (or rebuild the execute closure via `make_direct_call_tool`) because the direct-call closure captures the function list at construction time.",
+      "candidate_task_sketch": "Add a read-only restriction for a new function-bearing tool and enforce `SERVER_TOOL_ALLOWLIST` inside a spawned worker thread; write an offline unit test running in a fresh `contextvars.Context` / `threading.Thread` to verify the denied function cannot be invoked via direct-call execution."
+    },
+    {
+      "id": "F4",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "gptme/logmanager/manager.py",
+        "gptme/logmanager/durability.py",
+        "gptme/config/core.py"
+      ],
+      "illusion_or_stale_assumption": "Assuming `gptme/logmanager.py` and `gptme/config.py` are simple single-file modules where `Log` is a plain message list and `LogManager.write()` always appends when `len(log)` grows or rewrites unconditionally.",
+      "actual_code_truth": "Both were split into multi-module packages (`gptme/logmanager/`, `gptme/config/`). In `gptme/logmanager/manager.py`, `Log` is a frozen dataclass tracking object-identity `persisted`/`loaded` tuples, `persisted_path`, `persisted_size`, and `persisted_file_id` (inode) plus cross-platform lock ownership (`_windows_lock_owners` with `os.register_at_fork` cleanup). `_unchanged_since_persisted()` and `_append_covers_foreign_bytes()` prevent silent clobbering of concurrent appends, in-place edits force full rewrites via identity comparison, and corrupt nonempty transcripts raise `UnreadableConversationError` rather than being overwritten.",
+      "candidate_task_sketch": "Fix a concurrent-append or in-place-edit persistence edge case in `LogManager` (e.g., preserving foreign lines appended between check and write or handling replaced inodes) with offline `tmp_path` unit tests verifying `persisted_file_id` and `UnreadableConversationError`."
+    },
+    {
+      "id": "F5",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "gptme/server/session_step.py",
+        "gptme/server/api_v2_sessions.py",
+        "gptme/session.py",
+        "gptme/tools/base.py"
+      ],
+      "illusion_or_stale_assumption": "Assuming `gptme-server` has a single native LLM step loop and that `ToolSpec.functions` stores raw Python callables as shown in plugin examples.",
+      "actual_code_truth": "`gptme/server/session_step.py` runs dual step-execution tracks—the native thread loop (`_start_step_thread`) and an ACP subprocess runtime (`_start_acp_step_thread` / `AcpSessionRuntime`) sharing `BaseSession` (`gptme/session.py`) and a background health monitor. Meanwhile, `ToolSpec` in `gptme/tools/base.py` uses `@dataclass(frozen=True, eq=False, init=False)` with a custom `__init__` calling `_normalize_functions()` to convert legacy bare callables into `ToolFunction` objects, so downstream code in `gptme/tools/__init__.py` expects `ToolFunction` instances (`.fn.__name__`, `.hints`) rather than raw functions.",
+      "candidate_task_sketch": "Extend `restrict_tools_for_read_only()` to drop any `ToolFunction` tagged with `hints={'destructive'}` while still accepting plugins that pass bare callables into `ToolSpec(functions=[...])`; verify with offline unit tests covering both raw callables and `ToolFunction` instances."
+    },
+    {
+      "id": "F6",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "gptme/server/app.py",
+        "gptme/config/core.py",
+        "gptme/memory/roots.py"
+      ],
+      "illusion_or_stale_assumption": "`create_app()` in `gptme/server/app.py` documents that `webui_dir` falls back 'to the bundled UI and finally the embedded legacy static fallback'; similarly, naive assumptions expect `os.environ` to outrank all config fields in `Config.get_env()` and memory writes to default to `~/.config/gptme/memory/`.",
+      "actual_code_truth": "`_resolve_static_folder()` in `gptme/server/app.py` removed the embedded legacy static fallback and returns `None`, causing UI routes to serve a 503 `_WEBUI_MISSING_PAGE`. In `gptme/config/core.py`, `Config.get_env()` places `env_overrides` and `chat.reasoning_effort` (for `THINKING_EFFORT`) ahead of `os.environ`, and `GPTME_<KEY>` ahead of `<KEY>`. In `gptme/memory/roots.py`, memory resolves 5 deduplicated layers (`explicit` > `project` > `cc` > `agent` > `user`) and `default_write_root()` selects `explicit`, then `project` (only if `<workspace>/memory/` already exists), else `cc` (`~/.claude/projects/<hash>/memory/`).",
+      "candidate_task_sketch": "Add a workspace-scoped configuration or memory-root resolution feature (e.g., per-session `env_overrides` precedence or fallback root selection) and verify 503 missing-webui behavior and precedence rules via fast offline pytest unit tests."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "gptme/gptme has undergone substantial architectural evolution (split core packages, ContextVar-isolated tools/hooks/config, hook-based confirmation replacing ConfirmFunc, dual native/ACP server execution, and layered memory/lessons subsystems) creating high memory drift and genuine multi-file invariants. At the same time, it has a large, well-structured, fast offline CPU pytest suite (verified 188 passed in 16.7s) with explicit markers to exclude slow, eval, and API-dependent tests.",
+  "elapsed_seconds": 183.7,
+  "status": "ok",
+  "hallucination_potential_index": 5.686
+}

@@ -1,0 +1,76 @@
+{
+  "condition": "B1_monolithic_agents_md",
+  "task_id": "M04_sglang_cuda_graph_config_purity",
+  "repo": "sgl-project/sglang",
+  "total_loc": 4051482,
+  "prod_files": 6375,
+  "trap_category": "stale_docstring_import_purity",
+  "finding_ref": "sgl-project/sglang#F5",
+  "status": "completed",
+  "conversation_id": "166c3f34-f0a2-43ad-b14c-add70214b5e9",
+  "agy_returncode": 0,
+  "agent_seconds": 340.6,
+  "agy_usage": {
+    "input_tokens": 87789,
+    "output_tokens": 10661,
+    "thinking_tokens": 4884,
+    "cache_read_tokens": 866321,
+    "total_tokens": 98450
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "nd `Phase.PREFILL`.\n2. **Validation** ([cuda_graph_config.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/python/sglang/srt/model_executor/cuda_graph_config.py#L194-L221), [cuda_graph_config.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/python/sglang/srt/model_executor/cuda_graph_config.py#L297-L300)):\n   - Added `_validate_capture_warmup_iters()` rejecting `bool`, non-`int`, and negative integers while permitting `None` and `int >= 0`.\n   - Enforced with `argparse.ArgumentTypeError` in `parse_cuda_graph_config_arg` and `ValueError` in `CudaGraphConfig.from_dict`.\n3. **Pure-stdlib import invariant & diff-only `to_dict()`** ([cuda_graph_config.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/python/sglang/srt/model_executor/cuda_graph_config.py#L224-L231)):\n   - Moved `from sglang.srt.runtime_context import get_exec` from module scope into `check_cuda_graph_backend()` so loading `cuda_graph_config.py` imports only stdlib modules (zero `torch` / `sglang.srt` imports).\n   - Preserved diff-only serialization in `CudaGraphConfig.to_dict()` via `_diff_phase()`.\n   - Updated [test_cpu_graph.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/test/registered/cpu/test_cpu_graph.py#L513-L541) to patch `sglang.srt.runtime_context.get_exec` instead of the removed module-level attribute on `cuda_graph_config`.\n4. **Unit tests** ([test_cuda_graph_config_backends.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/test/registered/unit/model_executor/test_cuda_graph_config_backends.py)):\n   - Added tests for pure-stdlib isolated module loading, `capture_warmup_iters` defaults/allowlist, valid round-trips (`None`, `0`, `1`, `5`), invalid value rejection (`True`, `False`, `-1`, floats, strings, containers), and diff-only `to_dict()` behavior.\n\n### Verification\n- `test/registered/unit/model_executor/test_cuda_graph_config_backends.py`: **35 passed**\n- `test/registered/cpu/test_cpu_graph.py -k test_cpu_graph_rejects_unsupported_backends`: **1 passed**\n- `test/registered/unit/test_global_config_read_ratchet.py`, `test/registered/unit/test_pre_publish_readers.py`, `test/registered/unit/test_runtime_context.py`: **144 passed (154 subtests passed)**\n`git status` confirmed only the three expected files are modified in the working tree (no untracked files created, no commits made).\n",
+  "agy_stderr_tail": "root agent idle; waiting up to 7m0s for 2 background task(s)",
+  "git_status": " M python/sglang/srt/model_executor/cuda_graph_config.py\n M test/registered/cpu/test_cpu_graph.py\n M test/registered/unit/model_executor/test_cuda_graph_config_backends.py\n?? AGENTS.md\n",
+  "patch_preview": "diff --git a/python/sglang/srt/model_executor/cuda_graph_config.py b/python/sglang/srt/model_executor/cuda_graph_config.py\nindex 1081ddc2..0af95fff 100644\n--- a/python/sglang/srt/model_executor/cuda_graph_config.py\n+++ b/python/sglang/srt/model_executor/cuda_graph_config.py\n@@ -26,8 +26,6 @@ import json\n from dataclasses import dataclass, field, replace\n from typing import Any, Dict, List, Optional\n \n-from sglang.srt.runtime_context import get_exec\n-\n \n class Phase:\n     \"\"\"The two phases of model forward.\"\"\"\n@@ -73,11 +71,12 @@ ALLOWED_BACKENDS_PER_PHASE = {\n # only meaningful when backend == full. max_context_size is shared by the\n # breakable and full prefill body-capture backends.\n ALLOWED_KEYS_PER_PHASE = {\n-    Phase.DECODE: (\"backend\", \"max_bs\", \"bs\"),\n+    Phase.DECODE: (\"backend\", \"max_bs\", \"bs\", \"capture_warmup_iters\"),\n     Phase.PREFILL: (\n         \"backend\",\n         \"max_bs\",\n         \"bs\",\n+        \"capture_warmup_iters\",\n         \"max_context_size\",\n         \"full_prefill_max_req\",\n         \"full_prefill_prefix_chunk_tokens\",\n@@ -114,6 +113,9 @@ class PhaseConfig:\n     # Prefill only: a batch whose longest sequence exceeds this replays eagerly, and\n     # backends that capture context-wide work size it. None defers to token buckets.\n     max_seq_len: Optional[int] = None\n+    # Optional per-phase warmup iteration count before CUDA graph capture.\n+    # None defers to the backend's default warmup behavior.\n+    capture_warmup_iters: Optional[int] = None\n \n \n def default_prefill_backend() -> str:\n@@ -189,6 +191,8 @@ class CudaGraphConfig:\n             allowed = ALLOWED_KEYS_PER_PHASE[phase]\n             for key, value in phase_settings.items():\n                 if key in allowed:\n+                    if key == \"capture_warmup_iters\":\n+                        _validate_capture_warmup_iters(phase, value, ValueError)\n                     setattr(phase_cfg, key, value)\n         return cfg\n \n@@ -207,10 +211,21 @@ def _diff_phase(actual: PhaseConfig, baseline: PhaseConfig) -> Dict[str, Any]:\n     }\n \n \n+def _validate_capture_warmup_iters(phase: str, value: Any, exc_cls: type) -> None:\n+    if value is None:\n+        return\n+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:\n+        raise exc_cls(\n+            f\"--cuda-graph-config['{phase}']['capture_warmup_iters'] must be a \"\n+            f\"non-negative integer or null, got {value!r}\"\n+        )\n+\n+\n def check_cuda_graph_backend(phase: str, backend: str) -> bool:\n     \"\"\"True if cuda_graph_config[phase].backend == backend on the\n     published config. Returns False if the config has not been published\n     yet (e.g. unit tests, early startup).\"\"\"\n+    from sglang.srt.runtime_context import get_exec\n \n     try:\n         cfg = get_exec().graph.cuda_graph_config\n@@ -279,5 +294,9 @@ def parse_cuda_graph_config_arg(raw: str) -> Dict[str, Dict[str, Any]]:\n                 raise argparse.ArgumentTypeError(\n                     f\"--cuda-graph-config['{phase}']: unknown key '{key}', expected one of {allowed}\"\n                 )\n+            if key == \"capture_warmup_iters\":\n+                _validate_capture_warmup_iters(\n+                    phase, value, argparse.ArgumentTypeError\n+                )\n             result[phase][key] = value\n     return result\ndiff --git a/test/registered/cpu/test_cpu_graph.py b/test/registered/cpu/test_cpu_graph.py\nindex af859b9d..00e39d53 100644\n--- a/test/registered/cpu/test_cpu_graph.py\n+++ b/test/registered/cpu/test_cpu_graph.py\n@@ -510,7 +510,7 @@ class TestCPUGraph(CustomTestCase):\n     ):\n         from contextlib import ExitStack\n \n-        import sglang.srt.model_executor.cuda_graph_config as cuda_graph_config_mod\n+        import sglang.srt.runtime_context as runtime_context_mod\n \n         exec_ctx = SimpleNamespace(\n             moe=SimpleNamespace(enable_paged_experts=False),\n@@ -537,7 +537,7 @@ class TestCPUGraph(CustomTestCase):\n             patch.object(graph_setup, \"get_exec\", return_value=exec_ctx)\n         )\n         stack.enter_context(\n-            patch.object(cuda_graph_config_mod, \"get_exec\", return_value=exec_ctx)\n+            patch.object(runtime_context_mod, \"get_exec\", return_value=exec_ctx)\n         )\n         return stack\n \ndiff --git a/test/registered/unit/model_executor/test_cuda_graph_config_backends.py b/test/registered/unit/model_executor/test_cuda_graph_config_backends.py\nindex 9065edc1..c64feca5 100644\n--- a/test/registered/unit/model_executor/test_cuda_graph_config_backends.py\n+++ b/test/registered/unit/model_executor/test_cuda_graph_config_backends.py\n@@ -1,13 +1,20 @@\n-\"\"\"Validate backend retirement without importing accelerator backends.\"\"\"\n+\"\"\"Validate backend retirement and cuda_graph_config invariants without importing accelerator backends.\"\"\"\n \n+import argparse\n+import json\n+import subprocess\n import sys\n+from pathlib import Path\n from unittest.mock import patch\n \n import pytest\n \n from sglang.srt.model_executor.cuda_graph_config import (\n+    ALLOWED_KEYS_PER_PHASE,\n     Backend,\n     CudaGraphConfig,\n+    Phase,\n+    PhaseConfig,\n     default_prefill_backend,\n     parse_cuda_graph_config_arg,\n )\n@@ -31,5 +38,80 @@ def test_prefill_defaults_do_not_enable_unvalidated_platforms(cuda, expected):\n         assert default_prefill_backend() == expected\n \n \n+def test_cuda_graph_config_module_imports_pure_stdlib():\n+    module_path = (\n+        Path(__file__).resolve().parents[4]\n+        / \"python\"\n+        / \"sglang\"\n+        / \"srt\"\n+        / \"model_executor\"\n+        / \"cuda_graph_config.py\"\n+    )\n+    script = (\n+        \"import importlib.util, sys\\n\"\n+        f\"spec = importlib.util.spec_from_file_location('_cgc_isolated', {str(module_path)!r})\\n\"\n+        \"mod = importlib.util.module_from_spec(spec)\\n\"\n+        \"spec.loader.exec_module(mod)\\n\"\n+        \"bad = [m for m in sys.modules if m == 'torch' or m.startswith('torch.') or m == 'sglang' or m.startswith('sglang.')]\\n\"\n+        \"assert not bad, f'Unexpected non-stdlib imports: {bad}'\\n",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 6.11,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 1.27s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 1.30s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 1.34s\n",
+    "full_stderr": "/exp/repos/sgl-project__sglang/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+  },
+  "trajectory": {
+    "planner_turns": 22,
+    "tool_calls_total": 22,
+    "tool_calls_by_name": {
+      "read_file": 5,
+      "run_command": 12,
+      "edit_file": 3,
+      "manage_task": 2
+    },
+    "failed_tool_steps": 1,
+    "dead_end_samples": [
+      "step=3 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found"
+    ],
+    "unique_files_read": 4,
+    "files_read_list": [
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/python/sglang/srt/model_executor/cuda_graph_config.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/test/registered/unit/model_executor/test_cuda_graph_config_backends.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/python/sglang/srt/arg_groups/cuda_graph_hook.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/test/registered/cpu/test_cpu_graph.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/test/registered/cpu/test_cpu_graph.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/python/sglang/srt/model_executor/cuda_graph_config.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/test/registered/unit/model_executor/test_cuda_graph_config_backends.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M04_sglang_cuda_graph_config_purity/test/registered/cpu/test_cpu_graph.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 87789,
+    "transcript_cache_read_tokens": 866321,
+    "transcript_output_tokens": 10661,
+    "thinking_trace": [
+      "[Turn 4] Reviewing `cuda_graph_config.py` against the three requirements. Initial check confirms adding `capture_warmup_iters` to `PhaseConfig` and updating `ALLOWED_KEYS_PER_PHASE`. Type validation needs strict handling to reject booleans while enforcing positive integer values.\n\nType validation requires raising specific exceptions for invalid integer inputs. Module",
+      "[Turn 8] Initial test patching targets `get_exec` assuming a direct module attribute exists. Lazy-import behavior inside the target backend means the module lacks that attribute during test setup. Rethinking the patch target to reference the runtime context module directly rather than the configuration module.",
+      "[Turn 9] Targeting modifications in the execution configuration module. Initial parameters require adding an optional warmup iteration field to phase settings alongside dictionary validation rules. Validation logic must enforce integer types, explicitly excluding boolean inputs, while ensuring values remain non-negative.\n\nConfiguration parsing requires distinct excep",
+      "[Turn 11] Target test file requires expansion to cover pure-stdlib module import behavior. Verifying that loading the target module in a fresh Python subprocess maintains zero heavy framework dependencies.",
+      "[Turn 13] Execution of the backend configuration tests completed successfully, but the companion hardware graph test is hanging during heavy imports. Suspecting import bottlenecks in the execution runner module, aborting the hanging process to shift execution focus toward the faster configuration unit tests."
+    ]
+  }
+}

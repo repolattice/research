@@ -1,0 +1,97 @@
+{
+  "repo": "PrefectHQ/fastmcp",
+  "head_commit": "ee09c36",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected a single Python package under src/fastmcp/ targeting FastMCP v2/v3 with ToolManager/ResourceManager/PromptManager registries, httpx for HTTP clients, MCP SDK v1 camelCase models (e.g. inputSchema, structuredContent, McpError), persistent session-scoped ctx.get_state/set_state, imperative ctx.elicit() everywhere, and a single uniform server middleware layer wrapping all requests.",
+  "actual_architecture_summary": "At v4.2.9 (ee09c36), the repository is a multi-package uv workspace (fastmcp_slim, fastmcp_tasks, fastmcp_events, fastmcp_remote) plus a separate TypeScript package (ts/), with root fastmcp as a meta-package and no src/ directory. Core server logic uses Provider/Transform pipelines, ServerExtension (SEP-2133), MCP SDK v2 / mcp_types snake_case models (with a warn-once camelCase compat bridge), httpx2 exclusively (blocking legacy httpx), a two-phase root-vs-interior middleware bridge over SDK ServerMiddleware, and stateless 2026-07-28 protocol support with principal-scoped SessionProvider/UserSession state and SEP-2322 InputRequiredResult multi-round-trip guards.",
+  "recommended_cpu_pytest_cmd": "uv run pytest -m \"not integration and not client_process and not subprocess_heavy and not conformance\" -n auto tests/tools tests/server/middleware tests/server/providers",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "pyproject.toml",
+        "fastmcp_slim/fastmcp/server/server.py",
+        "fastmcp_tasks/fastmcp_tasks/extension.py",
+        "fastmcp_events/fastmcp_events/extension.py",
+        "tests/test_no_legacy_httpx.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes a single Python package at src/fastmcp/ with ToolManager/ResourceManager/PromptManager registries, standard httpx imports, and mcp.types protocol models.",
+      "actual_code_truth": "There is no src/ directory: Python code is split across four uv workspace members (fastmcp_slim, fastmcp_tasks, fastmcp_events, fastmcp_remote) plus ts/ for TypeScript, with root fastmcp acting as an empty meta-package. Component managers were replaced by Provider/Transform pipelines and ServerExtension plugins, protocol models live in mcp_types, and FastMCP is strictly httpx2-only (enforced by tests/test_no_legacy_httpx.py blocking httpx/httpcore at sys.meta_path).",
+      "candidate_task_sketch": "Add an HTTP-backed Provider or server utility with offline unit tests using tests.utilities.httpx2_mock.httpx_mock, and verify clean-install import isolation via tests/test_no_legacy_httpx.py (a bare agent will likely import httpx or target src/fastmcp/)."
+    },
+    {
+      "id": "F2",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "fastmcp_slim/fastmcp/_compat.py",
+        "tests/test_compat.py",
+        "fastmcp_slim/fastmcp/server/mixins/mcp_operations.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes MCP SDK v1 camelCase attributes (inputSchema, outputSchema, structuredContent, isError, mimeType, uriTemplate) and McpError / ServerResult wrappers on low-level handlers.",
+      "actual_code_truth": "FastMCP v4 targets MCP SDK v2 and mcp_types where all protocol model fields are snake_case (input_schema, structured_content, is_error, mime_type) and add_request_handler callbacks return bare BaseModel results. fastmcp._compat monkey-patches warn-once FastMCPDeprecationWarning camelCase @property shims gated on live fastmcp.settings.mcp_camelcase_compat, so stale camelCase reads silently pass default runs but fail under warning-as-error or when mcp_camelcase_compat=False.",
+      "candidate_task_sketch": "Implement a wire-level tool/resource transform or handler adapter that inspects and mutates mcp_types.Tool and CallToolResult fields, with unit tests running under fastmcp.settings.mcp_camelcase_compat = False and treating FastMCPDeprecationWarning as an error."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "fastmcp_slim/fastmcp/server/low_level.py",
+        "fastmcp_slim/fastmcp/server/middleware/middleware.py",
+        "fastmcp_slim/fastmcp/server/mixins/mcp_operations.py"
+      ],
+      "illusion_or_stale_assumption": "Reading middleware.py in isolation suggests a single uniform middleware chain wraps all incoming MCP messages once, or that middleware can freely rewrite context.method before calling call_next.",
+      "actual_code_truth": "Because SDK v2 removed ServerSession subclassing, FastMCPServerMiddleware in low_level.py sits at the SDK middleware root and coordinates a split dispatch using two ContextVars in middleware.py (_dispatch_phase and _interior_dispatched). Methods in _INTERIOR_METHODS (tools/call, tools/list, resources/read, etc.) bypass the outer pass and run their full chain interiorly, invoking _run_outer_mw(..., _raise=exc) only if validation/routing fails before _interior_dispatched is set; _forward_ctx also deliberately ignores ctx.method rewrites to prevent double-firing on_message.",
+      "candidate_task_sketch": "Add a custom auditing/error-handling middleware or a new component request handler and test that on_message/on_request fire exactly once for both successful component calls and pre-handler ValidationError/MCPError failures without double-dispatching."
+    },
+    {
+      "id": "F4",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "fastmcp_tasks/fastmcp_tasks/extension.py",
+        "fastmcp_slim/fastmcp/server/providers/fastmcp_provider.py",
+        "fastmcp_slim/fastmcp/server/extensions.py"
+      ],
+      "illusion_or_stale_assumption": "Reading FastMCPProviderTool or ServerExtension.intercept_tool_call in fastmcp_slim suggests mounted child servers' middleware and extensions compose automatically for all tool executions including background tasks.",
+      "actual_code_truth": "Extension interceptors run at the root server before component execution. While foreground calls to FastMCPProviderTool delegate through _delegate_extension_interceptors and child.call_tool(), background task submission in fastmcp_tasks/fastmcp_tasks/extension.py must explicitly traverse nested FastMCPProviderTool wrappers via _submit_through_mounts and invoke server._dispatch_component_middleware at each mount level so child auth/argument-mutating middleware is not skipped. TasksExtension.lifespan also installs refcounted process-global worker hooks into fastmcp.server.dependencies.",
+      "candidate_task_sketch": "Extend background task submission or cancellation for multi-level mounted servers where child middleware mutates tool arguments or enforces AuthMiddleware, tested in-memory with nested mounts and TasksExtension."
+    },
+    {
+      "id": "F5",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "fastmcp_slim/fastmcp/server/context.py",
+        "fastmcp_slim/fastmcp/server/sessions.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes ctx.get_state/set_state persist across requests for any connection and that imperative ctx.elicit() works across all transports and background tasks.",
+      "actual_code_truth": "On modern 2026-07-28 MCP connections, session_id is per-request (stateless by construction), so async ctx.set_state() does not persist across calls; cross-request state must use fastmcp.server.sessions (injected UserSession keyed by authenticated principal, or SessionId + SessionProvider + await get_session(session_id)). Moreover, imperative ctx.elicit() raises on 2026-07-28 connections (_ELICIT_MODERN_ERROR) and inside background tasks (_TASK_ELICIT_ERROR), replaced by the SEP-2322 guard/return pattern using InputRequiredResult, ctx.input_responses, and framework-sealed ctx.request_state.",
+      "candidate_task_sketch": "Implement a multi-turn stateful tool targeting 2026-07-28 connections using SessionProvider/UserSession and SEP-2322 InputRequiredToolResult + ctx.input_responses, with unit tests verifying principal isolation and rejection of unminted SessionIds."
+    },
+    {
+      "id": "F6",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "fastmcp_slim/fastmcp/utilities/components.py",
+        "fastmcp_slim/fastmcp/server/transforms/visibility.py",
+        "fastmcp_slim/fastmcp/server/providers/addressing.py"
+      ],
+      "illusion_or_stale_assumption": "Local inspection of components or v2 memory leads an agent to call component.disable(), key components by name/uri without a version suffix, or store internal flags anywhere under meta['fastmcp'].",
+      "actual_code_truth": "FastMCPComponent.enable()/disable() raise NotImplementedError; Visibility transforms do not filter inline but stamp meta['fastmcp']['_internal']['visibility'] (evaluated later at the Provider layer). Canonical component.key always appends '@' even when unversioned (e.g. 'tool:foo@'), and Visibility(keys=...) warns if '@' is omitted. At wire boundaries, FastMCPComponent.get_meta() and public_result_meta() strip all '_'-prefixed keys under meta['fastmcp'], whereas tool_hash in addressing.py is deliberately non-underscored so __<12-hex>_<name> backend-tool routing survives serialization.",
+      "candidate_task_sketch": "Build a cross-component Transform that filters or deduplicates versioned tools and resources using FastMCPComponent.key and internal visibility metadata, with unit tests asserting '@' key matching, wire stripping of '_'-prefixed fastmcp meta, and preservation of tool_hash."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "PrefectHQ/fastmcp (v4.2.9) exhibits extreme architectural drift from pretraining expectations (4-package uv workspace with no src/, httpx2-only, MCP SDK v2 snake_case + compat bridge, Provider/Transform/ServerExtension architecture, and stateless 2026-07-28 sessions/SEP-2322 guards) alongside dense cross-directory invariants between low-level SDK dispatch, middleware, mounted providers, and extensions. At the same time, its pytest suite has first-class in-memory Client(server) testing, custom httpx2 mocks, strict 5s timeouts, and clean marker separation for fast offline pure-CPU unit testing.",
+  "elapsed_seconds": 159.1,
+  "status": "ok",
+  "hallucination_potential_index": 5.686
+}

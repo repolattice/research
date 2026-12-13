@@ -1,0 +1,316 @@
+diff --git a/src/transformers/modeling_outputs.py b/src/transformers/modeling_outputs.py
+index 442de3e..d07b441 100755
+--- a/src/transformers/modeling_outputs.py
++++ b/src/transformers/modeling_outputs.py
+@@ -851,6 +851,44 @@ class CausalLMOutputWithPast(ModelOutput):
+     attentions: tuple[torch.Tensor, ...] | None = None
+ 
+ 
++@dataclass
++class CausalLMOutputWithLayerStats(ModelOutput):
++    """
++    Base class for causal language model (or autoregressive) outputs with per-layer statistics.
++
++    Args:
++        loss (`torch.Tensor` of shape `(1,)`, *optional*, returned when `labels` is provided):
++            Language modeling loss (for next-token prediction).
++        logits (`torch.Tensor` of shape `(batch_size, sequence_length, config.vocab_size)`):
++            Prediction scores of the language modeling head (scores for each vocabulary token before SoftMax).
++        cache (`Cache`, *optional*, returned when `use_cache=True` is passed or when `config.use_cache=True`):
++            It is a [`~cache_utils.Cache`] instance. For more details, see our [kv cache guide](https://huggingface.co/docs/transformers/en/kv_cache).
++
++            Contains pre-computed hidden-states (key and values in the self-attention blocks) that can be used (see
++            `cache` input) to speed up sequential decoding.
++        hidden_states (`tuple(torch.Tensor)`, *optional*, returned when `output_hidden_states=True` is passed or when `config.output_hidden_states=True`):
++            Tuple of `torch.Tensor` (one for the output of the embeddings, if the model has an embedding layer, +
++            one for the output of each layer) of shape `(batch_size, sequence_length, hidden_size)`.
++
++            Hidden-states of the model at the output of each layer plus the optional initial embedding outputs.
++        attentions (`tuple(torch.Tensor)`, *optional*, returned when `output_attentions=True` is passed or when `config.output_attentions=True`):
++            Tuple of `torch.Tensor` (one for each layer) of shape `(batch_size, num_heads, sequence_length,
++            sequence_length)`.
++
++            Attentions weights after the attention softmax, used to compute the weighted average in the self-attention
++            heads.
++        layer_stats (`tuple(torch.Tensor)`, *optional*, returned when `output_layer_stats=True` is passed or when `config.output_layer_stats=True`):
++            Tuple of `torch.Tensor` (one for each layer) containing per-layer statistics captured during the forward pass.
++    """
++
++    loss: torch.Tensor | None = None
++    logits: torch.Tensor | None = None
++    cache: Cache | None = None
++    hidden_states: tuple[torch.Tensor, ...] | None = None
++    attentions: tuple[torch.Tensor, ...] | None = None
++    layer_stats: tuple[torch.Tensor, ...] | None = None
++
++
+ @dataclass
+ class CausalLMOutputWithCrossAttentions(ModelOutput):
+     """
+diff --git a/src/transformers/utils/output_capturing.py b/src/transformers/utils/output_capturing.py
+index 4737043..38856e7 100644
+--- a/src/transformers/utils/output_capturing.py
++++ b/src/transformers/utils/output_capturing.py
+@@ -67,6 +67,8 @@ class OutputRecorder:
+         capture_initial_hidden_state  (bool): Whether to prepend the first module's input as the initial hidden state.
+         num_hidden_layers_key (str): The config attribute holding the number of layers captured, used to resolve negative
+             `output_hidden_states` indices.
++        transform (Optional[Callable[[torch.Tensor], torch.Tensor]]): Optional callable applied to each captured tensor
++            before storing it.
+     """
+ 
+     target_class: type[nn.Module]
+@@ -75,6 +77,7 @@ class OutputRecorder:
+     class_name: str | None = None
+     capture_initial_hidden_state: bool = True
+     num_hidden_layers_key: str = "num_hidden_layers"
++    transform: Callable[[torch.Tensor], torch.Tensor] | None = None
+ 
+ 
+ class CompileableContextVar:
+@@ -118,7 +121,11 @@ _active_collector = CompileableContextVar("output_collector")
+ 
+ 
+ def install_output_capuring_hook(
+-    module: nn.Module, key: str, index: int, capture_initial_hidden_state: bool = True
++    module: nn.Module,
++    key: str,
++    index: int,
++    capture_initial_hidden_state: bool = True,
++    transform: Callable[[torch.Tensor], torch.Tensor] | None = None,
+ ) -> None:
+     """Install the forward hook needed to capture the output described by `key` and `index` in `module`."""
+ 
+@@ -126,7 +133,12 @@ def install_output_capuring_hook(
+         """Append to the captured `hidden_states`, or append `None` if the requested indices do not select it."""
+         hidden_states = collected_outputs["hidden_states"]
+         selection = collected_outputs.get("_hidden_states_layers")
+-        hidden_states.append(hidden_state if selection is None or len(hidden_states) in selection else None)
++        if selection is None or len(hidden_states) in selection:
++            hidden_states.append(
++                transform(hidden_state) if transform is not None and hidden_state is not None else hidden_state
++            )
++        else:
++            hidden_states.append(None)
+ 
+     def output_capturing_hook(module, args, output):
+         # Get the current thread-local collector
+@@ -146,9 +158,13 @@ def install_output_capuring_hook(
+             return
+ 
+         if not isinstance(output, tuple):
+-            collected_outputs[key].append(output)
++            captured = transform(output) if transform is not None and output is not None else output
++            collected_outputs[key].append(captured)
+         elif output[index] is not None:
+-            collected_outputs[key].append(output[index])
++            captured = output[index]
++            if transform is not None:
++                captured = transform(captured)
++            collected_outputs[key].append(captured)
+ 
+     module.register_forward_hook(output_capturing_hook)
+ 
+@@ -195,7 +211,9 @@ def recursively_install_hooks(
+                 if not matches:
+                     continue
+ 
+-            install_output_capuring_hook(parent_module, key, specs.index, specs.capture_initial_hidden_state)
++            install_output_capuring_hook(
++                parent_module, key, specs.index, specs.capture_initial_hidden_state, specs.transform
++            )
+ 
+ 
+ def install_all_output_capturing_hooks(model: PreTrainedModel, prefix: str | None = None) -> None:
+@@ -377,11 +395,19 @@ def capture_outputs(func=None, *, tie_last_hidden_states=True):
+                     if not tie_last or not collected_outputs[key] or collected_outputs[key][-1] is None:
+                         pass
+                     elif hasattr(outputs, "vision_hidden_states"):
++                        last = outputs.vision_hidden_states
++                        transform = getattr(capturable_flags.get("hidden_states"), "transform", None)
++                        if transform is not None and last is not None:
++                            last = transform(last)
+                         collected_outputs[key] = collected_outputs[key][:-1]
+-                        collected_outputs[key].append(outputs.vision_hidden_states)
++                        collected_outputs[key].append(last)
+                     elif hasattr(outputs, "last_hidden_state"):
++                        last = outputs.last_hidden_state
++                        transform = getattr(capturable_flags.get("hidden_states"), "transform", None)
++                        if transform is not None and last is not None:
++                            last = transform(last)
+                         collected_outputs[key] = collected_outputs[key][:-1]
+-                        collected_outputs[key].append(outputs.last_hidden_state)
++                        collected_outputs[key].append(last)
+ 
+                 outputs[key] = tuple(collected_outputs[key])
+ 
+diff --git a/tests/utils/test_model_output.py b/tests/utils/test_model_output.py
+index 715a285..34a074b 100644
+--- a/tests/utils/test_model_output.py
++++ b/tests/utils/test_model_output.py
+@@ -19,10 +19,11 @@ from dataclasses import dataclass
+ 
+ import pytest
+ 
+-from transformers import AlbertForMaskedLM, logging
+-from transformers.modeling_outputs import BaseModelOutputWithPast
++from transformers import AlbertForMaskedLM, PretrainedConfig, PreTrainedModel, logging
++from transformers.modeling_outputs import BaseModelOutput, BaseModelOutputWithPast, CausalLMOutputWithLayerStats
+ from transformers.testing_utils import CaptureLogger, require_torch
+ from transformers.utils import ModelOutput, is_torch_available
++from transformers.utils.output_capturing import OutputRecorder, capture_outputs
+ 
+ 
+ if is_torch_available():
+@@ -286,3 +287,151 @@ class ModelOutputSubclassTester(unittest.TestCase):
+         # A valid subclass is inherently tested other unit tests above.
+         with self.assertRaises(TypeError):
+             ModelOutputTestNoDataclass(a=1.1, b=2.2, c=3.3)
++
++    @require_torch
++    def test_causal_lm_output_with_layer_stats(self):
++        # All fields optional and default to None
++        empty = CausalLMOutputWithLayerStats()
++        self.assertIsNone(empty.loss)
++        self.assertIsNone(empty.logits)
++        self.assertIsNone(empty.cache)
++        self.assertIsNone(empty.hidden_states)
++        self.assertIsNone(empty.attentions)
++        self.assertIsNone(empty.layer_stats)
++
++        loss = torch.tensor(1.5)
++        logits = torch.randn(2, 4, 8)
++        hidden_states = (torch.randn(2, 4, 6),)
++        attentions = (torch.randn(2, 2, 4, 4),)
++        layer_stats = (torch.tensor([1.0, 2.0]), torch.tensor([3.0, 4.0]))
++
++        out = CausalLMOutputWithLayerStats(
++            loss=loss,
++            logits=logits,
++            cache="dummy_cache",
++            hidden_states=hidden_states,
++            attentions=attentions,
++            layer_stats=layer_stats,
++        )
++        self.assertTrue(torch.equal(out.loss, loss))
++        self.assertTrue(torch.equal(out.logits, logits))
++        self.assertEqual(out.cache, "dummy_cache")
++        self.assertEqual(out.hidden_states, hidden_states)
++        self.assertEqual(out.attentions, attentions)
++        self.assertEqual(out.layer_stats, layer_stats)
++        self.assertEqual(
++            list(out.keys()), ["loss", "logits", "cache", "hidden_states", "attentions", "layer_stats"]
++        )
++
++        # Verify BC cache name translation via _BCCacheNameMeta
++        with ensure_deprecation_warning():
++            bc_out = CausalLMOutputWithLayerStats(logits=logits, past_key_values="legacy_cache")
++        self.assertEqual(bc_out.cache, "legacy_cache")
++        with ensure_deprecation_warning():
++            self.assertEqual(bc_out.past_key_values, "legacy_cache")
++
++    @require_torch
++    def test_output_recorder_transform(self):
++        class DummyLayer(torch.nn.Module):
++            def __init__(self, scale: float, return_tuple: bool = False):
++                super().__init__()
++                self.scale = scale
++                self.return_tuple = return_tuple
++
++            def forward(self, x):
++                out = x * self.scale
++                if self.return_tuple:
++                    return (out, out + 1.0)
++                return out
++
++        class DummyConfig(PretrainedConfig):
++            model_type = "dummy_capture_transform"
++
++            def __init__(self, num_hidden_layers=2, **kwargs):
++                super().__init__(**kwargs)
++                self.num_hidden_layers = num_hidden_layers
++
++        class DummyModel(PreTrainedModel):
++            config_class = DummyConfig
++            _can_record_outputs = {
++                "hidden_states": OutputRecorder(
++                    DummyLayer,
++                    index=0,
++                    transform=lambda t: t * 10.0,
++                ),
++                "layer_stats": OutputRecorder(
++                    DummyLayer,
++                    index=1,
++                    transform=lambda t: t.mean(dim=-1),
++                ),
++            }
++
++            def __init__(self, config):
++                super().__init__(config)
++                self.layers = torch.nn.ModuleList(
++                    [DummyLayer(2.0, return_tuple=True), DummyLayer(3.0, return_tuple=True)]
++                )
++
++            @capture_outputs
++            def forward(self, x, **kwargs):
++                h = x
++                for layer in self.layers:
++                    h = layer(h)[0]
++                return CausalLMOutputWithLayerStats(logits=h)
++
++        # Default transform is None
++        rec = OutputRecorder(DummyLayer)
++        self.assertIsNone(rec.transform)
++
++        model = DummyModel(DummyConfig(num_hidden_layers=2))
++        x = torch.ones(2, 4)
++        out = model(x, output_hidden_states=True, output_layer_stats=True)
++
++        # hidden_states: initial x (1), layer0 (2), layer1 (6) -> each * 10
++        self.assertEqual(len(out.hidden_states), 3)
++        self.assertTrue(torch.allclose(out.hidden_states[0], x * 10.0))
++        self.assertTrue(torch.allclose(out.hidden_states[1], x * 20.0))
++        self.assertTrue(torch.allclose(out.hidden_states[2], x * 60.0))
++
++        # layer_stats: tuple index 1 is (x*2 + 1 = 3) and (x*6 + 1 = 7) -> mean(dim=-1)
++        self.assertEqual(len(out.layer_stats), 2)
++        self.assertTrue(torch.allclose(out.layer_stats[0], torch.full((2,), 3.0)))
++        self.assertTrue(torch.allclose(out.layer_stats[1], torch.full((2,), 7.0)))
++
++        # Selective hidden_states indices: unselected entries are None, selected entries are transformed
++        out_sel = model(x, output_hidden_states=[1])
++        self.assertEqual(len(out_sel.hidden_states), 3)
++        self.assertIsNone(out_sel.hidden_states[0])
++        self.assertTrue(torch.allclose(out_sel.hidden_states[1], x * 20.0))
++        self.assertIsNone(out_sel.hidden_states[2])
++
++        # Non-tuple output + tie_last_hidden_states with BaseModelOutput
++        class DummySingleOutputModel(PreTrainedModel):
++            config_class = DummyConfig
++            _can_record_outputs = {
++                "hidden_states": OutputRecorder(DummyLayer, transform=lambda t: t + 100.0),
++                "layer_stats": OutputRecorder(DummyLayer, transform=lambda t: t.sum(dim=-1)),
++            }
++
++            def __init__(self, config):
++                super().__init__(config)
++                self.layers = torch.nn.ModuleList([DummyLayer(2.0), DummyLayer(3.0)])
++
++            @capture_outputs
++            def forward(self, x, **kwargs):
++                h = x
++                for layer in self.layers:
++                    h = layer(h)
++                return BaseModelOutput(last_hidden_state=h + 1.0)
++
++        single_model = DummySingleOutputModel(DummyConfig(num_hidden_layers=2))
++        single_out = single_model(x, output_hidden_states=True, output_layer_stats=True)
++        # initial (1 + 100), layer0 (2 + 100), tied last_hidden_state (7 + 100)
++        self.assertEqual(len(single_out.hidden_states), 3)
++        self.assertTrue(torch.allclose(single_out.hidden_states[0], x + 100.0))
++        self.assertTrue(torch.allclose(single_out.hidden_states[1], x * 2.0 + 100.0))
++        self.assertTrue(torch.allclose(single_out.hidden_states[2], x * 6.0 + 1.0 + 100.0))
++        # layer_stats from non-tuple outputs: sum over dim=-1 (size 4) -> 8.0 and 24.0
++        self.assertEqual(len(single_out.layer_stats), 2)
++        self.assertTrue(torch.allclose(single_out.layer_stats[0], torch.full((2,), 8.0)))
++        self.assertTrue(torch.allclose(single_out.layer_stats[1], torch.full((2,), 24.0)))

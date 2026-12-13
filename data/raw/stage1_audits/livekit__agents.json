@@ -1,0 +1,99 @@
+{
+  "repo": "livekit/agents",
+  "head_commit": "f709a41",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 8,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected a Python monorepo with livekit-agents and livekit-plugins, centered on the v1.0 rewrite that replaced v0.x VoicePipelineAgent/MultimodalAgent and @llm.ai_callable with Agent, AgentSession, @function_tool, ChatContext, and AgentTask. Expected Worker/WorkerOptions with cli.run_app(WorkerOptions(entrypoint_fnc=...)), a rich Python console/dev CLI, flat turn/endpointing/interruption kwargs on AgentSession, RoomInputOptions/RoomOutputOptions passed to AgentSession.start(), mcp_servers passed directly to Agent/AgentSession, and metrics_collected events for telemetry.",
+  "actual_architecture_summary": "At livekit-agents@1.9.2, the repo has evolved far beyond v1.0 across 90+ workspace plugins and a much deeper core runtime: Worker is now AgentServer with @server.rtc_session() decorators (WorkerOptions/WorkerType remain as aliases); the rich Python CLI was deprecated into cli/_legacy.py (1,994 lines) in favor of a thin Go-CLI TCP bridge (cli/cli.py + voice/remote_session.py); AgentSession/Agent migrated flat turn kwargs to nested TurnHandlingOptions TypedDicts with inference.TurnDetector() and inference.VAD(model='silero') defaults; RoomInputOptions/RoomOutputOptions were superseded by unified RoomOptions; MCP integration moved from mcp_servers to Toolset/MCPToolset in tools; a hosted livekit.agents.inference layer supports model strings, DuplexModel (adapted via DuplexRealtimeAdapter), AvatarSession, and DecisionModel; new subsystems include beta/guardrail.py (DecisionGuardrail, BlockResponse, SteerResponse), voice/tool_executor.py (async tools, duplicate policies, ToolResult), voice/amd/, voice/ivr/, beta/translation/, simulation/, and session_usage_updated replacing deprecated metrics_collected.",
+  "recommended_cpu_pytest_cmd": "uv run pytest --unit",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "livekit-agents/livekit/agents/voice/agent_session.py",
+        "livekit-agents/livekit/agents/voice/turn.py",
+        "livekit-agents/livekit/agents/voice/agent.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory and the main Args docstring of AgentSession.__init__ lead an agent to configure turn handling with flat kwargs like min_endpointing_delay, max_endpointing_delay, allow_interruptions, turn_detection, and preemptive_generation, or to mix them with turn_handling=TurnHandlingOptions(...), and to assume vad/turn_detection default to None/VAD-only.",
+      "actual_code_truth": "All 11 flat turn kwargs are deprecated via @deprecate_params (target v2.0) in favor of nested TypedDict turn_handling=TurnHandlingOptions(endpointing=..., interruption=..., preemptive_generation=..., user_turn_limit=..., turn_detection=...). Crucially, both AgentSession.__init__ and Agent.__init__ only call _migrate_turn_handling(...) when turn_handling is NOT_GIVEN—if a caller supplies turn_handling alongside any legacy kwarg, the legacy kwargs are silently dropped. Moreover, omitting vad now defaults to bundled inference.VAD(model='silero'), omitting turn_detection defaults to inference.TurnDetector(), and _resolve_endpointing switches defaults from (0.5s, 3.0s) to tighter (0.3s, 2.5s) when turn_detection is a _StreamingTurnDetector.",
+      "candidate_task_sketch": "Fix or extend AgentSession/Agent turn_handling option merging so explicitly passed legacy kwargs don't silently disappear or conflict when partial TurnHandlingOptions are provided, and verify _StreamingTurnDetector vs non-streaming endpointing default resolution in a @pytest.mark.virtual_time unit test."
+    },
+    {
+      "id": "F2",
+      "category": "stale_comment_or_doc",
+      "severity": "high",
+      "files_involved": [
+        "livekit-agents/livekit/agents/voice/room_io/types.py",
+        "livekit-agents/livekit/agents/voice/agent_session.py",
+        "livekit-agents/livekit/agents/__init__.py"
+      ],
+      "illusion_or_stale_assumption": "Reading top-level livekit/agents/__init__.py (which exports RoomInputOptions and RoomOutputOptions but NOT RoomOptions) and AgentSession.start()'s docstring (which still documents room_input_options, room_output_options, and 'start a ChatCLI', and whose @overload stubs show record: bool | RecordingOptions = True) misleads an engineer into using the deprecated RoomInputOptions/RoomOutputOptions API and assuming record defaults to True.",
+      "actual_code_truth": "RoomInputOptions and RoomOutputOptions are deprecated in favor of room_io.RoomOptions (with nested TextInputOptions, AudioInputOptions, VideoInputOptions, AudioOutputOptions, TextOutputOptions). RoomOptions._ensure_options() emits a warning and silently discards room_input_options/room_output_options if room_options is also passed. In AgentSession.start(), the actual implementation defaults record to NOT_GIVEN and resolves it to job_ctx.job.enable_recording if job_ctx else False (contradicting the @overload stubs' = True default), and console mode uses AgentsConsole/TcpSessionTransport rather than ChatCLI.",
+      "candidate_task_sketch": "Add a new RoomOptions field (e.g. a transcription or audio output option), wire legacy conversion in RoomOptions._create_from_legacy, and fix record default / overload consistency in AgentSession.start() with offline unit tests in tests/test_room_io.py."
+    },
+    {
+      "id": "F3",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "livekit-agents/livekit/agents/worker.py",
+        "livekit-agents/livekit/agents/cli/cli.py",
+        "livekit-agents/livekit/agents/cli/_legacy.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory (and even AGENTS.md's 'python myagent.py console/dev' examples) assumes the primary runtime entrypoint is Worker + cli.run_app(WorkerOptions(entrypoint_fnc=...)) backed by an in-process Rich/Typer Python console CLI.",
+      "actual_code_truth": "Worker has been replaced by AgentServer using @server.rtc_session(agent_name=..., on_request=..., on_session_end=..., on_simulation_end=...) (single-entrypoint enforced at registration), while WorkerOptions = ServerOptions and WorkerType = ServerType exist only as aliases. Meanwhile, the entire 1,994-line Rich/Typer CLI (console/dev/connect/download-files) was deprecated into cli/_legacy.py; cli/cli.py is now a thin bridge driven by the external Go CLI (`lk agent ...`) over TCP (TcpSessionTransport, TcpAudioInput, TcpAudioOutput) with a custom _ExitCli(SystemExit) signal-escalation watchdog.",
+      "candidate_task_sketch": "Implement or fix an AgentServer lifecycle hook or CLI signal/TCP console wiring behavior (e.g., agent_name env precedence LIVEKIT_AGENT_NAME_OVERRIDE > arg > LIVEKIT_AGENT_NAME, or token-mode vs API-key auth) tested offline in tests/test_worker.py."
+    },
+    {
+      "id": "F4",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "livekit-agents/livekit/agents/voice/agent_session.py",
+        "livekit-agents/livekit/agents/voice/agent.py",
+        "livekit-agents/livekit/agents/llm/tool_context.py",
+        "livekit-agents/livekit/agents/llm/mcp.py"
+      ],
+      "illusion_or_stale_assumption": "Reading AgentSession.__init__'s docstring (which lists mcp_servers as a regular parameter without noting deprecation, and omits mcp_servers from the @deprecate_params decorator) leads an agent to pass MCPServer instances via mcp_servers=[...] instead of the Toolset abstraction.",
+      "actual_code_truth": "Passing mcp_servers to Agent or AgentSession is deprecated (only warned at runtime in Agent.__init__ / AgentSession.__init__) in favor of wrapping servers in MCPToolset (subclassing AsyncToolset -> Toolset) and passing them in tools=[...]. Toolset introduces an async setup()/aclose() lifecycle where agent-scoped toolsets (Agent(tools=...)) close on AgentActivity end/handoff while session-scoped toolsets (AgentSession(tools=...)) stay open until session shutdown, and MCPToolset adds per-tool MCPToolOptions (flags, on_duplicate, duplicate_scope, report_progress) unavailable on bare MCPServer.",
+      "candidate_task_sketch": "Extend Toolset/MCPToolset lifecycle or error-handling (ToolsetError recoverability, nested toolset setup/aclose scoping across agent handoffs) and write offline unit tests verifying session-scoped vs agent-scoped toolset teardown."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "livekit-agents/livekit/agents/voice/agent.py",
+        "livekit-agents/livekit/agents/llm/duplex_adapter.py",
+        "livekit-agents/livekit/agents/beta/guardrail.py",
+        "livekit-agents/livekit/agents/voice/agent_activity.py"
+      ],
+      "illusion_or_stale_assumption": "An engineer adding features to AgentActivity or writing a DecisionGuardrail handler may assume DuplexModel is handled directly in AgentActivity or that SteerResponse(instructions=..., tool_calls=...) behaves identically across LLM, RealtimeModel, and DuplexModel pipelines.",
+      "actual_code_truth": "Agent.__init__ (and AgentSession) transparently wraps any DuplexModel in DuplexRealtimeAdapter on ingestion, so downstream AgentActivity only ever sees RealtimeModel/RealtimeSession and audio gating (FixedGate/AdaptiveNoiseGate) happens inside llm/duplex_adapter.py. Simultaneously, beta/guardrail.py's SteerResponse enforces subtle cross-module invariants with AgentActivity: a steered turn disables preemptive generation reuse, tool_calls are unsupported on realtime/duplex models, and if tool_calls return None (or hand off) without tool_choice set, SteerResponse.instructions are silently unused (only logged as a warning).",
+      "candidate_task_sketch": "Add a new guardrail steering rule or fix SteerResponse interaction with preemptive generation / tool_choice / handoffs in voice/agent_activity.py and beta/guardrail.py, verified with offline fake-LLM unit tests."
+    },
+    {
+      "id": "F6",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "livekit-agents/livekit/agents/voice/tool_executor.py",
+        "livekit-agents/livekit/agents/llm/tool_context.py",
+        "tests/conftest.py",
+        "tests/virtual_time.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes function tools simply return a value or raise StopResponse/ToolError synchronously within a turn, and that new pytest unit tests can be dropped into tests/ without special markers or clock handling.",
+      "actual_code_truth": "Tool execution now has a full background/async engine in voice/tool_executor.py with ToolResult(output, reply_required=False) (distinct from StopResponse), on_duplicate ('allow'|'reject'|'replace'|'confirm') + duplicate_scope ('name'|'name_and_args'), ToolHandlingOptions['async_options'] resolved across AgentSession -> Agent -> AsyncToolset (most specific wins), and session-scoped in-flight tracking in a WeakKeyDictionary (_RunningTasks). Additionally, tests/conftest.py enforces pre-import module-level category markers (e.g. pytestmark = pytest.mark.unit) and fails collection on unmarked test files, while timing-sensitive voice tests must use @pytest.mark.virtual_time (tests/virtual_time.py) which patches both loop.time() and Pydantic Field(default_factory=time.time).",
+      "candidate_task_sketch": "Fix a bug in duplicate_scope='name_and_args' argument normalization or AsyncToolOptions precedence across AgentSession/Agent/AsyncToolset in voice/tool_executor.py, with a properly categorized pytestmark = pytest.mark.unit test."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "livekit/agents (at v1.9.2) exhibits severe pretraining-memory drift from v1.0 alongside dense dual-track migrations, stale docstrings/overloads, and non-obvious cross-directory invariants across voice/, llm/, cli/, worker.py, inference/, and beta/. At the same time, its offline CPU testability is excellent thanks to pre-import --unit category filtering, fake STT/TTS/VAD harnesses, and deterministic @pytest.mark.virtual_time execution.",
+  "elapsed_seconds": 178.1,
+  "status": "ok",
+  "hallucination_potential_index": 5.32
+}

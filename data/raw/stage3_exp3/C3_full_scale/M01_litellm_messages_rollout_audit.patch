@@ -1,0 +1,119 @@
+diff --git a/litellm/__init__.py b/litellm/__init__.py
+index e17ad3eb..282b4bcf 100644
+--- a/litellm/__init__.py
++++ b/litellm/__init__.py
+@@ -1750,6 +1750,7 @@ if TYPE_CHECKING:
+     from .messages.dispatch import (
+         anthropic_messages as anthropic_messages,
+         anthropic_messages_handler as anthropic_messages_handler,
++        describe_messages_routing as describe_messages_routing,
+     )
+     from .files.main import (
+         AzureOpenAIFilesAPI as AzureOpenAIFilesAPI,
+diff --git a/litellm/_lazy_imports_registry.py b/litellm/_lazy_imports_registry.py
+index 27b239ec..517bd16a 100644
+--- a/litellm/_lazy_imports_registry.py
++++ b/litellm/_lazy_imports_registry.py
+@@ -34,6 +34,7 @@ LAZY_ATTRIBUTES: Final[Mapping[str, Mapping[str, tuple[str, str]]]] = MappingPro
+                 "Router": (".router", "Router"),
+                 "anthropic_messages": (".messages.dispatch", "anthropic_messages"),
+                 "anthropic_messages_handler": (".messages.dispatch", "anthropic_messages_handler"),
++                "describe_messages_routing": (".messages.dispatch", "describe_messages_routing"),
+                 "_arealtime": (".realtime_api.main", "_arealtime"),
+                 "acreate_realtime_client_secret": (".realtime_api.main", "acreate_realtime_client_secret"),
+                 "acreate_realtime_transcription_session": (
+diff --git a/litellm/messages/__init__.py b/litellm/messages/__init__.py
+index 7c492ba4..de1be25a 100644
+--- a/litellm/messages/__init__.py
++++ b/litellm/messages/__init__.py
+@@ -1,3 +1,3 @@
+-from .dispatch import anthropic_messages, anthropic_messages_handler
++from .dispatch import anthropic_messages, anthropic_messages_handler, describe_messages_routing
+ 
+-__all__ = ("anthropic_messages", "anthropic_messages_handler")
++__all__ = ("anthropic_messages", "anthropic_messages_handler", "describe_messages_routing")
+diff --git a/litellm/messages/dispatch.py b/litellm/messages/dispatch.py
+index 9ab65876..a7fbc3cc 100644
+--- a/litellm/messages/dispatch.py
++++ b/litellm/messages/dispatch.py
+@@ -24,13 +24,14 @@ from litellm.rust_bridge.public_call import (
+     native_acall_hook,
+     native_call,
+     native_call_hook,
++    optional_sequence,
+     optional_str,
+     signature,
+ )
+ from litellm.types.llms.anthropic_messages.anthropic_response import AnthropicMessagesResponse
+ from litellm.types.router import GenericLiteLLMParams
+ 
+-__all__ = ("anthropic_messages", "anthropic_messages_handler")
++__all__ = ("anthropic_messages", "anthropic_messages_handler", "describe_messages_routing")
+ 
+ MessagesResult: TypeAlias = AnthropicMessagesResponse | Iterator[bytes] | AsyncIterator[object]
+ PythonMessages: TypeAlias = Callable[..., MessagesResult | Coroutine[object, object, MessagesResult]]
+@@ -149,6 +150,64 @@ def messages_target(
+     )
+ 
+ 
++def _stop_sequences(value: object) -> tuple[str, ...] | None:
++    items: Final = optional_sequence(value)
++    if items is None:
++        return None
++    return tuple(item for item in items if isinstance(item, str))
++
++
++def describe_messages_routing(
++    model: str,
++    *,
++    custom_llm_provider: str | None = None,
++    model_info: object = None,
++    api_base: str | None = None,
++    **call_kwargs: object,  # kwargs-ok: accepts /v1/messages call arguments for routing inspection
++) -> dict[str, object]:  # mutable-ok: public diagnostic dict contract
++    resolved_model, resolved_provider = _resolved_model(model, custom_llm_provider)
++    target: Final = _route_target(
++        model,
++        resolved_model,
++        resolved_provider,
++        model_info,
++        api_base,
++        compacting=call_kwargs.get("compaction") is not None,
++        stop_sequences=_stop_sequences(call_kwargs.get("stop_sequences")),
++    )
++    request_kwargs: Final[Mapping[str, object]] = MappingProxyType(
++        {
++            **call_kwargs,
++            "model": model,
++            "custom_llm_provider": custom_llm_provider,
++            "model_info": model_info,
++            "api_base": api_base,
++        }
++    )
++    request: Final = native_call(_MESSAGES, (), request_kwargs)
++    detected_features: Final = detectors.detected(_FEATURES, request)
++    base_context: Final = RouteContext(
++        Route.MESSAGES,
++        provider=resolved_provider,
++        model=model,
++        target=target,
++    )
++    context: Final = RouteContext(
++        Route.MESSAGES,
++        provider=resolved_provider,
++        model=model,
++        target=target,
++        features=detected_features,
++    )
++    return {
++        "provider": resolved_provider,
++        "target": target.name,
++        "rollout": catalog.rollout(context).name,
++        "has_python_fallback": catalog.rollout(base_context) is not Rollout.RUST_REQUIRED,
++        "python_only_features": tuple(sorted(feature.value for feature in detected_features)),
++    }
++
++
+ _NATIVE_COMMON_FEATURES: Final = frozenset(
+     {
+         Feature.TIMEOUT_VARIANTS,

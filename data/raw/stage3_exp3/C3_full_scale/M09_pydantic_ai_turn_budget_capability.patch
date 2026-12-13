@@ -1,0 +1,66 @@
+diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+index aed6de4..05c5871 100644
+--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+@@ -72,6 +72,7 @@ from .set_tool_metadata import SetToolMetadata
+ from .thinking import Thinking
+ from .thread_executor import UseThreadExecutor
+ from .toolset import Toolset
++from .turn_budget import TurnBudgetCapability
+ from .web_fetch import WebFetch
+ from .web_search import WebSearch
+ from .windows_workspace import WindowsWorkspace
+@@ -113,6 +114,7 @@ CAPABILITY_TYPES: dict[str, type[AbstractCapability[Any]]] = {
+         Thinking,
+         ToolSearch,
+         Toolset,
++        TurnBudgetCapability,
+         WebFetch,
+         WebSearch,
+         WindowsWorkspace,
+@@ -189,6 +191,7 @@ __all__ = [
+     'ToolSearchStrategy',
+     'keywords_search',
+     'Toolset',
++    'TurnBudgetCapability',
+     'UseThreadExecutor',
+     'WebFetch',
+     'WebSearch',
+diff --git a/tests/capability_cases.py b/tests/capability_cases.py
+index be2e712..8ca1ee1 100644
+--- a/tests/capability_cases.py
++++ b/tests/capability_cases.py
+@@ -67,6 +67,7 @@ from pydantic_ai.capabilities import (
+     Thinking,
+     ToolSearch,
+     Toolset,
++    TurnBudgetCapability,
+     UseThreadExecutor,
+     WebFetch,
+     WebSearch,
+@@ -482,6 +483,10 @@ def _check_thread_executor(merged: UseThreadExecutor) -> None:
+     assert merged.executor is _SECOND_EXECUTOR, 'the executor that would have shadowed the other'
+ 
+ 
++def _check_turn_budget(merged: TurnBudgetCapability) -> None:
++    assert merged.max_turns == 5, 'a scalar takes the later value'
++
++
+ CASES: dict[str, CapabilityCase] = {
+     # -- One per agent: a default `id`, and `combine` says what two of them mean. --
+     'Caching': CapabilityCase(
+@@ -627,6 +632,14 @@ CASES: dict[str, CapabilityCase] = {
+         ),
+         build=lambda _: UseThreadExecutor(ThreadPoolExecutor(max_workers=1)),
+     ),
++    'TurnBudgetCapability': CapabilityCase(
++        Combines(
++            'an agent has one turn budget',
++            lambda: (TurnBudgetCapability(3), TurnBudgetCapability(5)),
++            _check_turn_budget,
++        ),
++        build=lambda _: TurnBudgetCapability(10),
++    ),
+     'ModelInstructions': CapabilityCase(
+         Narrows(
+             'one block per id; merging two mappings would let one shadow the other, so two that differ need their own ids',

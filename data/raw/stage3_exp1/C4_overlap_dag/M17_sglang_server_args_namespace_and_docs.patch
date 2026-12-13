@@ -1,0 +1,49 @@
+ M docs/docs/advanced_features/server_arguments.mdx
+ M python/sglang/srt/arg_groups/field_order.py
+ M python/sglang/srt/arg_groups/fields/observability.py
+?? .agents/hooks.json
+?? .repolattice/
+---DIFF---
+diff --git a/docs/docs/advanced_features/server_arguments.mdx b/docs/docs/advanced_features/server_arguments.mdx
+index 2aa49c8..ef528af 100644
+--- a/docs/docs/advanced_features/server_arguments.mdx
++++ b/docs/docs/advanced_features/server_arguments.mdx
+@@ -960,6 +960,12 @@ Please consult the documentation below and [server_args.py](https://github.com/s
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>Target(s) for request logging: 'stdout' and/or directory path(s) for file output. Can specify multiple targets, e.g., '--log-requests-target stdout /my/path'.</td>
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.02)"}}>`None`</td>
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>List[str]</td>
++    </tr>
++        <tr>
++      <td style={{padding: "9px 12px", fontWeight: 500, backgroundColor: "rgba(255,255,255,0.02)"}}>`--request-audit-header`</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>Optional HTTP header name to record in server request audit logs.</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.02)"}}>`None`</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>Type: str</td>
+     </tr>
+         <tr>
+       <td style={{padding: "9px 12px", fontWeight: 500, backgroundColor: "rgba(255,255,255,0.02)"}}>`--uvicorn-access-log-exclude-prefixes`</td>
+diff --git a/python/sglang/srt/arg_groups/field_order.py b/python/sglang/srt/arg_groups/field_order.py
+index f02d24d..2c2080b 100644
+--- a/python/sglang/srt/arg_groups/field_order.py
++++ b/python/sglang/srt/arg_groups/field_order.py
+@@ -608,5 +608,6 @@ POSITIONAL_FIELD_ORDER = (
+     "lm_head_vp_size",
+     "enable_flashindexer",
+     "training_free_loop",
++    "request_audit_header",
+ )
+ # fmt: on
+diff --git a/python/sglang/srt/arg_groups/fields/observability.py b/python/sglang/srt/arg_groups/fields/observability.py
+index 6b26010..a22436b 100644
+--- a/python/sglang/srt/arg_groups/fields/observability.py
++++ b/python/sglang/srt/arg_groups/fields/observability.py
+@@ -54,6 +54,10 @@ class Observability(msgspec.Struct):
+         Optional[List[str]],
+         "Target(s) for request logging: 'stdout' and/or directory path(s) for file output. Can specify multiple targets, e.g., '--log-requests-target stdout /my/path'. ",
+     ] = None
++    request_audit_header: A[
++        Optional[str],
++        "Optional HTTP header name to record in server request audit logs.",
++    ] = None
+     log_schedule_decisions: A[
+         bool,
+         "Log the outcome of every prefill pass that evaluates the waiting queue: picked vs left in queue, running and preempted counts, KV free/evictable tokens, and the picked rids (first 16). Logged on attention TP/CP rank 0 only. Passes that return early (e.g. running batch full, no free request slots) are not logged, and a pass that picks nothing is logged only when its counters differ from the previous empty pass. Verbose, so off by default.",

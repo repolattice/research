@@ -1,0 +1,68 @@
+ M AGENTS.md
+ M tests/test_envs.py
+ M vllm/envs.py
+---DIFF---
+diff --git a/tests/test_envs.py b/tests/test_envs.py
+index 06db9d7..7fb12d4 100644
+--- a/tests/test_envs.py
++++ b/tests/test_envs.py
+@@ -58,6 +58,17 @@ def test_chat_template_fuel_is_not_compile_factor(monkeypatch: pytest.MonkeyPatc
+     assert "VLLM_CHAT_TEMPLATE_FUEL" not in envs.compile_factors()
+ 
+ 
++def test_request_audit_tag(monkeypatch: pytest.MonkeyPatch):
++    monkeypatch.delenv("VLLM_REQUEST_AUDIT_TAG", raising=False)
++    assert envs.VLLM_REQUEST_AUDIT_TAG == ""
++    assert envs.get_request_audit_tag() == ""
++
++    monkeypatch.setenv("VLLM_REQUEST_AUDIT_TAG", "  prod-us-east  ")
++    assert envs.VLLM_REQUEST_AUDIT_TAG == "  prod-us-east  "
++    assert envs.get_request_audit_tag() == "prod-us-east"
++    assert "VLLM_REQUEST_AUDIT_TAG" not in envs.compile_factors()
++
++
+ def test_frontend_and_install_envs_are_not_compile_factors(
+     monkeypatch: pytest.MonkeyPatch,
+ ):
+diff --git a/vllm/envs.py b/vllm/envs.py
+index f8a09cb..bc09d98 100644
+--- a/vllm/envs.py
++++ b/vllm/envs.py
+@@ -367,6 +367,7 @@ if TYPE_CHECKING:
+     VLLM_NIC_SELECTION_VARS: str = ""
+     VLLM_ENABLE_HPC_OPS: bool = False
+     VLLM_REQUEST_BODY_LOG_LEVEL: str = "DEBUG"
++    VLLM_REQUEST_AUDIT_TAG: str = ""
+     VLLM_TEST_FORCE_LOAD_FORMAT: str = "dummy"
+     VLLM_MOE_ROUTING_SIMULATION_STRATEGY: str = ""
+     VLLM_PROCESS_NAME_PREFIX: str = "VLLM"
+@@ -2540,6 +2541,8 @@ environment_variables: dict[str, Callable[[], Any]] = {
+     "VLLM_REQUEST_BODY_LOG_LEVEL": lambda: os.getenv(
+         "VLLM_REQUEST_BODY_LOG_LEVEL", "DEBUG"
+     ).upper(),
++    # Optional operator tag attached to HTTP access/audit logs.
++    "VLLM_REQUEST_AUDIT_TAG": lambda: os.getenv("VLLM_REQUEST_AUDIT_TAG", ""),
+ }
+ 
+ 
+@@ -2606,6 +2609,12 @@ def is_set(name: str):
+     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+ 
+ 
++def get_request_audit_tag() -> str:
++    """Return the stripped value of VLLM_REQUEST_AUDIT_TAG."""
++    value: str = getattr(sys.modules[__name__], "VLLM_REQUEST_AUDIT_TAG")
++    return value.strip()
++
++
+ def compile_factors() -> dict[str, object]:
+     """Return env vars used for torch.compile cache keys.
+ 
+@@ -2727,6 +2736,7 @@ def compile_factors() -> dict[str, object]:
+         "VLLM_RUST_FRONTEND_PATH",
+         "FORCE_COLOR",
+         "VLLM_REQUEST_BODY_LOG_LEVEL",
++        "VLLM_REQUEST_AUDIT_TAG",
+         # Where Engram host tables live; the GPU views and graphs are the same.
+         "VLLM_ROCM_ENGRAM_HIP_VMM",
+     }

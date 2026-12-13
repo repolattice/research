@@ -1,0 +1,213 @@
+diff --git a/tests/v1/kv_offload/test_file_mapper.py b/tests/v1/kv_offload/test_file_mapper.py
+index ba28219..3b77b32 100644
+--- a/tests/v1/kv_offload/test_file_mapper.py
++++ b/tests/v1/kv_offload/test_file_mapper.py
+@@ -4,6 +4,8 @@
+ 
+ from unittest.mock import MagicMock
+ 
++import pytest
++
+ from vllm.v1.kv_offload.base import OffloadingSpec, make_offload_key
+ from vllm.v1.kv_offload.config import (
+     OffloadingCacheConfig,
+@@ -34,7 +36,7 @@ def make_mapper_from_offloading_spec(**kwargs) -> FileMapper:
+         ),
+         worker_kv_bytes_per_block=0,
+         enable_kv_cache_events=False,
+-        extra_config={},
++        extra_config=kwargs.get("extra_config", {}),
+         engine_id="test-engine",
+         model=OffloadingModelConfig(
+             name=kwargs.get("model_name", "test-model"),
+@@ -63,11 +65,14 @@ def make_mapper_from_offloading_spec(**kwargs) -> FileMapper:
+     )
+     spec = MagicMock(spec=OffloadingSpec)
+     spec.config = config
++    if "spec_extra_config" in kwargs:
++        spec.extra_config = kwargs["spec_extra_config"]
+     return FileMapper.from_offloading_spec(
+         root_dir=kwargs.get("root_dir", "/tmp/cache"),
+         offloading_spec=spec,
+         blocks_per_file=config.cache.blocks_per_chunk,
+         parallel_agnostic=kwargs.get("parallel_agnostic", False),
++        storage_tag=kwargs.get("storage_tag"),
+     )
+ 
+ 
+@@ -331,3 +336,93 @@ def test_replicated_layout_run_config_tp_invariant():
+     tp2 = make_mapper_from_offloading_spec(tp_size=2, world_size=2, rank=0, **shared)
+     tp4 = make_mapper_from_offloading_spec(tp_size=4, world_size=4, rank=2, **shared)
+     assert tp2.get_run_config() == tp4.get_run_config()
++
++
++# ---------------------------------------------------------------------------
++# storage_tag: optional namespace isolation
++# ---------------------------------------------------------------------------
++
++
++def test_storage_tag_unset_and_empty_preserve_hash():
++    untagged = make_mapper_from_offloading_spec()
++    explicit_none = make_mapper_from_offloading_spec(storage_tag=None)
++    empty_str = make_mapper_from_offloading_spec(storage_tag="")
++
++    for fm in (untagged, explicit_none, empty_str):
++        assert fm.storage_tag is None
++        assert "storage_tag" not in fm.fields
++        assert fm.base_path == untagged.base_path
++
++
++def test_storage_tag_isolates_base_path_and_persists_with_parallel_agnostic():
++    untagged = make_mapper_from_offloading_spec(
++        is_parallelism_agnostic=True, parallel_agnostic=True
++    )
++    tag_a = make_mapper_from_offloading_spec(
++        is_parallelism_agnostic=True, parallel_agnostic=True, storage_tag="tenant-a"
++    )
++    tag_b = make_mapper_from_offloading_spec(
++        is_parallelism_agnostic=True,
++        parallel_agnostic=True,
++        storage_tag="v1.0_tenant-B",
++    )
++
++    assert tag_a.storage_tag == "tenant-a"
++    assert tag_a.fields["storage_tag"] == "tenant-a"
++    assert tag_a.get_run_config()["storage_tag"] == "tenant-a"
++    assert tag_b.storage_tag == "v1.0_tenant-B"
++    assert len({untagged.base_path, tag_a.base_path, tag_b.base_path}) == 3
++
++
++@pytest.mark.parametrize(
++    "bad_tag",
++    ["a/b", "a\\b", "has space", " ", "valid\n", "a:b", "tag@1", 123],
++)
++def test_storage_tag_rejects_invalid_values(bad_tag):
++    with pytest.raises(ValueError):
++        FileMapper(
++            root_dir="/tmp/cache",
++            model_name="test-model",
++            tokens_per_hash=16,
++            blocks_per_file=1,
++            tp_size=1,
++            pp_size=1,
++            pcp_size=1,
++            dcp_size=1,
++            rank=0,
++            dtype="float16",
++            storage_tag=bad_tag,
++        )
++
++
++def test_from_offloading_spec_falls_back_to_extra_config_storage_tag():
++    from_spec_attr = make_mapper_from_offloading_spec(
++        spec_extra_config={"storage_tag": "ns-spec"}
++    )
++    from_config_attr = make_mapper_from_offloading_spec(
++        extra_config={"storage_tag": "ns-cfg"}
++    )
++    overridden = make_mapper_from_offloading_spec(
++        spec_extra_config={"storage_tag": "ns-spec"},
++        storage_tag="ns-explicit",
++    )
++    cleared = make_mapper_from_offloading_spec(
++        spec_extra_config={"storage_tag": "ns-spec"},
++        storage_tag="",
++    )
++    non_mapping = make_mapper_from_offloading_spec(spec_extra_config=None)
++
++    assert from_spec_attr.storage_tag == "ns-spec"
++    assert from_config_attr.storage_tag == "ns-cfg"
++    assert overridden.storage_tag == "ns-explicit"
++    assert cleared.storage_tag is None
++    assert "storage_tag" not in cleared.fields
++    assert non_mapping.storage_tag is None
++    assert len(
++        {
++            from_spec_attr.base_path,
++            from_config_attr.base_path,
++            overridden.base_path,
++            cleared.base_path,
++        }
++    ) == 4
+diff --git a/vllm/v1/kv_offload/file_mapper.py b/vllm/v1/kv_offload/file_mapper.py
+index 70e9187..7886d9b 100644
+--- a/vllm/v1/kv_offload/file_mapper.py
++++ b/vllm/v1/kv_offload/file_mapper.py
+@@ -3,6 +3,8 @@
+ 
+ import hashlib
+ import json
++import re
++from collections.abc import Mapping
+ 
+ from vllm.distributed.kv_transfer.kv_connector.v1.offloading.canonical_mapping import (
+     canonical_format_id,
+@@ -16,6 +18,7 @@ from vllm.v1.kv_offload.base import (
+ 
+ _BASE_PATH_HASH_LEN = 12
+ _CONFIG_FILENAME = "config.json"
++_STORAGE_TAG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+ 
+ 
+ class FileMapper:
+@@ -38,12 +41,26 @@ class FileMapper:
+         parallel_agnostic: bool = False,
+         replicated_layout: bool = False,
+         canonical_format: str | None = None,
++        storage_tag: str | None = None,
+     ):
+         """Initialize the file mapper. Each worker constructs its own, but
+         `config.json` is shared across workers since rank lives outside the hash.
+         When `parallel_agnostic=True`, tp/pp/pcp/dcp are forced to 1 and rank
+         to 0 so multiple parallelism layouts collapse into the same folder.
+         """
++        if storage_tag is not None:
++            if not isinstance(storage_tag, str):
++                raise ValueError(
++                    f"storage_tag must be a string, got {type(storage_tag).__name__}"
++                )
++            if storage_tag == "":
++                storage_tag = None
++            elif not _STORAGE_TAG_RE.fullmatch(storage_tag):
++                raise ValueError(
++                    f"Invalid storage_tag {storage_tag!r}: must match "
++                    f"{_STORAGE_TAG_RE.pattern}"
++                )
++        self.storage_tag: str | None = storage_tag
+         if parallel_agnostic:
+             tp_size = pp_size = pcp_size = dcp_size = 1
+             rank = 0
+@@ -71,6 +88,8 @@ class FileMapper:
+         # identity participates in the storage namespace.
+         if canonical_format is not None:
+             self.fields["canonical_format"] = canonical_format
++        if storage_tag is not None:
++            self.fields["storage_tag"] = storage_tag
+         self.base_path: str = self._compute_base_path(root_dir, self.fields)
+ 
+     @classmethod
+@@ -80,9 +99,16 @@ class FileMapper:
+         offloading_spec: OffloadingSpec,
+         blocks_per_file: int = 1,
+         parallel_agnostic: bool = False,
++        storage_tag: str | None = None,
+     ) -> "FileMapper":
+         """Build a FileMapper from an OffloadingSpec."""
+         config = offloading_spec.config
++        if storage_tag is None:
++            extra_config = getattr(offloading_spec, "extra_config", None)
++            if not isinstance(extra_config, Mapping):
++                extra_config = getattr(config, "extra_config", None)
++            if isinstance(extra_config, Mapping):
++                storage_tag = extra_config.get("storage_tag")
+         kv_cache_groups = [
+             {
+                 "tokens_per_block": group.tokens_per_block,
+@@ -113,6 +139,7 @@ class FileMapper:
+             ),
+             replicated_layout=(parallel_agnostic and config.replicated_layout),
+             canonical_format=canonical_format,
++            storage_tag=storage_tag,
+         )
+ 
+     def get_file_name(self, key: OffloadKey) -> str:

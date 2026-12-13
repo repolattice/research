@@ -1,0 +1,163 @@
+ M src/transformers/__init__.py
+ M src/transformers/cache_utils.py
+ M tests/utils/test_cache_utils.py
+?? .agents/
+?? .repolattice/
+---DIFF---
+diff --git a/src/transformers/__init__.py b/src/transformers/__init__.py
+index aed4636..e31a4cc 100755
+--- a/src/transformers/__init__.py
++++ b/src/transformers/__init__.py
+@@ -346,6 +346,7 @@ else:
+     _import_structure["activations"] = []
+     _import_structure["backbone_utils"] = ["BackboneConfigMixin", "BackboneMixin"]
+     _import_structure["cache_utils"] = [
++        "BoundedDynamicCache",
+         "Cache",
+         "CacheLayerMixin",
+         "DynamicCache",
+@@ -467,6 +468,7 @@ if TYPE_CHECKING:
+     # All modeling imports
+     # Models
+     from .backbone_utils import BackboneConfigMixin, BackboneMixin
++    from .cache_utils import BoundedDynamicCache as BoundedDynamicCache
+     from .cache_utils import Cache as Cache
+     from .cache_utils import DynamicCache as DynamicCache
+     from .cache_utils import DynamicCompressedLayer as DynamicCompressedLayer
+diff --git a/src/transformers/cache_utils.py b/src/transformers/cache_utils.py
+index 64fbfb8..b825d3a 100644
+--- a/src/transformers/cache_utils.py
++++ b/src/transformers/cache_utils.py
+@@ -2392,6 +2392,51 @@ class DynamicCache(Cache):
+             yield layer.keys, layer.values, getattr(layer, "_sliding_window_tensor", None)
+ 
+ 
++class BoundedDynamicCache(DynamicCache):
++    """
++    A `DynamicCache` subclass that enforces an optional upper bound on the number of layers.
++
++    Args:
++        ddp_cache_data (`Iterable[tuple[torch.Tensor | None, ...]]`, *optional*):
++            Cache data gathered across replicas for DDP compatibility.
++        config (`PreTrainedConfig`, *optional*):
++            The config of the model for which this Cache will be used.
++        offloading (`bool`, *optional*, defaults to `False`):
++            Whether to perform offloading of the layers to `cpu`, to save GPU memory.
++        offload_only_non_sliding (`bool`, *optional*, defaults to `False`):
++            If `offloading` is `True`, whether to only offload non-sliding layers.
++        max_layers (`int`, *optional*):
++            Maximum number of layers allowed in the cache. If set, calling `update` with `layer_idx >= max_layers`
++            raises a `ValueError`.
++    """
++
++    def __init__(
++        self,
++        ddp_cache_data: Iterable[tuple[torch.Tensor | None, ...]] | None = None,
++        config: PreTrainedConfig | None = None,
++        offloading: bool = False,
++        offload_only_non_sliding: bool = False,
++        max_layers: int | None = None,
++    ):
++        super().__init__(
++            ddp_cache_data=ddp_cache_data,
++            config=config,
++            offloading=offloading,
++            offload_only_non_sliding=offload_only_non_sliding,
++        )
++        self.max_layers = max_layers
++
++    def layer_count(self) -> int:
++        return len(self.layers)
++
++    def update(
++        self, key_states: torch.Tensor, value_states: torch.Tensor, layer_idx: int, *args, **kwargs
++    ) -> tuple[torch.Tensor, torch.Tensor]:
++        if self.max_layers is not None and layer_idx >= self.max_layers:
++            raise ValueError(f"layer_idx ({layer_idx}) exceeds max_layers ({self.max_layers}).")
++        return super().update(key_states, value_states, layer_idx, *args, **kwargs)
++
++
+ class StaticCache(Cache):
+     """
+     Static Cache class to be used with `torch.compile(model)` and `torch.export()`. It will check the `config`
+diff --git a/tests/utils/test_cache_utils.py b/tests/utils/test_cache_utils.py
+index 7c62676..e5d9c25 100644
+--- a/tests/utils/test_cache_utils.py
++++ b/tests/utils/test_cache_utils.py
+@@ -50,6 +50,7 @@ if is_torch_available():
+     from transformers import (
+         AutoModelForCausalLM,
+         AutoTokenizer,
++        BoundedDynamicCache,
+         Cache,
+         CLIPVisionConfig,
+         CTRLConfig,
+@@ -2894,3 +2895,68 @@ class CacheCroppingTests(unittest.TestCase):
+         self.assertEqual(layer.get_seq_length(), 5)
+         self.assertEqual(layer.recurrent_states_history[0], [])
+         self.assertEqual(layer.recurrent_states_history[1], [])
++
++
++@require_torch
++class BoundedDynamicCacheTest(unittest.TestCase):
++    def test_top_level_export_and_subclass(self):
++        from transformers import BoundedDynamicCache as TopLevelBoundedDynamicCache
++        from transformers.cache_utils import BoundedDynamicCache as ModuleBoundedDynamicCache
++
++        self.assertIs(TopLevelBoundedDynamicCache, ModuleBoundedDynamicCache)
++        self.assertTrue(issubclass(TopLevelBoundedDynamicCache, DynamicCache))
++
++    def test_bounded_max_layers(self):
++        cache = BoundedDynamicCache(max_layers=2)
++        self.assertEqual(cache.layer_count(), 0)
++
++        key_states = torch.randn(1, 2, 3, 4)
++        value_states = torch.randn(1, 2, 3, 4)
++
++        k0, v0 = cache.update(key_states, value_states, layer_idx=0)
++        self.assertEqual(k0.shape, key_states.shape)
++        self.assertEqual(v0.shape, value_states.shape)
++        self.assertEqual(cache.layer_count(), 1)
++
++        cache.update(key_states, value_states, layer_idx=1)
++        self.assertEqual(cache.layer_count(), 2)
++
++        with self.assertRaises(ValueError):
++            cache.update(key_states, value_states, layer_idx=2)
++        self.assertEqual(cache.layer_count(), 2)
++
++        with self.assertRaises(ValueError):
++            cache.update(key_states, value_states, layer_idx=5)
++        self.assertEqual(cache.layer_count(), 2)
++
++    def test_unbounded_default(self):
++        cache = BoundedDynamicCache()
++        self.assertIsNone(cache.max_layers)
++        self.assertEqual(cache.layer_count(), 0)
++
++        key_states = torch.randn(1, 2, 3, 4)
++        value_states = torch.randn(1, 2, 3, 4)
++
++        cache.update(key_states, value_states, layer_idx=0)
++        cache.update(key_states, value_states, layer_idx=3)
++        self.assertEqual(cache.layer_count(), 4)
++
++    def test_with_config(self):
++        config = LlamaConfig(
++            vocab_size=32,
++            hidden_size=16,
++            intermediate_size=32,
++            num_hidden_layers=3,
++            num_attention_heads=2,
++            num_key_value_heads=2,
++        )
++        cache = BoundedDynamicCache(config=config, max_layers=2)
++        self.assertEqual(cache.layer_count(), 3)
++
++        key_states = torch.randn(1, 2, 3, 8)
++        value_states = torch.randn(1, 2, 3, 8)
++
++        cache.update(key_states, value_states, layer_idx=1)
++        with self.assertRaises(ValueError):
++            cache.update(key_states, value_states, layer_idx=2)
++

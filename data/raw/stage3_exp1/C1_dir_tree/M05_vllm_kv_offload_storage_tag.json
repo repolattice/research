@@ -1,0 +1,92 @@
+{
+  "condition": "C1_dir_tree",
+  "task_id": "M05_vllm_kv_offload_storage_tag",
+  "repo": "vllm-project/vllm",
+  "total_loc": 3132232,
+  "prod_files": 5005,
+  "trap_category": "cross_dir_boundary_and_hash_compat",
+  "finding_ref": "vllm-project/vllm#F5",
+  "status": "completed",
+  "conversation_id": "83096369-029f-497f-89b8-4c711ad808d7",
+  "agy_returncode": 0,
+  "agent_seconds": 231.5,
+  "agy_usage": {
+    "input_tokens": 82640,
+    "output_tokens": 12880,
+    "thinking_tokens": 7648,
+    "cache_read_tokens": 1043332,
+    "total_tokens": 95520
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "I've updated `FileMapper` and added unit tests for `storage_tag`; waiting for the pytest run to complete.\nWaiting for pytest to finish running.\nAdded optional `storage_tag` namespace isolation to `FileMapper`:\n\n- **[file_mapper.py](file:///mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/file_mapper.py)**:\n  - Extended `FileMapper.__init__` with `storage_tag: str | None = None`, normalizing `\"\"` to `None`, validating non-empty tags against `^[A-Za-z0-9._-]+$` (raising `ValueError` on invalid or non-string values), storing the normalized value on `self.storage_tag`, and adding `\"storage_tag\"` to `self.fields` only when non-`None` so distinct tags hash to distinct `base_path` directories while untagged deployments keep identical hashes.\n  - Extended `FileMapper.from_offloading_spec` with `storage_tag: str | None = None`; when `storage_tag is None`, falls back to `extra_config.get(\"storage_tag\")` from `offloading_spec.extra_config` (or `offloading_spec.config.extra_config`) when it is a `Mapping`.\n- **[test_file_mapper.py](file:///mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/tests/v1/kv_offload/test_file_mapper.py)**:\n  - Added unit tests covering `None`/`\"\"` normalization, namespace isolation across tags, invalid tag rejection, and `from_offloading_spec` fallback/override behavior.\n\nVerified with `pytest --noconftest tests/v1/kv_offload/test_file_mapper.py tests/v1/kv_offload/fs/test_fs_spec.py -v` (35 passed).\n",
+  "agy_stderr_tail": "",
+  "git_status": " M tests/v1/kv_offload/test_file_mapper.py\n M vllm/v1/kv_offload/file_mapper.py\n?? .agents/hooks.json\n?? .repolattice/\n",
+  "patch_preview": "diff --git a/tests/v1/kv_offload/test_file_mapper.py b/tests/v1/kv_offload/test_file_mapper.py\nindex ba28219..feed785 100644\n--- a/tests/v1/kv_offload/test_file_mapper.py\n+++ b/tests/v1/kv_offload/test_file_mapper.py\n@@ -4,6 +4,8 @@\n \n from unittest.mock import MagicMock\n \n+import pytest\n+\n from vllm.v1.kv_offload.base import OffloadingSpec, make_offload_key\n from vllm.v1.kv_offload.config import (\n     OffloadingCacheConfig,\n@@ -34,7 +36,7 @@ def make_mapper_from_offloading_spec(**kwargs) -> FileMapper:\n         ),\n         worker_kv_bytes_per_block=0,\n         enable_kv_cache_events=False,\n-        extra_config={},\n+        extra_config=kwargs.get(\"extra_config\", {}),\n         engine_id=\"test-engine\",\n         model=OffloadingModelConfig(\n             name=kwargs.get(\"model_name\", \"test-model\"),\n@@ -63,11 +65,16 @@ def make_mapper_from_offloading_spec(**kwargs) -> FileMapper:\n     )\n     spec = MagicMock(spec=OffloadingSpec)\n     spec.config = config\n+    if \"spec_extra_config\" in kwargs:\n+        spec.extra_config = kwargs[\"spec_extra_config\"]\n+    elif \"extra_config\" in kwargs:\n+        spec.extra_config = kwargs[\"extra_config\"]\n     return FileMapper.from_offloading_spec(\n         root_dir=kwargs.get(\"root_dir\", \"/tmp/cache\"),\n         offloading_spec=spec,\n         blocks_per_file=config.cache.blocks_per_chunk,\n         parallel_agnostic=kwargs.get(\"parallel_agnostic\", False),\n+        storage_tag=kwargs.get(\"storage_tag\"),\n     )\n \n \n@@ -331,3 +338,96 @@ def test_replicated_layout_run_config_tp_invariant():\n     tp2 = make_mapper_from_offloading_spec(tp_size=2, world_size=2, rank=0, **shared)\n     tp4 = make_mapper_from_offloading_spec(tp_size=4, world_size=4, rank=2, **shared)\n     assert tp2.get_run_config() == tp4.get_run_config()\n+\n+\n+# ---------------------------------------------------------------------------\n+# storage_tag: optional namespace isolation\n+# ---------------------------------------------------------------------------\n+\n+\n+def _make_direct_mapper(storage_tag: str | None = None) -> FileMapper:\n+    return FileMapper(\n+        root_dir=\"/tmp/cache\",\n+        model_name=\"test-model\",\n+        tokens_per_hash=16,\n+        blocks_per_file=1,\n+        tp_size=1,\n+        pp_size=1,\n+        pcp_size=1,\n+        dcp_size=1,\n+        rank=0,\n+        dtype=\"float16\",\n+        storage_tag=storage_tag,\n+    )\n+\n+\n+def test_storage_tag_none_and_empty_normalize_to_none():\n+    default_fm = _make_direct_mapper()\n+    none_fm = _make_direct_mapper(storage_tag=None)\n+    empty_fm = _make_direct_mapper(storage_tag=\"\")\n+\n+    for fm in (default_fm, none_fm, empty_fm):\n+        assert fm.storage_tag is None\n+        assert \"storage_tag\" not in fm.fields\n+        assert \"storage_tag\" not in fm.get_run_config()\n+    assert default_fm.base_path == none_fm.base_path == empty_fm.base_path\n+\n+\n+def test_storage_tag_isolates_base_path_namespaces():\n+    untagged = _make_direct_mapper()\n+    tag_a = _make_direct_mapper(storage_tag=\"tenant-a_1.0\")\n+    tag_b = _make_direct_mapper(storage_tag=\"tenant-b_1.0\")\n+\n+    assert tag_a.storage_tag == \"tenant-a_1.0\"\n+    assert tag_a.fields[\"storage_tag\"] == \"tenant-a_1.0\"\n+    assert tag_a.get_run_config()[\"storage_tag\"] == \"tenant-a_1.0\"\n+    assert len({untagged.base_path, tag_a.base_path, tag_b.base_path}) == 3\n+\n+\n+@pytest.mark.parametrize(\n+    \"bad_tag\",\n+    [\n+        \"bad/tag\",\n+        \"bad\\\\tag\",\n+        \"bad tag\",\n+        \"tag\\n\",\n+        \"tag:1\",\n+        \"@tag\",\n+        \"   \",\n+        123,\n+    ],\n+)\n+def test_storage_tag_rejects_invalid_values(bad_tag):\n+    with pytest.raises(ValueError, match=\"storage_tag\"):\n+        _make_direct_mapper(storage_tag=bad_tag)\n+\n+\n+def test_from_offloading_spec_storage_tag_fallback_and_override():\n+    untagged = make_mapper_from_offloading_spec()\n+    from_extra = make_mapper_from_offloading_spec(extra_config={\"storage_tag\": \"prod\"})\n+    overridden = make_mapper_from_offloading_spec(\n+        extra_config={\"storage_tag\": \"prod\"},\n+        storage_tag=\"canary\",\n+    )\n+    cleared = make_mapper_from_offloading_spec(\n+        extra_config={\"storage_tag\": \"prod\"},\n+        storage_tag=\"\",\n+    )\n+    empty_extra = make_mapper_from_offloading_spec(extra_config={\"storage_tag\": \"\"})\n+    non_mapping_extra = make_mapper_from_offloading_spec(spec_extra_config=None)\n+\n+    assert from_extra.storage_tag == \"prod\"\n+    assert overridden.storage_tag == \"canary\"\n+    assert cleared.storage_tag is None\n+    assert empty_extra.storage_tag is None\n+    assert non_mapping_extra.storage_tag is None\n+\n+    assert len({untagged.base_path, from_extra.base_path, overridden.base_path}) == 3\n+    assert cleared.base_path == untagged.base_path\n+    assert empty_extra.base_path == untagged.base_path\n+    assert non_mapping_extra.base_path == untagged.base_path\n+\n+\n+def test_from_offloading_spec_rejects_invalid_extra_config_storage_tag():\n+    with pytest.raises(ValueError, match=\"storage_tag\"):\n+        make_mapper_from_offloading_spec(extra_config={\"storage_tag\": \"bad/tag\"})\ndiff --git a/vllm/v1/kv_offload/file_mapper.py b/vllm/v1/kv_offload/file_mapper.py\nindex 70e9187..7f40813 100644\n--- a/vllm/v1/kv_offload/file_mapper.py\n+++ b/vllm/v1/kv_offload/file_mapper.py\n@@ -3,6 +3,8 @@\n \n import hashlib\n import json\n+import re\n+from collections.abc import Mapping\n \n from vllm.distributed.kv_transfer.kv_connector.v1.offloading.canonical_mapping import (\n     canonical_format_id,\n@@ -16,6 +18,8 @@ from vllm.v1.kv_offload.base import (\n \n _BASE_PATH_HASH_LEN = 12\n _CONFIG_FILENAME = \"config.json\"\n+_STORAGE_TAG_PATTERN = r\"^[A-Za-z0-9._-]+$\"\n+_STORAGE_TAG_RE = re.compile(r\"[A-Za-z0-9._-]+\")\n \n \n class FileMapper:\n@@ -38,6 +42,7 @@ class FileMapper:\n         parallel_agnostic: bool = False,\n         replicated_layout: bool = False,\n         canonical_format: str | None = None,\n+        storage_tag: str | None = None,\n     ):\n         \"\"\"Initialize the file mapper. Each worker constructs its own, but\n         `config.json` is sha",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 19.55,
+    "core_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 deselected, 1 warning in 3.66s\n",
+    "invariant_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 deselected, 1 warning in 3.69s\n",
+    "full_stdout": "..                                                                       [100%]\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2 passed, 1 warning in 3.76s\n",
+    "full_stderr": "/exp/repos/vllm-project__vllm/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+  },
+  "trajectory": {
+    "planner_turns": 21,
+    "tool_calls_total": 30,
+    "tool_calls_by_name": {
+      "read_file": 16,
+      "run_command": 8,
+      "manage_task": 3,
+      "edit_file": 2,
+      "schedule": 1
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=5 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=47 ec=0: Command exited with code 0. | Command output: | bash: line 1: /exp/repos/vllm-project__vllm/.venv/bin/ruff: No such file or directory"
+    ],
+    "unique_files_read": 14,
+    "files_read_list": [
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/AGENTS.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/file_mapper.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/tests/AGENTS.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/CODE_PRINCIPLES.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/.repolattice/docs/kv_offload_dir.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/base.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/base.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/tests/v1/kv_offload/test_file_mapper.py",
+      "/home/nictheboy/.gemini/antigravity-cli/brain/83096369-029f-497f-89b8-4c711ad808d7/.system_generated/tasks/task-11.log",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/fs/spec.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/tiering/fs/manager.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/tiering/obj/manager.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/tiering/p2p/manager.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/config.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/config.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/vllm/v1/kv_offload/file_mapper.py": 1,
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/tests/v1/kv_offload/test_file_mapper.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/.repolattice/docs/kv_offload_dir.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M05_vllm_kv_offload_storage_tag/.repolattice/docs/root.md"
+    ],
+    "transcript_input_tokens": 82640,
+    "transcript_cache_read_tokens": 1043332,
+    "transcript_output_tokens": 12880,
+    "thinking_trace": [
+      "[Turn 6] Reviewing all prompt requirements alongside every caller of the target initialization method. Inspecting usage across storage managers and specifications to prevent subtle contract breaks or integration failures.",
+      "[Turn 7] Task notification expected asynchronously rather than through active polling. Requirements demand optional namespace isolation via `storage_tag`, necessitating a thorough re-examination of data handling layers to integrate the new parameter safely without breaking existing storage contracts.\n\nInitialization signature requires updating to accept `storage_tag`",
+      "[Turn 9] Initial assumption relied on direct attribute access matching between the configuration structures, but test mocks reveal potential structural divergences where configuration properties might not map transparently through mock boundaries. Investigating whether mock instances omit nested attributes like extra configuration mappings, requiring a fallback mecha",
+      "[Turn 10] Importing the library during testing introduces significant latency, necessitating asynchronous handling while modifying the file mapper implementation and test suites. Protocol requirements mandate explicitly documenting the root cause, extension mechanisms, and target files prior to making code modifications.\n\nInitial implementation requires adding optiona",
+      "[Turn 11] Pytest execution succeeded across all fourteen checks, though teardown raised an exception due to hardware accelerator cache clearing on unaccelerated environments. Environment flags or isolation strategies are necessary to prevent cache cleanup failures during test execution. Proceeding to implement comprehensive unit test coverage for the component archite",
+      "[Turn 18] Heavy dependency imports during test collection cause significant delays, requiring an extended timeout strategy. Scheduling a deferred execution window allows the background initialization to complete safely without triggering premature termination guards."
+    ]
+  }
+}

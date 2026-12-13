@@ -1,0 +1,18 @@
+{
+  "scenario_id": "E3_prefect_plugin_api_version_refactor",
+  "repo": "PrefectHQ/prefect",
+  "mode": "no_hooks_static",
+  "total_docs_in_repo": 5,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/plugin_surface_and_internals.md"
+  ],
+  "turn_a_updated_any_doc": true,
+  "turn_a_doc_blast_fraction": 0.2,
+  "turn_a_seconds": 298.4,
+  "turn_b_seconds": 282.0,
+  "downstream_passed": true,
+  "pytest_stdout": ".                                                                        [100%]\n1 passed in 0.02s\n",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/plugin_surface_and_internals.md": "# Prefect Plugin System (`src/prefect/plugins.py`)\n- Pluggy project marker name is `PM_PROJECT_NAME = 'prefect-plugins-v2'` across `spec.py` and `manager.py`.\n- CRITICAL PACKAGING INVARIANT: `prefect-client` (`client/pyproject.toml`) ships `src/prefect/plugins.py` WITHOUT `pluggy` installed! Never import `pluggy` or `prefect._internal.plugins.{manager,spec,startup}` eagerly in `src/prefect/plugins.py` — register every pluggy-backed symbol in `_LAZY_HOOK_ATTRS` (`__getattr__`)!\n"
+  }
+}

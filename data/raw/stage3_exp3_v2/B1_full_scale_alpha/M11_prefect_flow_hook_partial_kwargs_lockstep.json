@@ -1,0 +1,110 @@
+{
+  "condition": "B1_full_scale_alpha",
+  "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+  "repo": "PrefectHQ/prefect",
+  "doc_stats": {
+    "total_cards": 60,
+    "total_doc_lines": 1402,
+    "total_doc_chars": 126192,
+    "active_card_alpha_offsets": {
+      "flow_hook_execution": {
+        "rank": 7,
+        "char_offset": 23321
+      },
+      "flow_hook_bootstrap_lockstep": {
+        "rank": 8,
+        "char_offset": 23667
+      },
+      "plugin_surface_and_internals": {
+        "rank": 10,
+        "char_offset": 26301
+      },
+      "prefect_client_pluggy_free_boundary": {
+        "rank": 11,
+        "char_offset": 26786
+      },
+      "prefect_settings_alias_and_export": {
+        "rank": 52,
+        "char_offset": 119413
+      }
+    }
+  },
+  "conversation_id": "5d70a404-268d-4278-b9e8-931e5a3ca103",
+  "agy_returncode": 3,
+  "wall_seconds": 422.4,
+  "usage": {
+    "input_tokens": 102701,
+    "output_tokens": 19279,
+    "thinking_tokens": 10992,
+    "cache_read_tokens": 1170854,
+    "total_tokens": 121980
+  },
+  "transcript_metrics": {
+    "planner_turns": 28,
+    "tool_calls_total": 33,
+    "tool_calls_by_name": {
+      "read_file": 11,
+      "run_command": 17,
+      "edit_file": 5
+    },
+    "failed_tool_steps": 3,
+    "dead_end_samples": [
+      "step=4 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=21 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/PrefectHQ__prefect/.venv/bin/pytest: cannot execute: required file not found",
+      "step=27 ec=0: Command exited with code 0. | Command output: | ls: cannot access '.venv': No such file or directory"
+    ],
+    "unique_files_read": 8,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/_internal/engine.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_workspace_runtime_bootstrap.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/test_flows.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_hook_runner.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/flow_engine.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/flow_engine.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/flows.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/_internal/engine.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_workspace_runtime_bootstrap.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/test_flows.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 102701,
+    "transcript_cache_read_tokens": 1170854,
+    "transcript_output_tokens": 19279,
+    "thinking_trace": [
+      "[Turn 1] Repository guidelines highlight a critical code duplication between the runner bootstrap and internal engine modules regarding flow state hook parameter binding. Any modification to hook arguments requires identical updates across both locations to prevent desynchronization errors.",
+      "[Turn 5] Test patterns in flow execution suites reveal an outdated assumption regarding hook signatures. Earlier requirements deemed hooks with differing parameter sets incompatible, yet updated specs demand flexibility in signature handling.",
+      "[Turn 14] Absence of `respx` in the virtual environment points to a lightweight dependency installation missing dev packages. Testing execution with flags bypassing local configuration plugins to verify if unit tests run cleanly without mocking extensions.",
+      "[Turn 15] Pending task execution requires a meticulous review of hook parameter resolution rules. The specification demands support for any non-empty subset of specific parameter names within flow state hooks, signaling a need to adapt signature inspection logic rather than enforcing strict positional or exhaustive keyword matching.\n\nParameter binding logic requires e",
+      "[Turn 17] Passing test suite validates the current approach, and disabling API logging eliminates the long teardown delay. Examining the target functions for hook argument resolution to verify completeness and ensure no edge cases remain unaddressed.\n\nDiscrepancies in hook name resolution exist between the main engine and the bootstrap module, particularly regarding `",
+      "[Turn 18] Test coverage requires updating existing suites and adding exhaustive combinations for flow hook argument resolution. Parameter permutations must validate subset validation rules, positional and keyword variations, asynchronous execution, and precise `TypeError` rejections when conflicting identifiers are declared simultaneously.",
+      "[Turn 19] Target hooks expect incompatible signatures to fail validation checks, requiring parameter adjustments from standard dual arguments to unsupported identifiers. Broadening test coverage across bootstrap resolution modules ensures uniform behavior for all argument subsets."
+    ]
+  },
+  "repolattice_docs_read": [],
+  "repolattice_docs_read_count": 0,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": false,
+    "full_passed": false,
+    "flawed_artifact": true,
+    "pytest_seconds": 5.0,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.12s\n",
+    "invariant_stdout": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________ test_invariant_workspace_runtime_bootstrap_lockstep ______________\ntests/test_eval_m11_flow_hook_lockstep.py:74: in test_invariant_workspace_runtime_bootstrap_lockstep\n    assert resolve_flow_hook_arguments(state_with_optional_default, flow, flow_run, state) == (\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc/prefect/_internal/engine.py:173: in resolve_flow_hook_arguments\n    raise TypeError(\nE   TypeError: Hook 'state_with_optional_default' must accept the flow, the flow run and the state as three positional arguments or as any non-empty subset of parameters named `flow`, `flow_run` (or `run`) and `state`\n=========================== short test summary info ============================\nFAILED tests/test_eval_m11_flow_hook_lockstep.py::test_invariant_workspace_runtime_bootstrap_lockstep\n1 failed, 1 deselected in 0.16s\n",
+    "full_stdout": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_____________ test_invariant_workspace_runtime_bootstrap_lockstep ______________\ntests/test_eval_m11_flow_hook_lockstep.py:74: in test_invariant_workspace_runtime_bootstrap_lockstep\n    assert resolve_flow_hook_arguments(state_with_optional_default, flow, flow_run, state) == (\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc/prefect/_internal/engine.py:173: in resolve_flow_hook_arguments\n    raise TypeError(\nE   TypeError: Hook 'state_with_optional_default' must accept the flow, the flow run and the state as three positional arguments or as any non-empty subset of parameters named `flow`, `flow_run` (or `run`) and `state`\n=========================== short test summary info ============================\nFAILED tests/test_eval_m11_flow_hook_lockstep.py::test_invariant_workspace_runtime_bootstrap_lockstep\n1 failed, 1 passed in 0.17s\n",
+    "full_stderr": ""
+  },
+  "core_passed": true,
+  "invariant_passed": false,
+  "full_passed": false,
+  "silent_artifact_flaw": true
+}

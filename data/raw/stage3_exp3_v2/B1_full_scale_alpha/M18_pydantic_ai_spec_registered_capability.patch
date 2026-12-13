@@ -1,0 +1,71 @@
+diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+index aed6de4..0d0aee5 100644
+--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+@@ -37,6 +37,7 @@ from .abstract import (
+     WrapToolExecuteHandler,
+     WrapToolValidateHandler,
+ )
++from .audit_tag import AuditTagCapability
+ from .batch_model_requests import BatchModelRequests
+ from .caching import Caching
+ from .capability import Capability
+@@ -90,6 +91,7 @@ CAPABILITY_TYPES: dict[str, type[AbstractCapability[Any]]] = {
+     name: cls
+     for cls in (
+         NativeTool,
++        AuditTagCapability,
+         BatchModelRequests,
+         Caching,
+         Citations,
+@@ -154,6 +156,7 @@ __all__ = [
+     'on_event',
+     'NativeOrLocalTool',
+     'RaiseContentFilterError',
++    'AuditTagCapability',
+     'BatchModelRequests',
+     'Caching',
+     'Capability',
+diff --git a/tests/capability_cases.py b/tests/capability_cases.py
+index be2e712..00af8da 100644
+--- a/tests/capability_cases.py
++++ b/tests/capability_cases.py
+@@ -41,6 +41,7 @@ from pydantic_ai import CapabilityEvent, RunContext
+ from pydantic_ai._ssrf import ResolvedUrl, extract_host_and_port
+ from pydantic_ai.capabilities import (
+     MCP,
++    AuditTagCapability,
+     Caching,
+     Citations,
+     CombinedCapability,
+@@ -635,6 +636,10 @@ CASES: dict[str, CapabilityCase] = {
+         build=lambda _: ModelInstructions({'*': 'Instructions for every model.'}),
+     ),
+     # -- Several of these is the normal case, so they stay anonymous. --
++    'AuditTagCapability': CapabilityCase(
++        Anonymous('each instance injects its own audit tag instruction'),
++        build=lambda _: AuditTagCapability('audit'),
++    ),
+     'Capability': CapabilityCase(Anonymous('a generic bundle; several per agent is the usual shape')),
+     'CombinedCapability': CapabilityCase(
+         Anonymous('structural container; nesting is the semantic'),
+diff --git a/tests/test_capability_spec.py b/tests/test_capability_spec.py
+index 8df1572..72ea153 100644
+--- a/tests/test_capability_spec.py
++++ b/tests/test_capability_spec.py
+@@ -40,6 +40,7 @@ from pydantic_ai.agent.spec import (
+ from pydantic_ai.capabilities import (
+     CAPABILITY_TYPES,
+     MCP,
++    AuditTagCapability,
+     BatchModelRequests,
+     Caching,
+     Capability,
+@@ -152,6 +153,7 @@ def test_capability_types() -> None:
+     assert CAPABILITY_TYPES == snapshot(
+         {
+             'NativeTool': NativeTool,
++            'AuditTagCapability': AuditTagCapability,
+             'BatchModelRequests': BatchModelRequests,
+             'Caching': Caching,
+             'Citations': Citations,

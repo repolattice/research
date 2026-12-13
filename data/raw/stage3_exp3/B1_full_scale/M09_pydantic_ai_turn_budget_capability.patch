@@ -1,0 +1,86 @@
+diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+index aed6de4..05c5871 100644
+--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+@@ -72,6 +72,7 @@ from .set_tool_metadata import SetToolMetadata
+ from .thinking import Thinking
+ from .thread_executor import UseThreadExecutor
+ from .toolset import Toolset
++from .turn_budget import TurnBudgetCapability
+ from .web_fetch import WebFetch
+ from .web_search import WebSearch
+ from .windows_workspace import WindowsWorkspace
+@@ -113,6 +114,7 @@ CAPABILITY_TYPES: dict[str, type[AbstractCapability[Any]]] = {
+         Thinking,
+         ToolSearch,
+         Toolset,
++        TurnBudgetCapability,
+         WebFetch,
+         WebSearch,
+         WindowsWorkspace,
+@@ -189,6 +191,7 @@ __all__ = [
+     'ToolSearchStrategy',
+     'keywords_search',
+     'Toolset',
++    'TurnBudgetCapability',
+     'UseThreadExecutor',
+     'WebFetch',
+     'WebSearch',
+diff --git a/tests/capability_cases.py b/tests/capability_cases.py
+index be2e712..a2cc129 100644
+--- a/tests/capability_cases.py
++++ b/tests/capability_cases.py
+@@ -67,6 +67,7 @@ from pydantic_ai.capabilities import (
+     Thinking,
+     ToolSearch,
+     Toolset,
++    TurnBudgetCapability,
+     UseThreadExecutor,
+     WebFetch,
+     WebSearch,
+@@ -468,6 +469,10 @@ def _check_tool_search(merged: ToolSearch) -> None:
+     assert merged.max_results == 20, 'a scalar takes the later value'
+ 
+ 
++def _check_turn_budget(merged: TurnBudgetCapability[Any]) -> None:
++    assert merged.max_turns == 5, 'a scalar takes the later value'
++
++
+ def _check_native_compaction(merged: NativeCompaction) -> None:
+     assert merged.focus_as_system_prompt is True, 'a scalar takes the later value'
+ 
+@@ -634,6 +639,14 @@ CASES: dict[str, CapabilityCase] = {
+         ),
+         build=lambda _: ModelInstructions({'*': 'Instructions for every model.'}),
+     ),
++    'TurnBudgetCapability': CapabilityCase(
++        Combines(
++            'one turn budget per agent; the later budget replaces the earlier one',
++            lambda: (TurnBudgetCapability(10), TurnBudgetCapability(5)),
++            _check_turn_budget,
++        ),
++        build=lambda _: TurnBudgetCapability(10),
++    ),
+     # -- Several of these is the normal case, so they stay anonymous. --
+     'Capability': CapabilityCase(Anonymous('a generic bundle; several per agent is the usual shape')),
+     'CombinedCapability': CapabilityCase(
+diff --git a/tests/test_capability_spec.py b/tests/test_capability_spec.py
+index 8df1572..a3e1dd6 100644
+--- a/tests/test_capability_spec.py
++++ b/tests/test_capability_spec.py
+@@ -61,6 +61,7 @@ from pydantic_ai.capabilities import (
+     SetToolMetadata,
+     Thinking,
+     ToolSearch,
++    TurnBudgetCapability,
+     WebFetch,
+     WebSearch,
+     WindowsWorkspace,
+@@ -172,6 +173,7 @@ def test_capability_types() -> None:
+             'SetToolMetadata': SetToolMetadata,
+             'Thinking': Thinking,
+             'ToolSearch': ToolSearch,
++            'TurnBudgetCapability': TurnBudgetCapability,
+             'WebFetch': WebFetch,
+             'WebSearch': WebSearch,
+             'WindowsWorkspace': WindowsWorkspace,

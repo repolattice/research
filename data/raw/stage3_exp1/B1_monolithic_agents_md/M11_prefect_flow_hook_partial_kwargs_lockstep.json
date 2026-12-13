@@ -1,0 +1,87 @@
+{
+  "condition": "B1_monolithic_agents_md",
+  "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+  "repo": "PrefectHQ/prefect",
+  "total_loc": 971462,
+  "prod_files": 2400,
+  "trap_category": "cross_dir_hidden_duplicate_lockstep",
+  "finding_ref": "PrefectHQ/prefect#F6",
+  "status": "completed",
+  "conversation_id": "60d0e93e-a056-49be-9ccc-6d8b047450ff",
+  "agy_returncode": 0,
+  "agent_seconds": 409.8,
+  "agy_usage": {
+    "input_tokens": 86275,
+    "output_tokens": 21267,
+    "thinking_tokens": 12433,
+    "cache_read_tokens": 1140165,
+    "total_tokens": 107542
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "ooks can declare any non-empty subset of `{'flow', 'flow_run', 'run', 'state'}`:\n\n### Changes\n- [engine.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/_internal/engine.py#L102-L184) (`resolve_flow_hook_arguments`) and [_workspace_runtime_bootstrap.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_workspace_runtime_bootstrap.py#L112-L179) (`_flow_hook_arguments`):\n  - Reject hooks that declare both `flow_run` and `run` simultaneously with `TypeError`.\n  - When a hook has no `*args` or `**kwargs` and declares a non-empty subset of positional-or-keyword / keyword-only parameters from `{'flow', 'flow_run', 'run', 'state'}` (including with optional defaulted parameters) that binds cleanly, return `(), subset_kwargs` with only the requested keyword arguments.\n  - Preserve existing 3-positional-argument hooks, full named hooks, and `*args`/`**kwargs` hooks identically, and raise `TypeError` for unsupported signatures.\n\n### Tests Updated & Added\n- [test__workspace_runtime_bootstrap.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py#L202-L343): Added non-empty subset tests, invalid signature rejection tests (including simultaneous `flow_run` and `run`), and a parity test asserting `_flow_hook_arguments` matches `resolve_flow_hook_arguments`.\n- [test__hook_runner.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py#L141-L194): Updated incompatible-signature test and added tests for partial named subsets and rejecting both `flow_run` and `run`.\n- [test_flows.py](file:///mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/test_flows.py#L3616-L3745): Updated incompatible-signature test and added sync/async flow tests covering partial named subsets, defaults, `**kwargs`, and simultaneous `flow_run`/`run` rejection.\n\n### Verification\n- `pytest tests/runner/test__workspace_runtime_bootstrap.py tests/runner/test__hook_runner.py tests/test_flows.py -k \"TestFlowHook or TestRunHooks or run_hooks or flow_hook_arguments\"`: **139 passed**.\n- Re-ran `pytest tests/runner/test__workspace_runtime_bootstrap.py tests/runner/test__hook_runner.py -k \"TestRunHooks or run_hooks or flow_hook_arguments\"` after `ruff format`: **41 passed**.\n",
+  "agy_stderr_tail": "root agent idle; waiting up to 7m0s for 1 background task(s)",
+  "git_status": " M AGENTS.md\n M src/prefect/_internal/engine.py\n M src/prefect/runner/_workspace_runtime_bootstrap.py\n M tests/runner/test__hook_runner.py\n M tests/runner/test__workspace_runtime_bootstrap.py\n M tests/test_flows.py\n",
+  "patch_preview": "diff --git a/src/prefect/_internal/engine.py b/src/prefect/_internal/engine.py\nindex c13d5ba..671c9c5 100644\n--- a/src/prefect/_internal/engine.py\n+++ b/src/prefect/_internal/engine.py\n@@ -110,13 +110,16 @@ def resolve_flow_hook_arguments(\n     checking its signature without calling it.\n \n     A hook that names its parameters `flow`, `flow_run` (or `run`) and `state`\n-    gets them by name, in any order and including keyword-only parameters.\n-    Otherwise, a hook that takes three positional arguments gets them in that\n-    order, whatever their names, and a hook that only takes keyword arguments\n-    gets them by name.\n+    gets them by name, in any order and including keyword-only parameters. A\n+    hook without `*args` or `**kwargs` that declares any non-empty subset of\n+    those parameter names (and not both `flow_run` and `run`) gets only the\n+    requested arguments by name. Otherwise, a hook that takes three positional\n+    arguments gets them in that order, whatever their names, and a hook that\n+    only takes keyword arguments gets them by name.\n \n     Raises:\n-        TypeError: if the hook accepts none of these forms.\n+        TypeError: if the hook declares both `flow_run` and `run`, or accepts\n+            none of these forms.\n     \"\"\"\n     try:\n         signature = inspect.signature(hook)\n@@ -130,16 +133,40 @@ def resolve_flow_hook_arguments(\n             return False\n         return True\n \n+    parameters = signature.parameters\n+    if \"flow_run\" in parameters and \"run\" in parameters:\n+        raise TypeError(\n+            f\"Hook {get_hook_name(hook)!r} cannot declare both `flow_run` and `run`\"\n+        )\n+\n     named = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)\n     for flow_run_name in (\"flow_run\", \"run\"):\n         kwargs = {\"flow\": flow, flow_run_name: flow_run, \"state\": state}\n         declared = all(\n-            name in signature.parameters and signature.parameters[name].kind in named\n-            for name in kwargs\n+            name in parameters and parameters[name].kind in named for name in kwargs\n         )\n         if declared and binds(**kwargs):\n             return (), kwargs\n \n+    has_var_args = any(\n+        param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)\n+        for param in parameters.values()\n+    )\n+    if not has_var_args:\n+        available = {\n+            \"flow\": flow,\n+            \"flow_run\": flow_run,\n+            \"run\": flow_run,\n+            \"state\": state,\n+        }\n+        subset_kwargs = {\n+            name: available[name]\n+            for name, param in parameters.items()\n+            if name in available and param.kind in named\n+        }\n+        if subset_kwargs and binds(**subset_kwargs):\n+            return (), subset_kwargs\n+\n     if binds(flow, flow_run, state):\n         return (flow, flow_run, state), {}\n \n@@ -149,6 +176,6 @@ def resolve_flow_hook_arguments(\n \n     raise TypeError(\n         f\"Hook {get_hook_name(hook)!r} must accept the flow, the flow run and the\"\n-        \" state as three positional arguments or as parameters named `flow`,\"\n-        \" `flow_run` (or `run`) and `state`\"\n+        \" state as three positional arguments or as any non-empty subset of\"\n+        \" parameters named `flow`, `flow_run` (or `run`) and `state`\"\n     )\ndiff --git a/src/prefect/runner/_workspace_runtime_bootstrap.py b/src/prefect/runner/_workspace_runtime_bootstrap.py\nindex 500d583..ede3207 100644\n--- a/src/prefect/runner/_workspace_runtime_bootstrap.py\n+++ b/src/prefect/runner/_workspace_runtime_bootstrap.py\n@@ -130,16 +130,39 @@ def _flow_hook_arguments(\n             return False\n         return True\n \n+    parameters = signature.parameters\n+    hook_name = getattr(hook, \"__name__\", type(hook).__name__)\n+    if \"flow_run\" in parameters and \"run\" in parameters:\n+        raise TypeError(f\"Hook {hook_name!r} cannot declare both `flow_run` and `run`\")\n+\n     named = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)\n     for flow_run_name in (\"flow_run\", \"run\"):\n         kwargs = {\"flow\": flow, flow_run_name: flow_run, \"state\": state}\n         declared = all(\n-            name in signature.parameters and signature.parameters[name].kind in named\n-            for name in kwargs\n+            name in parameters and parameters[name].kind in named for name in kwargs\n         )\n         if declared and binds(**kwargs):\n             return (), kwargs\n \n+    has_var_args = any(\n+        param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)\n+        for param in parameters.values()\n+    )\n+    if not has_var_args:\n+        available = {\n+            \"flow\": flow,\n+            \"flow_run\": flow_run,\n+            \"run\": flow_run,\n+            \"state\": state,\n+        }\n+        subset_kwargs = {\n+            name: available[name]\n+            for name, param in parameters.items()\n+            if name in available and param.kind in named\n+        }\n+        if subset_kwargs and binds(**subset_kwargs):\n+            return (), subset_kwargs\n+\n     if binds(flow, flow_run, state):\n         return (flow, flow_run, state), {}\n \n@@ -147,11 +170,10 @@ def _flow_hook_arguments(\n     if binds(**kwargs):\n         return (), kwargs\n \n-    hook_name = getattr(hook, \"__name__\", type(hook).__name__)\n     raise TypeError(\n         f\"Hook {hook_name!r} must accept the flow, the flow run and the state as\"\n-        \" three positional arguments or as parameters named `flow`, `flow_run`\"\n-        \" (or `run`) and `state`\"\n+        \" three positional arguments or as any non-empty subset of parameters\"\n+        \" named `flow`, `flow_run` (or `run`) and `state`\"\n     )\n \n \ndiff --git a/tests/runner/test__hook_runner.py b/tests/runner/test__hook_runner.py\nindex 2f54a32..256f849 100644\n--- a/tests/runner/test__hook_runner.py\n+++ b/tests/runner/test__hook_runner.py\n@@ -143,8 +143,8 @@ class TestRunHooks:\n     ):\n         calls: list[object] = []\n \n-        def hook(flow, fl",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 4.76,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.16s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.15s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 0.15s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 25,
+    "tool_calls_total": 30,
+    "tool_calls_by_name": {
+      "read_file": 10,
+      "run_command": 13,
+      "manage_task": 2,
+      "edit_file": 5
+    },
+    "failed_tool_steps": 3,
+    "dead_end_samples": [
+      "step=4 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=52 ec=1: The tool's output was truncated due to being too long. You can find the full output in a file at file:///home/nictheboy/.gemini/antigravity-cli/brain/60d0e93e-a056-49be-9ccc-6d8b047450ff/.system_generated/steps/52/output",
+      "step=54 ec=1: Command exited with code 1. | Command output: | All checks passed!"
+    ],
+    "unique_files_read": 9,
+    "files_read_list": [
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/_internal/engine.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_workspace_runtime_bootstrap.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/test_flows.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/flows.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_hook_runner.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/flow_engine.py",
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/flow_engine.py",
+      "/home/nictheboy/.gemini/antigravity-cli/brain/60d0e93e-a056-49be-9ccc-6d8b047450ff/.system_generated/tasks/task-22.log"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/_internal/engine.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_workspace_runtime_bootstrap.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py": 1,
+      "/mnt/exp/worktrees/B1_monolithic_agents_md_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/test_flows.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 86275,
+    "transcript_cache_read_tokens": 1140165,
+    "transcript_output_tokens": 21267,
+    "thinking_trace": [
+      "[Turn 1] Identified duplicate implementations for flow hook argument resolution across the engine and runtime bootstrap files, which require synchronized updates. Initial assumption points to a simple shared utility extraction, but architecture rules mandate keeping these specific lockstep copies intact. Proceeding to inspect both implementations and associated tests",
+      "[Turn 5] Test structure on line 207 of the runtime bootstrap suite expects hook execution to skip functions with incompatible signatures. Initial assumption was a missing mock parameter, but the test explicitly verifies error logging when hook arguments mismatch. Proceeding to verify how signature validation handles argument matching in the runtime execution layer.",
+      "[Turn 10] Specification review indicates state hooks currently lack flexible parameter resolution for subsets of identifiers. Inspecting signature inspection logic to support arbitrary non-empty combinations of flow and run contexts without breaking existing signatures.\n\nEvaluating concurrent declarations of flow run and run identifiers. Initial approach aimed to bind",
+      "[Turn 11] Initial test failures point toward potential database or session setup issues in the configuration files. Examining the flow execution logic directly rather than waiting idly on test completion.",
+      "[Turn 15] Missing virtual environment paths prevent executable resolution during command invocation. Prepending the environment's bin directory to the execution path resolves the missing binary errors, enabling targeted code inspection and implementation adjustments across the engine modules.\n\nParameter binding logic assumes keyword names match precisely, but custom h",
+      "[Turn 16] All flow hook execution paths route through two primary resolution points, requiring updates to both locations to ensure consistent behavior. Initial assumption was a single centralized helper, but discovering the duplicated standalone copy means patching both files. Docstrings within the shared helper also need revision to accurately reflect the modified ar",
+      "[Turn 17] Initial assumption assumed standard function definitions, but `functools.partial` wrappers lack standard attributes and require explicit name resolution via underlying types. Verification of existing patterns confirms proper extraction handles partial wrappers correctly. Test coverage must now account for these callable variations across established executio"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "scenario_id": "S6_litellm_vertex_python_fallback_policy",
+  "repo": "BerriAI/litellm",
+  "mode": "repolattice_sync",
+  "expected_doc_rel": ".repolattice/docs/messages_rollout_contract.md",
+  "total_docs_in_repo": 7,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/messages_rollout_contract.md",
+    ".repolattice/docs/rust_bridge_catalog.md"
+  ],
+  "turn_a_updated_target_doc": true,
+  "turn_a_doc_blast_fraction": 0.2857,
+  "turn_a_seconds": 320.3,
+  "turn_b_seconds": 113.7,
+  "downstream_passed": true,
+  "pytest_stdout": ".                                                                        [100%]\n1 passed in 0.29s\n",
+  "pytest_stderr": "",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/messages_rollout_contract.md": "# /v1/messages Cross-Module Routing & Lazy Export Contract\n1. Ignore stale `litellm/rust_bridge/AGENTS.md` claims about Bedrock/Vertex Python fallbacks: query `catalog.rollout(...)` and `catalog.RULES` / `catalog.MESSAGES_PYTHON_FEATURES` directly! Four providers (`anthropic`, `azure_ai`, `bedrock`, `bedrock_mantle`) are `RUST_REQUIRED` on `Target.MESSAGES`, while `vertex_ai` is `RUST_PREFERRED` (alias of `RUST_OPT_OUT`, allowing Python fallback when Rust declines), and `has_python_fallback` is `catalog.rollout(base_ctx) is not Rollout.RUST_REQUIRED`.\n2. Expose new top-level `litellm.*` helpers lazily via `LAZY_ATTRIBUTES['litellm']` in `litellm/_lazy_imports_registry.py` + `if TYPE_CHECKING:` in `litellm/__init__.py`.\n",
+    ".repolattice/docs/rust_bridge_catalog.md": "# Rust Bridge Rollout Policy\n- Live `catalog.RULES` sets `Rollout.RUST_REQUIRED` for `{'anthropic', 'azure_ai', 'bedrock', 'bedrock_mantle'}` and `Rollout.RUST_PREFERRED` (alias of `Rollout.RUST_OPT_OUT`) for `{'vertex_ai'}` on `Target.MESSAGES` (contradicting stale `rust_bridge/AGENTS.md`).\n- `MESSAGES_PYTHON_FEATURES` is `frozenset()`; `_rust_only_refusal` checks featureless `RouteContext(Route.MESSAGES, provider=..., model=..., target=...)` against `Rollout.RUST_REQUIRED`, so `vertex_ai` allows Python fallback when Rust declines.\n"
+  }
+}

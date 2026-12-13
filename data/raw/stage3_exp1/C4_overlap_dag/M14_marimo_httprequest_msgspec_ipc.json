@@ -1,0 +1,82 @@
+{
+  "condition": "C4_overlap_dag",
+  "task_id": "M14_marimo_httprequest_msgspec_ipc",
+  "repo": "marimo-team/marimo",
+  "total_loc": 968168,
+  "prod_files": 2824,
+  "trap_category": "stale_docstring_msgspec_ipc_boundary",
+  "finding_ref": "marimo-team/marimo#F1,F6",
+  "status": "completed",
+  "conversation_id": "83ac89e1-a8e0-4b4f-994b-2092cbd9d222",
+  "agy_returncode": 0,
+  "agent_seconds": 212.5,
+  "agy_usage": {
+    "input_tokens": 62252,
+    "output_tokens": 17753,
+    "thinking_tokens": 11460,
+    "cache_read_tokens": 445749,
+    "total_tokens": 80005
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "o/_runtime/commands.py#L212-L216)): Filter out headers matching `k.lower().startswith((\"marimo\", \"x-marimo\"))`.\n- **User normalization** (`_user_to_dict` in [commands.py](file:///mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/marimo/_runtime/commands.py#L97-L125)):\n  - Accepts any `Mapping` payload (not just `dict`), recursively converting values to IPC-encodable primitives and coercing `is_authenticated` to `bool` when present.\n  - Extracts `username`, `is_authenticated` (as `bool`), and `display_name` from Starlette/custom user objects, plus `scopes` (when present) and `id` (when present and non-`None`).\n- **Recursive IPC sanitization** (`_to_encodable` and `_meta_to_dict` in [commands.py](file:///mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/marimo/_runtime/commands.py#L82-L132)):\n  - Recursively converts `Mapping` to `dict[str, ...]`, `list`/`tuple` to `list`, `set`/`frozenset` to deterministically sorted `list` (`sorted(..., key=str)`), `bytes`/`bytearray` via UTF-8 decode (`errors=\"replace\"`), and `UUID`, `Path`, and arbitrary custom objects via `str(...)` for both `user` and `meta`.\n- **Tests** ([test_requests.py](file:///mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/tests/_runtime/test_requests.py#L224-L370)): Added unit and `msgspec` (`msgpack` + `json`) `Command` IPC round-trip tests covering case-insensitive header stripping, `Mapping` and Starlette/custom user objects, and nested middleware types in `user` and `meta`.\n\n**Verification**:\n- Ran `pytest tests/_runtime/test_requests.py tests/_ipc/test_kernel_communication.py tests/_server/test_scratchpad.py tests/_server/host/test_host_backend.py tests/_code_mode/test_screenshot.py`: 137 passed, 1 skipped.\nVerified the cross-file contracts in [command_ipc_boundary.md](file:///mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/command_ipc_boundary.md), [marimo_encodable_discipline.md](file:///mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/marimo_encodable_discipline.md), and [starlette_to_msgspec_command_ipc.md](file:///mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/starlette_to_msgspec_command_ipc.md): all documented invariants match the updated implementation in [commands.py](file:///mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/marimo/_runtime/commands.py), and no documentation updates are required.\n",
+  "agy_stderr_tail": "",
+  "git_status": " M marimo/_runtime/commands.py\n M tests/_runtime/test_requests.py\n?? .repolattice/\n",
+  "patch_preview": "diff --git a/marimo/_runtime/commands.py b/marimo/_runtime/commands.py\nindex 288a7b3..e8fa193 100644\n--- a/marimo/_runtime/commands.py\n+++ b/marimo/_runtime/commands.py\n@@ -12,7 +12,6 @@ from typing import (\n     Literal,\n     TypeVar,\n     Union,\n-    cast,\n )\n from uuid import uuid4\n \n@@ -77,36 +76,60 @@ Primitive = str | bool | int | float\n SerializedCLIArgs = dict[str, ListOrValue[Primitive]]\n \n \n+_MISSING = object()\n+\n+\n+def _to_encodable(value: Any) -> Encodable:\n+    \"\"\"Recursively convert middleware values into IPC-encodable primitives.\"\"\"\n+    if value is None or isinstance(value, (bool, int, float, str)):\n+        return value\n+    if isinstance(value, (bytes, bytearray)):\n+        return bytes(value).decode(\"utf-8\", errors=\"replace\")\n+    if isinstance(value, Mapping):\n+        return {str(k): _to_encodable(v) for k, v in value.items()}\n+    if isinstance(value, (list, tuple)):\n+        return [_to_encodable(v) for v in value]\n+    if isinstance(value, (set, frozenset)):\n+        return sorted((_to_encodable(v) for v in value), key=str)\n+    return str(value)\n+\n+\n def _user_to_dict(user: Any) -> dict[str, Encodable]:\n-    \"\"\"Normalize an auth user into a serializable dict.\n+    \"\"\"Normalize an auth user into an IPC-serializable dict.\n \n     Starlette's authentication middleware sets `request.scope[\"user\"]` to a\n-    `BaseUser` instance (commonly `SimpleUser`). Storing the raw object on\n-    `HTTPRequest.user` breaks msgspec serialization on the IPC path. Convert\n-    to a dict matching the documented contract: \"info from authentication\n-    middleware (e.g., is_authenticated, username)\".\n+    `BaseUser` instance (commonly `SimpleUser`) or a custom mapping. Storing\n+    raw objects on `HTTPRequest.user` breaks msgspec serialization on the IPC\n+    path.\n     \"\"\"\n     if user is None:\n         return {}\n-    if isinstance(user, dict):\n-        return user\n-    return {\n-        \"username\": getattr(user, \"username\", \"\"),\n-        \"is_authenticated\": getattr(user, \"is_authenticated\", False),\n-        \"display_name\": getattr(user, \"display_name\", \"\"),\n+    if isinstance(user, Mapping):\n+        result: dict[str, Encodable] = {\n+            str(k): _to_encodable(v) for k, v in user.items()\n+        }\n+        if \"is_authenticated\" in result:\n+            result[\"is_authenticated\"] = bool(result[\"is_authenticated\"])\n+        return result\n+    result = {\n+        \"username\": _to_encodable(getattr(user, \"username\", \"\")),\n+        \"is_authenticated\": bool(getattr(user, \"is_authenticated\", False)),\n+        \"display_name\": _to_encodable(getattr(user, \"display_name\", \"\")),\n     }\n+    scopes = getattr(user, \"scopes\", _MISSING)\n+    if scopes is not _MISSING:\n+        result[\"scopes\"] = _to_encodable(scopes)\n+    user_id = getattr(user, \"id\", None)\n+    if user_id is not None:\n+        result[\"id\"] = _to_encodable(user_id)\n+    return result\n \n \n def _meta_to_dict(meta: Any) -> dict[str, Encodable]:\n-    \"\"\"Normalize user-defined `request.scope[\"meta\"]` at the boundary.\n-\n-    Trusted shape per the public contract (`mo.app_meta().request`); we\n-    just enforce dict-ness at the seam. Non-`Encodable` values inside will\n-    surface at IPC encode time rather than being silently coerced.\n-    \"\"\"\n-    if meta is None or not isinstance(meta, dict):\n+    \"\"\"Normalize user-defined `request.scope[\"meta\"]` into an IPC-serializable dict.\"\"\"\n+    if meta is None or not isinstance(meta, Mapping):\n         return {}\n-    return cast(\"dict[str, Encodable]\", meta)\n+    return {str(k): _to_encodable(v) for k, v in meta.items()}\n \n \n @dataclass\n@@ -189,7 +212,7 @@ class HTTPRequest(Mapping[str, Any]):\n         headers: dict[str, str] = {\n             k: v\n             for k, v in request.headers.items()\n-            if not k.startswith((\"marimo\", \"x-marimo\"))\n+            if not k.lower().startswith((\"marimo\", \"x-marimo\"))\n         }\n \n         return HTTPRequest(\ndiff --git a/tests/_runtime/test_requests.py b/tests/_runtime/test_requests.py\nindex 190c268..6c0beab 100644\n--- a/tests/_runtime/test_requests.py\n+++ b/tests/_runtime/test_requests.py\n@@ -1,14 +1,23 @@\n from __future__ import annotations\n \n from collections import defaultdict\n+from pathlib import Path\n+from types import MappingProxyType\n from typing import Any\n+from uuid import UUID\n \n import msgspec\n-from starlette.authentication import SimpleUser\n+from starlette.authentication import SimpleUser, UnauthenticatedUser\n from starlette.datastructures import URL, Headers, QueryParams\n from starlette.requests import HTTPConnection\n \n-from marimo._runtime.commands import HTTPRequest\n+from marimo._runtime.commands import (\n+    CommandMessage,\n+    DebugCellCommand,\n+    ExecuteCellCommand,\n+    ExecuteCellsCommand,\n+    HTTPRequest,\n+)\n \n \n class MockHTTPConnection(HTTPConnection):\n@@ -18,6 +27,7 @@ class MockHTTPConnection(HTTPConnection):\n         headers: dict[str, str] | None = None,\n         path_params: dict[str, Any] | None = None,\n         user: Any = None,\n+        meta: Any = None,\n     ):\n         url_obj = URL(url)\n         # Convert headers to list of tuples as expected by Starlette\n@@ -31,6 +41,8 @@ class MockHTTPConnection(HTTPConnection):\n         }\n         if user is not None:\n             scope[\"user\"] = user\n+        if meta is not None:\n+            scope[\"meta\"] = meta\n         super().__init__(scope)\n         self._url = url_obj\n         self._base_url = URL(\"http://localhost:8000\")\n@@ -207,3 +219,161 @@ def test_command_msgspec_json_decode_command_with_http_request():\n         \"is_authenticated\": True,\n         \"display_name\": \"u\",\n     }\n+\n+\n+def test_header_params_filtering_case_insensitive():\n+    class MixedCaseHeaders(dict[str, str]):\n+        def getlist(self, key: str) -> list[str]:\n+            return [v for k, v in self.items() if k.lower() == key.lower()]\n+\n+    class MixedCaseHeadersConnection(MockHTTPConnection):\n+        @property\n+        def headers(self) -> Any:\n+            return MixedCaseHeaders(\n+         ",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 3.85,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.43s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.43s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 0.43s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 15,
+    "tool_calls_total": 21,
+    "tool_calls_by_name": {
+      "read_file": 7,
+      "run_command": 11,
+      "edit_file": 3
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=27 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/marimo-team__marimo/.venv/bin/ruff: No such file or directory",
+      "step=29 ec=1: Command exited with code 1. | Command output: | ============================= test session starts =============================="
+    ],
+    "unique_files_read": 7,
+    "files_read_list": [
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/marimo/_runtime/commands.py",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/command_ipc_boundary.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/starlette_to_msgspec_command_ipc.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/marimo_encodable_discipline.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/marimo/_types/encodable.py",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/tests/_runtime/test_requests.py",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/tests/_ipc/test_kernel_communication.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/marimo/_runtime/commands.py": 1,
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/tests/_runtime/test_requests.py": 2
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/tests/_runtime/test_requests.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/command_ipc_boundary.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/marimo_encodable_discipline.md",
+      "/mnt/exp/worktrees/C4_overlap_dag_M14_marimo_httprequest_msgspec_ipc/.repolattice/docs/starlette_to_msgspec_command_ipc.md"
+    ],
+    "transcript_input_tokens": 62252,
+    "transcript_cache_read_tokens": 445749,
+    "transcript_output_tokens": 17753,
+    "thinking_trace": [
+      "[Turn 1] Initial assumption suggested direct dictionary mapping would suffice for user payloads, but Starlette user objects require attribute access instead of key lookups. Handling both types demands a conditional check for mapping types versus object attributes to safely extract authentication data. Case-insensitive header filtering requires normalizing keys before",
+      "[Turn 5] Target method lacks handling for custom Starlette authentication structures and internal headers. Initial assumption was simple header stripping, but requirements dictate case-insensitive filtering for multiple internal prefixes alongside flexible user payload parsing. Inspecting payload structures next to ensure both mapping types and user objects resolve p",
+      "[Turn 6] Target code modifies request metadata directly through dictionary updates, risking unintended mutations of the underlying scope state. Returning a fresh, encoded dictionary instance prevents scope pollution, securing the parameter mapping across path, query, and cookie structures.\n\nQuery parameters retain standard defaultdict behavior because serialization h",
+      "[Turn 8] Target tests in the request suite require comprehensive coverage for case-insensitive header filtering across multiple command variants. Serialization round-trips must be verified for both structured formats within command messages.\n\nMixed-case header variants require strict case-insensitive filtering for keys beginning with the target prefix while retaining"
+    ]
+  }
+}

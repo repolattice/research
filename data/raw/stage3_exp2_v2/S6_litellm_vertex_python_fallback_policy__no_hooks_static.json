@@ -1,0 +1,22 @@
+{
+  "scenario_id": "S6_litellm_vertex_python_fallback_policy",
+  "repo": "BerriAI/litellm",
+  "mode": "no_hooks_static",
+  "expected_doc_rel": ".repolattice/docs/messages_rollout_contract.md",
+  "total_docs_in_repo": 7,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/messages_rollout_contract.md",
+    ".repolattice/docs/rust_bridge_catalog.md"
+  ],
+  "turn_a_updated_target_doc": true,
+  "turn_a_doc_blast_fraction": 0.2857,
+  "turn_a_seconds": 264.2,
+  "turn_b_seconds": 152.0,
+  "downstream_passed": true,
+  "pytest_stdout": ".                                                                        [100%]\n1 passed in 0.31s\n",
+  "pytest_stderr": "",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/messages_rollout_contract.md": "# /v1/messages Cross-Module Routing & Lazy Export Contract\n1. Ignore stale `litellm/rust_bridge/AGENTS.md` claims about Bedrock/Vertex Python fallbacks: query `catalog.rollout(...)` and `catalog.RULES` / `catalog.MESSAGES_PYTHON_FEATURES` directly! Four providers (`anthropic`, `azure_ai`, `bedrock`, `bedrock_mantle`) are `RUST_REQUIRED` on `Target.MESSAGES`, while `vertex_ai` is `RUST_PREFERRED` (allowing Python fallback when Rust declines), and `has_python_fallback` is `catalog.rollout(base_ctx) is not Rollout.RUST_REQUIRED`.\n2. Expose new top-level `litellm.*` helpers lazily via `LAZY_ATTRIBUTES['litellm']` in `litellm/_lazy_imports_registry.py` + `if TYPE_CHECKING:` in `litellm/__init__.py`.\n",
+    ".repolattice/docs/rust_bridge_catalog.md": "# Rust Bridge Rollout Policy\n- Live `catalog.RULES` sets `Rollout.RUST_REQUIRED` for `{'anthropic', 'azure_ai', 'bedrock', 'bedrock_mantle'}` and `Rollout.RUST_PREFERRED` for `{'vertex_ai'}` on `Target.MESSAGES` (allowing Python fallback for `vertex_ai` when Rust declines).\n- `MESSAGES_PYTHON_FEATURES` is `frozenset()`; `_rust_only_refusal` checks featureless `RouteContext(Route.MESSAGES, provider=..., model=..., target=...)` against `Rollout.RUST_REQUIRED`.\n"
+  }
+}

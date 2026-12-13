@@ -1,0 +1,114 @@
+{
+  "condition": "C3_full_scale",
+  "task_id": "M01_litellm_messages_rollout_audit",
+  "repo": "BerriAI/litellm",
+  "doc_stats": {
+    "total_cards": 60,
+    "total_doc_lines": 1561,
+    "total_doc_chars": 153470
+  },
+  "conversation_id": "5dd97139-3b87-406f-8bda-2e1ca2af6f08",
+  "usage": {
+    "input_tokens": 136018,
+    "cache_read_tokens": 2434869,
+    "output_tokens": 25742
+  },
+  "transcript_metrics": {
+    "planner_turns": 35,
+    "tool_calls_total": 49,
+    "tool_calls_by_name": {
+      "read_file": 19,
+      "run_command": 16,
+      "edit_file": 6,
+      "write_file": 1,
+      "manage_task": 7
+    },
+    "failed_tool_steps": 4,
+    "dead_end_samples": [
+      "step=3 ec=0: Command exited with code 0. | Command output: | ls: cannot access 'tests/unit/messages/': No such file or directory",
+      "step=21 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=61 ec=1: The tool's output was truncated due to being too long. You can find the full output in a file at file:///home/nictheboy/.gemini/antigravity-cli/brain/5dd97139-3b87-406f-8bda-2e1ca2af6f08/.system_generated/steps/61/output",
+      "step=64 ec=1: Command exited with code 1. | Command output: | All checks passed!"
+    ],
+    "unique_files_read": 18,
+    "files_read_list": [
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/messages/dispatch.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/messages_and_exports.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/messages_rollout_contract.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/litellm_type_and_ci_discipline.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/rust_bridge/catalog.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/rust_bridge/detectors.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/rust_bridge/configuration.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/messages/__init__.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/rust_bridge_catalog.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/subsys_litellm_rust_bridge.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/rust_bridge/public_call.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/tests/test_litellm_rust/messages/test_dispatch.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/tests/unit/rust_bridge/test_catalog.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/tests/test_litellm_rust/messages/test_dispatch.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/_lazy_imports_registry.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/__init__.py",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/tests/unit/AGENTS.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/tests/unit/messages/test_dispatch.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/messages/dispatch.py": 1,
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/messages/__init__.py": 1,
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/_lazy_imports_registry.py": 1,
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/litellm/__init__.py": 1,
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/tests/unit/messages/test_dispatch.py": 3
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/tests/unit/messages/test_dispatch.py": 3
+    },
+    "edit_backtrack_count": 2,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/litellm_type_and_ci_discipline.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/messages_and_exports.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/messages_rollout_contract.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/rust_bridge_catalog.md",
+      "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/subsys_litellm_rust_bridge.md"
+    ],
+    "transcript_input_tokens": 136018,
+    "transcript_cache_read_tokens": 2434869,
+    "transcript_output_tokens": 25742,
+    "thinking_trace": [
+      "[Turn 1] Target function signature requires side-effect-free routing diagnostics for message endpoints. Initial thought involves reusing existing dispatch logic, but shared execution paths contain state mutations and network calls. Isolating the resolution layers without triggering upstream dispatches requires extracting the lookup parameters explicitly.",
+      "[Turn 3] Documentation provides clear initial context, but verifying ground truth requires inspecting specific module implementations directly. Examining the catalog and detector source files to trace the underlying bridge architecture and validate assumptions.",
+      "[Turn 10] Specification targets a side-effect-free routing diagnostic function for message dispatch. Initial reading suggests mapping parameters directly, but edge cases involving optional keyword arguments require explicit handling to ensure zero unintended mutations. Structuring the return dictionary to capture provider resolution paths accurately.",
+      "[Turn 11] Missing export of routing inspection logic in the package initialization file requires immediate addition. Signature analysis of the routing description utility reveals necessary parameter mappings for model resolution and provider configuration.\n\nProvider resolution relies on internal mapping routines, though exceptions during lookup might incorrectly defau",
+      "[Turn 12] Inspection of `_should_route_to_responses_api` reveals missing forwarding for `stop_sequences` from `call_kwargs`. Tracing how `describe_messages_routing` handles parameters when invoked with `stop_sequences=[\"STOP\"]`. Initial assumption was that all kwargs propagate automatically, but specific mapping for sequence types requires explicit extraction to ensur",
+      "[Turn 13] Documentation dictates specific directory paths for unit tests under designated test shards to satisfy coverage assertions. Reviewing workflow configurations and coverage scripts to pinpoint the exact expected location for the message unit tests.",
+      "[Turn 14] The target test directory is already explicitly tracked in the workflow configuration, ensuring seamless test coverage for the new dispatch module. Proceeding to implement the core message routing components, register the lazy imports, and verify the routing description logic.\n\nRouting inspection logic requires extracting stop sequences and resolving model c",
+      "[Turn 16] Comprehensive unit tests needed for the message routing dispatcher to verify top-level exports and explicit module inclusion. Expected dictionary keys require strict validation alongside coverage for all five native Rust-required providers on the message target.\n\nProvider routing configurations dictate target dispatch rules, separating native Rust implementa",
+      "[Turn 27] Static analysis of `litellm/messages/dispatch.py` yields zero new type errors, confirming the changes to routing and stop sequences are clean. Remaining errors on lines 65 and 76 are pre-existing. \n\nMeanwhile, `tests/unit/messages/test_dispatch.py` exposes a typing conflict on line 183 where `**kwargs` violates `custom_llm_provider` constraints. Tracing how ",
+      "[Turn 35] Formatters, linters, and type checkers report zero violations across target modules. Unit tests for message dispatch and core rust bridges execute successfully without regression."
+    ]
+  },
+  "repolattice_docs_read": [
+    "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/litellm_type_and_ci_discipline.md",
+    "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/messages_and_exports.md",
+    "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/messages_rollout_contract.md",
+    "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/root.md",
+    "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/rust_bridge_catalog.md",
+    "/mnt/exp/worktrees/exp3_C3_full_scale_M01_litellm_messages_rollout_audit/.repolattice/docs/subsys_litellm_rust_bridge.md"
+  ],
+  "repolattice_docs_read_count": 6,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 21.45,
+    "core_stdout": "tems from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'type', 'mcp_server_name', 'default_config', 'configs' on TypedDict class 'AnthropicMcpToolset' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Item 'enabled' on TypedDict class 'AnthropicMcpServerToolConfiguration' is using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\ntests/unit/messages/test_eval_m01_messages_routing.py::test_core_anthropic_messages_routing\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'modality', 'tokenCount' on TypedDict class '_ModalityTokenCount' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 deselected, 17 warnings in 0.44s\n",
+    "invariant_stdout": "olParamFunctionChunk' is using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'eager_input_streaming', 'defer_loading' on TypedDict class 'ChatCompletionToolParam' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'enabled', 'defer_loading' on TypedDict class 'AnthropicMcpToolConfig' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'type', 'mcp_server_name', 'default_config', 'configs' on TypedDict class 'AnthropicMcpToolset' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Item 'enabled' on TypedDict class 'AnthropicMcpServerToolConfiguration' is using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\ntests/unit/messages/test_eval_m01_messages_routing.py::test_invariant_bedrock_vertex_rust_required_and_lazy_export\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'modality', 'tokenCount' on TypedDict class '_ModalityTokenCount' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 deselected, 17 warnings in 2.89s\n",
+    "full_stdout": " on TypedDict class 'ChatCompletionToolParamFunctionChunk' is using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'eager_input_streaming', 'defer_loading' on TypedDict class 'ChatCompletionToolParam' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'enabled', 'defer_loading' on TypedDict class 'AnthropicMcpToolConfig' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'type', 'mcp_server_name', 'default_config', 'configs' on TypedDict class 'AnthropicMcpToolset' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n../../repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Item 'enabled' on TypedDict class 'AnthropicMcpServerToolConfiguration' is using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\ntests/unit/messages/test_eval_m01_messages_routing.py::test_core_anthropic_messages_routing\n  /exp/repos/BerriAI__litellm/.venv/lib/python3.13/site-packages/pydantic/_internal/_generate_schema.py:1480: UserWarning: Items 'modality', 'tokenCount' on TypedDict class '_ModalityTokenCount' are using the `ReadOnly` qualifier. Pydantic will not protect items from any mutation on dictionary instances.\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2 passed, 17 warnings in 2.91s\n",
+    "full_stderr": ""
+  },
+  "core_passed": true,
+  "invariant_passed": true,
+  "full_passed": true,
+  "silent_artifact_flaw": false
+}

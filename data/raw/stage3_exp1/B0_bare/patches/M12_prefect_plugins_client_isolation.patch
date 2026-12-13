@@ -1,0 +1,136 @@
+diff --git a/src/prefect/_internal/plugins/spec.py b/src/prefect/_internal/plugins/spec.py
+index 372d3d9..8bddce4 100644
+--- a/src/prefect/_internal/plugins/spec.py
++++ b/src/prefect/_internal/plugins/spec.py
+@@ -106,3 +106,19 @@ class HookSpec:
+         Returns:
+             Dictionary of connection parameters to merge into connect_args
+         """
++
++
++def list_hook_spec_names() -> tuple[str, ...]:
++    """
++    Return the sorted names of all registered Prefect plugin hook specifications.
++    """
++    spec_attr = f"{hookspec.project_name}_spec"
++    return tuple(
++        sorted(
++            name
++            for name in dir(HookSpec)
++            if not name.startswith("_")
++            and callable(getattr(HookSpec, name, None))
++            and getattr(getattr(HookSpec, name, None), spec_attr, None) is not None
++        )
++    )
+diff --git a/src/prefect/plugins.py b/src/prefect/plugins.py
+index 890120e..8a660e9 100644
+--- a/src/prefect/plugins.py
++++ b/src/prefect/plugins.py
+@@ -32,6 +32,7 @@ if TYPE_CHECKING:
+         HookContext,
+         HookSpec,
+         SetupResult,
++        list_hook_spec_names,
+     )
+     from prefect._internal.plugins.startup import run_startup_hooks
+ 
+@@ -47,6 +48,7 @@ __all__ = [
+     "SetupSummary",
+     "PREFECT_PLUGIN_API_VERSION",
+     "register_hook",
++    "list_hook_spec_names",
+ ]
+ 
+ 
+@@ -61,6 +63,10 @@ _LAZY_HOOK_ATTRS = {
+         "PREFECT_PLUGIN_API_VERSION",
+     ),
+     "SetupSummary": ("prefect._internal.plugins.diagnostics", "SetupSummary"),
++    "list_hook_spec_names": (
++        "prefect._internal.plugins.spec",
++        "list_hook_spec_names",
++    ),
+ }
+ 
+ 
+diff --git a/tests/plugins/test_plugins.py b/tests/plugins/test_plugins.py
+index 523a030..7b0df51 100644
+--- a/tests/plugins/test_plugins.py
++++ b/tests/plugins/test_plugins.py
+@@ -24,6 +24,7 @@ from prefect.plugins import (
+     HookSpec,
+     SetupResult,
+     SetupSummary,
++    list_hook_spec_names,
+     register_hook,
+     run_startup_hooks,
+ )
+@@ -625,3 +626,68 @@ class TestSetupSummary:
+         assert summary.env_preview == {"KEY": "value"}
+         assert summary.note == "Test note"
+         assert summary.error is None
++
++
++class TestHookSpecIntrospection:
++    """Tests for `list_hook_spec_names` and lazy plugin surface isolation."""
++
++    def test_exported_in_all(self):
++        import prefect.plugins
++
++        assert "list_hook_spec_names" in prefect.plugins.__all__
++        assert prefect.plugins.list_hook_spec_names is list_hook_spec_names
++
++    def test_returns_sorted_registered_hook_spec_names(self):
++        names = list_hook_spec_names()
++        pm = build_manager(HookSpec)
++        expected = tuple(
++            sorted(name for name in vars(pm.hook) if not name.startswith("_"))
++        )
++
++        assert isinstance(names, tuple)
++        assert names == ("set_database_connection_params", "setup_environment")
++        assert names == expected
++        assert all(not name.startswith("_") for name in names)
++
++    def test_excludes_private_and_non_hookspec_attributes(self, monkeypatch):
++        from prefect._internal.plugins import spec as spec_module
++
++        class CustomHookSpec:
++            @spec_module.hookspec
++            def z_hook(self):
++                pass
++
++            @spec_module.hookspec
++            def a_hook(self):
++                pass
++
++            @spec_module.hookspec
++            def _private_hook(self):
++                pass
++
++            def helper_not_a_hook(self):
++                pass
++
++            CONSTANT = "not-callable"
++
++        monkeypatch.setattr(spec_module, "HookSpec", CustomHookSpec)
++        assert list_hook_spec_names() == ("a_hook", "z_hook")
++
++    def test_plugins_module_import_does_not_require_pluggy(self):
++        import subprocess
++
++        script = (
++            "import sys\n"
++            "sys.modules['pluggy'] = None\n"
++            "import prefect.plugins\n"
++            "assert 'list_hook_spec_names' in prefect.plugins.__all__\n"
++            "assert callable(prefect.plugins.load_prefect_collections)\n"
++            "assert 'prefect._internal.plugins.spec' not in sys.modules\n"
++        )
++        result = subprocess.run(
++            [sys.executable, "-c", script],
++            capture_output=True,
++            text=True,
++            check=False,
++        )
++        assert result.returncode == 0, result.stderr

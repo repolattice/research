@@ -1,0 +1,116 @@
+{
+  "condition": "C4_overlap_dag",
+  "task_id": "M18_pydantic_ai_spec_registered_capability",
+  "repo": "pydantic/pydantic-ai",
+  "total_loc": 1700549,
+  "prod_files": 1552,
+  "trap_category": "CAPABILITY_TYPES AgentSpec registry + append-only prompt cache InstructionPart",
+  "finding_ref": "F18 (test_capability_spec.py CAPABILITY_TYPES + test_history_append_only.py)",
+  "status": "PASS",
+  "conversation_id": "05900099-0e93-4cb6-be00-507f108dbe91",
+  "agy_returncode": 3,
+  "agent_seconds": 422.9,
+  "agy_usage": {
+    "input_tokens": 189696,
+    "output_tokens": 17732,
+    "thinking_tokens": 6875,
+    "cache_read_tokens": 4173238,
+    "total_tokens": 207428
+  },
+  "agy_num_turns": 1,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 5.61,
+    "core_stdout": ".                                                                        [100%]\nResults (0.53s):\n         1 passed\n         1 deselected\n",
+    "invariant_stdout": ".                                                                        [100%]\nResults (0.54s):\n         1 passed\n         1 deselected\n",
+    "full_stdout": "..                                                                       [100%]\nResults (0.55s):\n         2 passed\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 41,
+    "tool_calls_total": 67,
+    "tool_calls_by_name": {
+      "read_file": 25,
+      "run_command": 27,
+      "write_file": 2,
+      "edit_file": 5,
+      "manage_task": 8
+    },
+    "failed_tool_steps": 6,
+    "dead_end_samples": [
+      "step=29 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=45 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest: cannot execute: required file not found",
+      "step=46 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest: cannot execute: required file not found",
+      "step=47 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest: cannot execute: required file not found",
+      "step=49 ec=1: Command exited with code 1. | Command output: | -rwxr-xr-x 1 nictheboy nictheboy 347 Dec 12 16:39 /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest",
+      "step=80 ec=127: Command exited with code 127. | Command output: | lrwxrwxrwx 1 nictheboy nictheboy 83 Dec 12 16:39 /exp/repos/pydantic__pydantic-ai/.venv/bin/python -> /home/nictheboy/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu"
+    ],
+    "unique_files_read": 20,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/agent/spec.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/agent_docs/index.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/capabilities_and_instructions.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/capability_cache_prefix_contract.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/pydantic_ai_strict_warnings_and_exports.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/agent_docs/capability-conformance.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/model_instructions.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/reinject_system_prompt.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_combine.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/_instructions.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_model_instructions.py",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/home/nictheboy/.gemini/antigravity-cli/brain/05900099-0e93-4cb6-be00-507f108dbe91/.system_generated/tasks/task-82.log",
+      "/home/nictheboy/.gemini/antigravity-cli/brain/05900099-0e93-4cb6-be00-507f108dbe91/.system_generated/tasks/task-120.log"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/audit_tag.py": 1,
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py": 1,
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py": 1,
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_audit_tag.py": 3,
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py": 1
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/tests/test_capability_audit_tag.py": 3
+    },
+    "edit_backtrack_count": 2,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/capabilities_and_instructions.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/capability_cache_prefix_contract.md",
+      "/mnt/exp/worktrees/e1v2_C4_overlap_dag_M18_pydantic_ai_spec_registered_capability/.repolattice/docs/pydantic_ai_strict_warnings_and_exports.md"
+    ],
+    "transcript_input_tokens": 189696,
+    "transcript_cache_read_tokens": 4173238,
+    "transcript_output_tokens": 17732,
+    "thinking_trace": [
+      "[Turn 1] Target paths require verification against local specifications. Initial assumption suggests searching capabilities, but core documentation modules need direct inspection first to map dependencies.",
+      "[Turn 2] Target capability documentation and conformance requirements demand comprehensive review. Inspection of existing capability implementations in the codebase will clarify structural expectations before proceeding with design.",
+      "[Turn 5] Targeting the addition of `AuditTagCapability` under the capabilities module, designed to inject dynamic per-request instructions with the tag and message count. The implementation requires integration with declarative agent specification parsing to ensure seamless instantiation.\n\nPydantic model validation expects the new capability registered inside the cen",
+      "[Turn 7] Inspecting the capability definition reveals a potential argument ordering issue with keyword-only fields in the data class. The default identifier assignment might conflict with positional parameters if not instantiated correctly. Testing alternate initialization patterns to verify parameter resolution.",
+      "[Turn 9] Initial evaluation of `InstructionPart` generation reveals dynamic message length integration via context mapping. The conditional logic correctly toggles update behavior based on identifier presence, confirming structural alignment across request cycles.\n\nMessage history growth triggers an `InstructionDeltaPart` via append mode, preserving prompt-cache pref",
+      "[Turn 10] Global repository search risks scanning unnecessary test cassettes, necessitating explicit directory exclusions. Proceeding to implement the audit tag capability module and expose it within the capabilities initialization path.",
+      "[Turn 11] Comprehensive search results confirm the implementation footprint spans the new capability module, package initializations, test case mappings, and schema validation snapshots. Verification passes across all registration points to ensure complete coverage.",
+      "[Turn 12] Designing the audit tag capability requires defining the structural imports and base configuration. Initial instinct suggests inheriting standard capability patterns, but validating the exact instruction and message parts ensures seamless integration with the agent runtime context.\n\nDataclass structure requires explicit keyword-only fields and correct inheri",
+      "[Turn 23] Target behavior requires testing basic export functionality, dataclass construction invariants, default identifier mapping, custom overrides, and null handling. Dynamic per-request instruction injection must be verified across single-turn requests and complex multi-turn or tool-invocation flows. Writing dedicated test suite targeting these specific parameter",
+      "[Turn 30] Capability test suite passed entirely. Message counting logic within the auditing layer accurately tracks length on successive iterations, confirming state consistency across model requests.",
+      "[Turn 32] Targeted capability spec tests reveal only a single regression tied directly to type definitions, while remaining failures stem from uninstalled optional dependencies. Large schema validation tests appear bypassed due to absent external libraries. Validating whether type strictness changes caused the isolated test failure.",
+      "[Turn 34] Multi-turn test exposes a critical flaw in audit text extraction where message counts mismatch expectations. The current lookup logic inspects the latest message state rather than aggregating across turns. Analyzing `InstructionDeltaPart` handling to ensure historical tracking captures all generated tags correctly.",
+      "[Turn 35] Property mapping relies on `part.id` rather than `part.instruction_id`. The absence of an attribute error requires verifying object types within the request sequence to trace message structures correctly.",
+      "[Turn 36] Test code extracts instruction delta parts directly from raw request structures. Model runtime receives pre-processed message objects where those specific delta types appear flattened into standard prompt components. Re-evaluating test expectations against runtime payload transformations to resolve the mismatch.",
+      "[Turn 41] Audit tags are appearing within intermediate request structures because instruction formatting logic converts them during message preparation. Tracing message rendering behavior to determine why metadata leaks into model inputs."
+    ]
+  }
+}

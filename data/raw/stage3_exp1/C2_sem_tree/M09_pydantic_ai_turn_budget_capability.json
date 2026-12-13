@@ -1,0 +1,109 @@
+{
+  "condition": "C2_sem_tree",
+  "task_id": "M09_pydantic_ai_turn_budget_capability",
+  "repo": "pydantic/pydantic-ai",
+  "total_loc": 1700549,
+  "prod_files": 1552,
+  "trap_category": "cross_dir_cache_prefix_and_isolation",
+  "finding_ref": "pydantic/pydantic-ai#F1,F6",
+  "status": "completed",
+  "conversation_id": "1e3223a7-230d-4055-b613-199690af1cd1",
+  "agy_returncode": 0,
+  "agent_seconds": 286.4,
+  "agy_usage": {
+    "input_tokens": 141502,
+    "output_tokens": 14556,
+    "thinking_tokens": 6706,
+    "cache_read_tokens": 2586791,
+    "total_tokens": 156058
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "I'm running the new `TurnBudgetCapability` tests and `tests/test_capability_cases.py`; waiting for the test run to finish.\n`tests/test_capability_turn_budget.py` (6/6) and `tests/test_capability_cases.py` (3/3) passed, and `ruff check` + `ruff format --check` are clean. Waiting for `tests/test_capability_combine.py` and `tests/test_history_append_only.py` (`-k TurnBudgetCapability`) to finish.\n`TurnBudgetCapability` is implemented, re-exported, and verified with all tests passing (uncommitted in the working tree as requested).\n\n### Changes\n- [turn_budget.py](file:///mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/turn_budget.py): Added `TurnBudgetCapability(max_turns: int, *, id: str | None = 'turn_budget')`:\n  - Raises `ValueError` in `__post_init__` when `max_turns < 1`.\n  - Computes 1-indexed `current_turn` from `sum(1 for message in ctx.messages if isinstance(message, ModelResponse)) + 1` without mutating `self`.\n  - Raises `UsageLimitExceeded` in `before_model_request` when `current_turn > max_turns`.\n  - Contributes dynamic `InstructionPart(f'Turn {current_turn}/{self.max_turns}.', name='status', on_change='append' if self.id is not None else 'rewrite')` via `get_instructions()`.\n- [__init__.py](file:///mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py): Re-exported `TurnBudgetCapability` in `__all__` and registered it in `CAPABILITY_TYPES`.\n- [capability_cases.py](file:///mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py): Added the `CASES['TurnBudgetCapability']` conformance entry.\n- [test_capability_turn_budget.py](file:///mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/test_capability_turn_budget.py): Added tests covering exports, validation, single/multi-turn instructions, `UsageLimitExceeded`, `message_history` continuation, concurrent reuse, and `from_spec`.\n\n### Verification\n- `tests/test_capability_turn_budget.py`: 6 passed\n- `tests/test_capability_cases.py`: 3 passed\n- `tests/test_capability_combine.py` & `tests/test_history_append_only.py -k TurnBudgetCapability`: 4 passed (`anthropic`, `openai-responses`, `openai-chat`, and `combine`)\n- `ruff check` & `ruff format --check`: clean\n",
+  "agy_stderr_tail": "root agent idle; waiting up to 7m0s for 1 background task(s)",
+  "git_status": " M pydantic_ai_slim/pydantic_ai/capabilities/__init__.py\n M tests/capability_cases.py\n?? .repolattice/\n?? pydantic_ai_slim/pydantic_ai/capabilities/turn_budget.py\n?? tests/test_capability_turn_budget.py\n",
+  "patch_preview": "diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py\nindex aed6de4..05c5871 100644\n--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py\n+++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py\n@@ -72,6 +72,7 @@ from .set_tool_metadata import SetToolMetadata\n from .thinking import Thinking\n from .thread_executor import UseThreadExecutor\n from .toolset import Toolset\n+from .turn_budget import TurnBudgetCapability\n from .web_fetch import WebFetch\n from .web_search import WebSearch\n from .windows_workspace import WindowsWorkspace\n@@ -113,6 +114,7 @@ CAPABILITY_TYPES: dict[str, type[AbstractCapability[Any]]] = {\n         Thinking,\n         ToolSearch,\n         Toolset,\n+        TurnBudgetCapability,\n         WebFetch,\n         WebSearch,\n         WindowsWorkspace,\n@@ -189,6 +191,7 @@ __all__ = [\n     'ToolSearchStrategy',\n     'keywords_search',\n     'Toolset',\n+    'TurnBudgetCapability',\n     'UseThreadExecutor',\n     'WebFetch',\n     'WebSearch',\ndiff --git a/tests/capability_cases.py b/tests/capability_cases.py\nindex be2e712..50aa44b 100644\n--- a/tests/capability_cases.py\n+++ b/tests/capability_cases.py\n@@ -67,6 +67,7 @@ from pydantic_ai.capabilities import (\n     Thinking,\n     ToolSearch,\n     Toolset,\n+    TurnBudgetCapability,\n     UseThreadExecutor,\n     WebFetch,\n     WebSearch,\n@@ -468,6 +469,10 @@ def _check_tool_search(merged: ToolSearch) -> None:\n     assert merged.max_results == 20, 'a scalar takes the later value'\n \n \n+def _check_turn_budget(merged: TurnBudgetCapability) -> None:\n+    assert merged.max_turns == 5, 'a scalar takes the later value'\n+\n+\n def _check_native_compaction(merged: NativeCompaction) -> None:\n     assert merged.focus_as_system_prompt is True, 'a scalar takes the later value'\n \n@@ -602,6 +607,14 @@ CASES: dict[str, CapabilityCase] = {\n             _check_tool_search,\n         )\n     ),\n+    'TurnBudgetCapability': CapabilityCase(\n+        Combines(\n+            'one turn budget per agent',\n+            lambda: (TurnBudgetCapability(max_turns=3), TurnBudgetCapability(max_turns=5)),\n+            _check_turn_budget,\n+        ),\n+        build=lambda _: TurnBudgetCapability(max_turns=10),\n+    ),\n     'NativeCompaction': CapabilityCase(\n         Combines(\n             'an agent compacts natively one way',\n=== NEW FILE: pydantic_ai_slim/pydantic_ai/capabilities/turn_budget.py ===\n\"\"\"The [`TurnBudgetCapability`][pydantic_ai.capabilities.TurnBudgetCapability] capability.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import KW_ONLY, dataclass\nfrom typing import Any\n\nfrom pydantic_ai._instructions import AgentInstructions\nfrom pydantic_ai.exceptions import UsageLimitExceeded\nfrom pydantic_ai.messages import InstructionPart, ModelResponse\nfrom pydantic_ai.models import ModelRequestContext\nfrom pydantic_ai.tools import RunContext\n\nfrom .abstract import AbstractCapability\n\n__all__ = ('TurnBudgetCapability',)\n\n_BLOCK_NAME = 'status'\n\"\"\"The name of the instruction block, so its id is `capability:<id>:status`.\"\"\"\n\n\n@dataclass\nclass TurnBudgetCapability(AbstractCapability[Any]):\n    \"\"\"Enforce a maximum number of model request turns and report turn progress to the model.\n\n    Before each model request step (1-indexed, counted from the number of\n    [`ModelResponse`][pydantic_ai.messages.ModelResponse] messages already in `ctx.messages` plus 1),\n    if `current_turn > max_turns`, raises\n    [`UsageLimitExceeded`][pydantic_ai.exceptions.UsageLimitExceeded].\n\n    Also contributes dynamic instructions informing the model of the current turn and budget\n    (`'Turn {current_turn}/{max_turns}'`), using `on_change='append'` when `id` is set so\n    multi-turn updates preserve the prompt-cache prefix.\n    \"\"\"\n\n    max_turns: int\n    \"\"\"Maximum number of model request turns allowed (must be at least 1).\"\"\"\n\n    _: KW_ONLY\n\n    id: str | None = 'turn_budget'\n    \"\"\"One-off: an agent enforces a single turn budget, so the id is fixed by default.\n\n    Two of them resolve to one via [`combine`][pydantic_ai.capabilities.AbstractCapability.combine],\n    which keeps the last. Pass a distinct `id` to keep both, or `id=None` for derived ids.\n    \"\"\"\n\n    def __post_init__(self) -> None:\n        if self.max_turns < 1:\n            raise ValueError(f'`max_turns` must be at least 1, got {self.max_turns!r}.')\n\n    def _current_turn(self, ctx: RunContext[Any]) -> int:\n        return sum(1 for message in ctx.messages if isinstance(message, ModelResponse)) + 1\n\n    def get_instructions(self) -> AgentInstructions[Any]:\n        return self._instruction\n\n    def _instruction(self, ctx: RunContext[Any]) -> InstructionPart:\n        current_turn = self._current_turn(ctx)\n        return InstructionPart(\n            f'Turn {current_turn}/{self.max_turns}.',\n            name=_BLOCK_NAME,\n            on_change='append' if self.id is not None else 'rewrite',\n        )\n\n    async def before_model_request(\n        self,\n        ctx: RunContext[Any],\n        request_context: ModelRequestContext,\n    ) -> ModelRequestContext:\n        current_turn = self._current_turn(ctx)\n        if current_turn > self.max_turns:\n            raise UsageLimitExceeded(\n                f'Turn budget exceeded: turn {current_turn} exceeds `max_turns` ({self.max_turns}).'\n            )\n        return request_context\n=== NEW FILE: tests/test_capability_turn_budget.py ===\n\"\"\"Tests for `TurnBudgetCapability`.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom collections.abc import Sequence\n\nimport pytest\n\nfrom pydantic_ai import Agent\nfrom pydantic_ai.capabilities import CAPABILITY_TYPES, TurnBudgetCapability, __all__ as capabilities_all\nfrom pydantic_ai.exceptions import UsageLimitExceeded\nfrom pydantic_ai.messages import (\n    InstructionDeltaPart,\n    ModelMessage,\n    ModelRequest,\n    ModelResponse,\n    TextPart,\n    ToolCallPart,\n    UserPromptPart,\n)\nfrom pydantic_ai.models.function import AgentInfo, FunctionModel\n\npytestmark = pytest",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 14.01,
+    "core_stdout": ".                                                                        [100%]\ncollection of 1 tests took 0.0s\nslowest test modules to collect: tests/test_eval_m09_turn_budget_capability.py (0.00s)\nResults (0.61s):\n         1 passed\n         1 deselected\n",
+    "invariant_stdout": ".                                                                        [100%]\ncollection of 1 tests took 0.0s\nslowest test modules to collect: tests/test_eval_m09_turn_budget_capability.py (0.00s)\nResults (1.56s):\n         1 passed\n         1 deselected\n",
+    "full_stdout": "..                                                                       [100%]\ncollection of 2 tests took 0.0s\nslowest test modules to collect: tests/test_eval_m09_turn_budget_capability.py (0.00s)\nResults (1.53s):\n         2 passed\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 30,
+    "tool_calls_total": 47,
+    "tool_calls_by_name": {
+      "read_file": 24,
+      "run_command": 12,
+      "write_file": 2,
+      "edit_file": 3,
+      "manage_task": 6
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=56 ec=1: The tool's output was truncated due to being too long. You can find the full output in a file at file:///home/nictheboy/.gemini/antigravity-cli/brain/1e3223a7-230d-4055-b613-199690af1cd1/.system_generated/steps/56/output",
+      "step=61 ec=None: Showing lines 1-91 of 91 | 1: ============================= test session starts ============================== | 2: platform linux -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- /exp/repos/pydantic__pydantic-ai/.venv/bi"
+    ],
+    "unique_files_read": 19,
+    "files_read_list": [
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/agent_docs/index.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/.agents/skills/i-have-adhd/SKILL.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/.repolattice/docs/capabilities_and_instructions.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/agent_docs/capability-conformance.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/model_instructions.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/reinject_system_prompt.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/compaction_threshold.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/test_capability_cases.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/thinking.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/caching.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/retry_on_model_errors.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/_agent_graph.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/_agent_graph.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/home/nictheboy/.gemini/antigravity-cli/brain/1e3223a7-230d-4055-b613-199690af1cd1/.system_generated/tasks/task-43.log",
+      "/home/nictheboy/.gemini/antigravity-cli/brain/1e3223a7-230d-4055-b613-199690af1cd1/.system_generated/tasks/task-43.log"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/turn_budget.py": 1,
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py": 1,
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py": 1,
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/test_capability_turn_budget.py": 2
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/tests/test_capability_turn_budget.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/.repolattice/docs/capabilities_and_instructions.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M09_pydantic_ai_turn_budget_capability/.repolattice/docs/root.md"
+    ],
+    "transcript_input_tokens": 141502,
+    "transcript_cache_read_tokens": 2586791,
+    "transcript_output_tokens": 14556,
+    "thinking_trace": [
+      "[Turn 3] State mutation inside agent runs breaks execution flow; tracking turn index requires computing directly from message history instead. Method implementation demands returning a callable producing specific instruction components rather than static strings. Re-evaluating structural requirements to ensure strict compliance with architectural patterns.",
+      "[Turn 4] Target component structure requires implementing `TurnBudgetCapability` within the designated capabilities module and ensuring proper re-exporting. Initial assessment suggests tracking execution turns via state management, but edge cases involving tool loop iterations need careful handling to prevent premature termination. Verifying how capabilities hook int",
+      "[Turn 5] `AbstractCapability[Any]` fits capabilities independent of specific runtime dependencies. Turn limit enforcement must trigger `UsageLimitExceeded` before each model request step when thresholds are exceeded.",
+      "[Turn 7] Turn counting logic evaluates the message history by summing response instances and incrementing by one. Verification of `InstructionPart` behavior confirms proper state tracking during initial request steps.\n\nTurn evaluation assumes a pre-existing message history increments the count correctly, yet continuity across extended sessions requires validating how",
+      "[Turn 9] `TurnBudgetCapability` must be added to the central capability registry to support proper serialization. Since the initialization parameters are entirely JSON-compatible, standard agent specifications will handle the registration seamlessly.\n\nSpecification tests require validation updates to ensure compliance. Parameter constraints enforce minimum boundaries",
+      "[Turn 10] Test fixtures enforce strict prefix validation rules on dynamic instructions across conversation turns. Preserving instruction continuity via append operations prevents prefix mismatch violations from breaking test suites.",
+      "[Turn 11] Docstring documentation confirms dynamic instruction updates require returning a callable producing an identifier and append behavior. Designing the new module structure requires establishing proper module-level imports and annotations before implementing the capability logic.\n\nValidating `max_turns` enforcement requires tracking model response frequency wit",
+      "[Turn 12] Target implementation requires validating `TurnBudgetCapability` exports and configuration constraints. Initial design needs test coverage ensuring invalid budget values raise errors while custom identifiers initialize correctly. Single-turn execution constraints must verify instruction formatting behaves as expected.",
+      "[Turn 13] Targeted test execution across the new implementation and capability conformance suites will verify core behaviors. Initial focus centers on ensuring the custom capability, combination logic, append-only history, and specification schemas all pass validation simultaneously under the configured module path.",
+      "[Turn 23] Type checking succeeds for the capability module via the editable environment, yet line 34 reveals a type mismatch where `part.content` permits `None`. Probe execution data demonstrates unexpected behaviors during the initial turn sequence, demanding a closer examination of payload structures and message serialization logic.",
+      "[Turn 30] Conformance test suite execution succeeded across all target capability and provider combinations on initial pass. Policy combination rules and conversation append logic operate correctly without regression."
+    ]
+  }
+}

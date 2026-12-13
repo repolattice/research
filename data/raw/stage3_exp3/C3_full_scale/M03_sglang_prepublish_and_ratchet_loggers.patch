@@ -1,0 +1,297 @@
+diff --git a/docs/docs/advanced_features/server_arguments.mdx b/docs/docs/advanced_features/server_arguments.mdx
+index 2aa49c8d..72386f7a 100644
+--- a/docs/docs/advanced_features/server_arguments.mdx
++++ b/docs/docs/advanced_features/server_arguments.mdx
+@@ -966,6 +966,12 @@ Please consult the documentation below and [server_args.py](https://github.com/s
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>Exclude uvicorn access logs whose request path starts with any of these prefixes. Defaults to empty (disabled).</td>
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.02)"}}>`[]`</td>
+       <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>List[str]</td>
++    </tr>
++        <tr>
++      <td style={{padding: "9px 12px", fontWeight: 500, backgroundColor: "rgba(255,255,255,0.02)"}}>`--quiet-third-party-loggers`</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>Additional third-party logger names to set to WARNING level during logger configuration (in addition to 'httpx' and 'httpcore'). Defaults to empty.</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.02)"}}>`[]`</td>
++      <td style={{padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.05)"}}>List[str]</td>
+     </tr>
+         <tr>
+       <td style={{padding: "9px 12px", fontWeight: 500, backgroundColor: "rgba(255,255,255,0.02)"}}>`--crash-dump-folder`</td>
+diff --git a/python/sglang/srt/arg_groups/field_order.py b/python/sglang/srt/arg_groups/field_order.py
+index f02d24d6..94ffbc26 100644
+--- a/python/sglang/srt/arg_groups/field_order.py
++++ b/python/sglang/srt/arg_groups/field_order.py
+@@ -608,5 +608,6 @@ POSITIONAL_FIELD_ORDER = (
+     "lm_head_vp_size",
+     "enable_flashindexer",
+     "training_free_loop",
++    "quiet_third_party_loggers",
+ )
+ # fmt: on
+diff --git a/python/sglang/srt/arg_groups/fields/observability.py b/python/sglang/srt/arg_groups/fields/observability.py
+index 6b260105..b7e3d231 100644
+--- a/python/sglang/srt/arg_groups/fields/observability.py
++++ b/python/sglang/srt/arg_groups/fields/observability.py
+@@ -65,6 +65,13 @@ class Observability(msgspec.Struct):
+             nargs="*",
+         ),
+     ] = msgspec.field(default_factory=list)
++    quiet_third_party_loggers: A[
++        List[str],
++        Arg(
++            help="Additional third-party logger names to set to WARNING level during logger configuration (in addition to 'httpx' and 'httpcore'). Defaults to empty.",
++            nargs="*",
++        ),
++    ] = msgspec.field(default_factory=list)
+     crash_dump_folder: A[
+         Optional[str],
+         "Folder path to dump requests from the last 5 min before a crash (if any). If not specified, crash dumping is disabled.",
+diff --git a/python/sglang/srt/utils/log_utils.py b/python/sglang/srt/utils/log_utils.py
+index 2bca6ca4..000f1750 100644
+--- a/python/sglang/srt/utils/log_utils.py
++++ b/python/sglang/srt/utils/log_utils.py
+@@ -12,14 +12,14 @@ import warnings
+ from datetime import datetime
+ from logging.handlers import TimedRotatingFileHandler
+ from multiprocessing import parent_process
+-from typing import List, Optional, Union
++from typing import Iterable, List, Optional, Union
+ 
+ import orjson
+ import torch
+ import torch.distributed as dist
+ 
+ from sglang.srt.environ import envs
+-from sglang.srt.runtime_context import get_parallel
++from sglang.srt.runtime_context import get_observability, get_parallel
+ from sglang.srt.utils.device import is_flashinfer_available
+ 
+ logger = logging.getLogger(__name__)
+@@ -32,6 +32,7 @@ __all__ = [
+     "filter_noisy_warnings",
+     "suppress_other_loggers",
+     "rank0_log",
++    "get_quieted_third_party_loggers",
+     "configure_logger",
+     "print_warning_once",
+     "print_info_once",
+@@ -39,6 +40,30 @@ __all__ = [
+     "log_debug_on_rank0",
+ ]
+ 
++_DEFAULT_QUIET_THIRD_PARTY_LOGGERS: tuple[str, ...] = ("httpx", "httpcore")
++
++
++def _dedupe_quiet_third_party_loggers(
++    extra_loggers: Optional[Iterable[str]],
++) -> tuple[str, ...]:
++    names: list[str] = list(_DEFAULT_QUIET_THIRD_PARTY_LOGGERS)
++    seen = set(names)
++    for name in extra_loggers or ():
++        if not name:
++            continue
++        cleaned = name.strip()
++        if cleaned and cleaned not in seen:
++            seen.add(cleaned)
++            names.append(cleaned)
++    return tuple(names)
++
++
++def get_quieted_third_party_loggers() -> tuple[str, ...]:
++    """Return the deduplicated tuple of third-party logger names quieted by runtime config."""
++    return _dedupe_quiet_third_party_loggers(
++        get_observability().quiet_third_party_loggers
++    )
++
+ 
+ def create_log_targets(
+     *, targets: Optional[List[str]], name_prefix: str
+@@ -125,7 +150,7 @@ def suppress_noisy_warnings():
+ 
+     # Suppress noisy third-party HTTP loggers.
+     # huggingface_hub uses httpx which logs every HTTP request at INFO level.
+-    for name in ("httpx", "httpcore"):
++    for name in _DEFAULT_QUIET_THIRD_PARTY_LOGGERS:
+         logging.getLogger(name).setLevel(logging.WARNING)
+ 
+ 
+@@ -248,10 +273,13 @@ def configure_logger(server_args, prefix: str = ""):
+ 
+     configure_hf_hub_logger()
+ 
+-    # Suppress noisy httpx/httpcore loggers in every process that calls
++    # Suppress noisy third-party loggers in every process that calls
+     # configure_logger (main, scheduler, detokenizer). Spawned subprocesses
+     # don't inherit the parent's logger state, so this must run here too.
+-    for name in ("httpx", "httpcore"):
++    # Runs before publish, so read from the passed server_args record.
++    for name in _dedupe_quiet_third_party_loggers(
++        getattr(server_args, "quiet_third_party_loggers", None)
++    ):
+         logging.getLogger(name).setLevel(logging.WARNING)
+ 
+     # Server-sent hub warnings (e.g. the unauthenticated-request / HF_TOKEN
+diff --git a/test/registered/utils/test_log_utils.py b/test/registered/utils/test_log_utils.py
+index 9bb8ed82..f5bb3788 100644
+--- a/test/registered/utils/test_log_utils.py
++++ b/test/registered/utils/test_log_utils.py
+@@ -1,5 +1,7 @@
++import argparse
+ import io
+ import json
++import logging
+ import os
+ import re
+ import subprocess
+@@ -9,8 +11,16 @@ import unittest
+ import uuid
+ from contextlib import redirect_stdout
+ from pathlib import Path
++from types import SimpleNamespace
+ 
+-from sglang.srt.utils.log_utils import create_log_targets, log_json
++from sglang.srt.runtime_context import get_context, get_observability, reset_context
++from sglang.srt.server_args import ServerArgs
++from sglang.srt.utils.log_utils import (
++    configure_logger,
++    create_log_targets,
++    get_quieted_third_party_loggers,
++    log_json,
++)
+ from sglang.test.ci.ci_register import register_cpu_ci
+ 
+ register_cpu_ci(est_time=6, suite="base-a-test-cpu")
+@@ -101,6 +111,135 @@ class TestConfigureLoggerFromConfigPath(unittest.TestCase):
+         self.assertEqual(result.stdout.strip().splitlines()[-1], "ERROR")
+ 
+ 
++class TestQuietThirdPartyLoggers(unittest.TestCase):
++    def setUp(self):
++        self._watched_loggers = [
++            None,
++            "httpx",
++            "httpcore",
++            "test_quiet_alpha",
++            "test_quiet_beta",
++        ]
++        self._saved_levels = {
++            name: logging.getLogger(name).level for name in self._watched_loggers
++        }
++        reset_context()
++        self.addCleanup(self._restore_levels)
++        self.addCleanup(reset_context)
++
++    def _restore_levels(self):
++        for name, level in self._saved_levels.items():
++            logging.getLogger(name).setLevel(level)
++
++    def test_cli_flag_parsing(self):
++        parser = argparse.ArgumentParser()
++        ServerArgs.add_cli_args(parser)
++
++        args_default = ServerArgs.from_cli_args(
++            parser.parse_args(["--model-path", "dummy"])
++        )
++        self.assertEqual(args_default.quiet_third_party_loggers, [])
++
++        args_empty = ServerArgs.from_cli_args(
++            parser.parse_args(
++                ["--model-path", "dummy", "--quiet-third-party-loggers"]
++            )
++        )
++        self.assertEqual(args_empty.quiet_third_party_loggers, [])
++
++        args_custom = ServerArgs.from_cli_args(
++            parser.parse_args(
++                [
++                    "--model-path",
++                    "dummy",
++                    "--quiet-third-party-loggers",
++                    "urllib3",
++                    "boto3",
++                ]
++            )
++        )
++        self.assertEqual(
++            args_custom.quiet_third_party_loggers, ["urllib3", "boto3"]
++        )
++
++    def test_configure_logger_quiets_configured_loggers_pre_publish(self):
++        logging.getLogger("httpx").setLevel(logging.DEBUG)
++        logging.getLogger("httpcore").setLevel(logging.DEBUG)
++        logging.getLogger("test_quiet_alpha").setLevel(logging.INFO)
++        logging.getLogger("test_quiet_beta").setLevel(logging.DEBUG)
++
++        server_args = ServerArgs(
++            model_path="dummy",
++            log_level="info",
++            quiet_third_party_loggers=[
++                "",
++                "  ",
++                "test_quiet_alpha",
++                "httpx",
++                "test_quiet_beta",
++                "test_quiet_alpha",
++            ],
++        )
++        configure_logger(server_args)
++
++        self.assertEqual(logging.getLogger().level, logging.INFO)
++        self.assertEqual(logging.getLogger("httpx").level, logging.WARNING)
++        self.assertEqual(logging.getLogger("httpcore").level, logging.WARNING)
++        self.assertEqual(
++            logging.getLogger("test_quiet_alpha").level, logging.WARNING
++        )
++        self.assertEqual(
++            logging.getLogger("test_quiet_beta").level, logging.WARNING
++        )
++
++    def test_configure_logger_handles_minimal_namespace(self):
++        logging.getLogger("httpx").setLevel(logging.DEBUG)
++        logging.getLogger("httpcore").setLevel(logging.DEBUG)
++
++        configure_logger(SimpleNamespace(log_level="info"))
++
++        self.assertEqual(logging.getLogger().level, logging.INFO)
++        self.assertEqual(logging.getLogger("httpx").level, logging.WARNING)
++        self.assertEqual(logging.getLogger("httpcore").level, logging.WARNING)
++
++    def test_get_quieted_third_party_loggers_requires_publish(self):
++        with self.assertRaises(ValueError):
++            get_quieted_third_party_loggers()
++
++    def test_get_quieted_third_party_loggers_dedupes_and_follows_overrides(self):
++        with get_context().override_server_args():
++            self.assertEqual(
++                get_quieted_third_party_loggers(), ("httpx", "httpcore")
++            )
++
++        with get_context().override_server_args(
++            quiet_third_party_loggers=[
++                "urllib3",
++                "",
++                "httpx",
++                "  ",
++                "boto3",
++                "urllib3",
++                "httpcore",
++            ]
++        ):
++            self.assertEqual(
++                get_quieted_third_party_loggers(),
++                ("httpx", "httpcore", "urllib3", "boto3"),
++            )
++            with get_observability().override(
++                quiet_third_party_loggers=["custom_pkg", "httpcore"]
++            ):
++                self.assertEqual(
++                    get_quieted_third_party_loggers(),
++                    ("httpx", "httpcore", "custom_pkg"),
++                )
++            self.assertEqual(
++                get_quieted_third_party_loggers(),
++                ("httpx", "httpcore", "urllib3", "boto3"),
++            )
++
++
+ def _parse_log_json(line: str) -> dict:
+     """Strip the ``[YYYY-MM-DD HH:MM:SS] `` prefix added by the formatter."""
+     return json.loads(_LOG_PREFIX_RE.sub("", line))

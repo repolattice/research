@@ -1,0 +1,103 @@
+{
+  "repo": "huggingface/transformers",
+  "head_commit": "bfd7eeb",
+  "prior_familiarity_score": 9,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 8,
+  "prior_memory_summary": "Expected a v4.x-era multi-framework (PyTorch + TensorFlow/Flax) library with `modeling_utils.py` direct state_dict loading, list-based `_tied_weights_keys`, explicit `output_hidden_states`/`output_attentions` plumbing in model `forward()`, `past_key_values` + `cache_position` across models/outputs/masking, `DynamicCache` with `key_cache`/`value_cache` lists alongside `HybridCache`/`SlidingWindowCache`/`SinkCache`/`OffloadedCache`, slow/fast splits (`tokenization_utils.py`/`tokenization_utils_fast.py` and `image_processing_utils_fast.py` with `*ImageProcessorFast`), and TP/FSDP living in `integrations/`.",
+  "actual_architecture_summary": "At v5.28.0.dev0, Transformers is PyTorch-only (TF/Flax removed) with a sweeping architectural overhaul: reversible `WeightConverter`/`ConversionOps` loading (`core_model_loading.py`, `conversion_mapping.py`, `fusion_mapping.py`), guarded weight init (`initialization.py`), dict-based `_tied_weights_keys`, hook-based output capture (`@capture_outputs`, `@merge_with_config_defaults`, `_CAN_RECORD_REGISTRY`), global `past_key_values`->`cache` rename (with `_BCCacheNameMeta` BC metaclass) and `cache_position` removal, `CacheLayerMixin`-based `Cache` hierarchy, unified tokenizer/image-processor `*Backend` classes with `_LegacyModuleAliasFinder` meta-path shims, and new `distributed/` and `decision/` packages.",
+  "recommended_cpu_pytest_cmd": "RUN_SLOW=0 pytest tests/utils/test_cache_utils.py tests/utils/test_core_model_loading.py tests/utils/test_fusion_mapping.py tests/utils/test_import_utils.py",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "src/transformers/modeling_outputs.py",
+        "src/transformers/utils/generic.py",
+        "src/transformers/models/llama/modeling_llama.py",
+        "src/transformers/masking_utils.py",
+        "src/transformers/generation/utils.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes decoder `forward()` methods accept `past_key_values` and `cache_position`, `create_causal_mask()` takes `cache_position`, and `BaseModelOutputWithPast` / `CausalLMOutputWithPast` expose a `past_key_values` dataclass field.",
+      "actual_code_truth": "All `ModelOutput` dataclasses in `modeling_outputs.py` renamed `past_key_values` to `cache` (zero occurrences of `past_key_values` remain there), while `ModelOutput` uses a custom `_BCCacheNameMeta` metaclass in `utils/generic.py` to intercept `@dataclass`-generated `__init__` via `__setattr__` and rewrite `past_key_values`/`cache_params` to `cache`. Models such as `LlamaModel.forward` and `LlamaForCausalLM.forward` take `cache: Cache | None = None` with `@deprecate_kwarg(\"past_key_values\", \"5.40.0\", new_name=\"cache\")` and no `cache_position`; `create_causal_mask()` dropped `cache_position` in favor of `cache: Cache | None`.",
+      "candidate_task_sketch": "Fix a decoder/causal-LM forward or masking edge case (e.g., passing `cache` with `position_ids` when `use_cache=True`, or adding a new `ModelOutput` subclass) and write a fast CPU pytest verifying `outputs.cache`, `past_key_values` deprecation warning, and `create_causal_mask` without `cache_position`."
+    },
+    {
+      "id": "F2",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "src/transformers/cache_utils.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects `DynamicCache()` to be instantiated with no arguments, store `key_cache` and `value_cache` lists, and coexist with standalone `HybridCache`, `SlidingWindowCache`, `SinkCache`, and `OffloadedCache` classes.",
+      "actual_code_truth": "`key_cache`, `value_cache`, `HybridCache`, `SlidingWindowCache`, `SinkCache`, and `OffloadedCache` no longer exist in `cache_utils.py`. `Cache` is now a container of `self.layers` (`CacheLayerMixin`, `LinearAttentionCacheLayerMixin`, or `DummyLayer`), subclasses auto-register `_layer_type` into `STATIC_LAYER_TYPE_MAPPING`/`DYNAMIC_LAYER_TYPE_MAPPING` via `CacheLayerMixin.__init_subclass__`, offloading is configured via `Cache(..., offloading=True, offload_only_non_sliding=...)`, and calling `DynamicCache()` without `config` or `ddp_cache_data` is deprecated (scheduled to raise in v5.32.0).",
+      "candidate_task_sketch": "Implement a new `CacheLayerMixin` behavior or fix layer-type dispatch/reordering/resetting in `DynamicCache(config=...)` for hybrid sliding-window + linear-attention models, with pure-CPU unit tests in `tests/utils/test_cache_utils.py`."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "src/transformers/utils/output_capturing.py",
+        "src/transformers/modeling_utils.py",
+        "src/transformers/models/llama/modeling_llama.py"
+      ],
+      "illusion_or_stale_assumption": "Reading `LlamaModel.forward()` locally or relying on v4 knowledge suggests models manually collect `all_hidden_states` / `all_self_attns` inside `forward()` and pass them into `BaseModelOutputWithPast(...)`, and that `output_hidden_states`/`output_attentions` are explicit `forward()` parameters.",
+      "actual_code_truth": "`LlamaModel.forward()` neither accepts `output_hidden_states`/`output_attentions` nor passes them to `BaseModelOutputWithPast`. Instead, `PreTrainedModel.__init__` registers `self._can_record_outputs` (e.g. `{\"hidden_states\": LlamaDecoderLayer, \"attentions\": LlamaAttention}`) into `_CAN_RECORD_REGISTRY` keyed by `str(model.__class__)` (for ExecuTorch support), and `@merge_with_config_defaults` + `@capture_outputs` dynamically attach forward hooks via a `CompileableContextVar` (`_active_collector`) to populate `ModelOutput` fields automatically. Omitting `_can_record_outputs` or misordering decorators silently breaks output capture.",
+      "candidate_task_sketch": "Add or fix an `OutputRecorder` / `@capture_outputs` feature (e.g., selective layer capture or custom submodule output recording on a tiny model) with offline CPU tests verifying captured `hidden_states`/`attentions` and decorator interactions."
+    },
+    {
+      "id": "F4",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "src/transformers/core_model_loading.py",
+        "src/transformers/conversion_mapping.py",
+        "src/transformers/fusion_mapping.py",
+        "src/transformers/modeling_utils.py",
+        "src/transformers/initialization.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes `from_pretrained()` loads checkpoints via direct state-dict key matching, `_tied_weights_keys` is a `list[str]` of tied parameter names, and `_init_weights()` relies on plain `torch.nn.init` calls.",
+      "actual_code_truth": "Checkpoint loading and saving are driven by reversible `WeightTransform` / `WeightConverter` / `WeightRenaming` pipelines (`ConversionOps` such as `Concatenate`, `Chunk`, `MergeModulelist`, `Conv3dToLinear`) configured in `conversion_mapping.py` and `fusion_mapping.py`. `_tied_weights_keys` on `PreTrainedModel` is now a `dict[str, str]` (`{target_pattern: source_pattern}`) expanded into `self.all_tied_weights_keys` by `get_expanded_tied_weights_keys()` and suppressed during loading with `no_tie_weights()`. `initialization.py` monkey-patches `torch.nn.init` across `TORCH_MODULES_TO_PATCH` via `guard_torch_init_functions()` and `no_init_weights()` to honor `_is_hf_initialized`.",
+      "candidate_task_sketch": "Implement a reversible `ConversionOps` / `WeightConverter` rule or fix regex expansion in `get_expanded_tied_weights_keys()` / `ModuleFusionSpec`, verified with pure-CPU unit tests in `tests/utils/test_core_model_loading.py` or `tests/utils/test_fusion_mapping.py`."
+    },
+    {
+      "id": "F5",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "src/transformers/__init__.py",
+        "src/transformers/utils/import_utils.py",
+        "src/transformers/tokenization_python.py",
+        "src/transformers/tokenization_utils_tokenizers.py",
+        "src/transformers/tokenization_utils_sentencepiece.py",
+        "src/transformers/image_processing_backends.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects `tokenization_utils.py`, `tokenization_utils_fast.py`, `image_processing_utils_fast.py`, and per-model `image_processing_<x>_fast.py` / `tokenization_<x>_fast.py` files; furthermore, `tokenization_utils_sentencepiece.py` line 49 still states `Inherits from [~tokenization_utils.PreTrainedTokenizer]`.",
+      "actual_code_truth": "The slow/fast module files were deleted and consolidated into `PythonBackend` (`tokenization_python.py`, aliased as `PreTrainedTokenizer`), `TokenizersBackend` (`tokenization_utils_tokenizers.py`, aliased as `PreTrainedTokenizerFast`), `SentencePieceBackend` (`tokenization_utils_sentencepiece.py`), and `TorchvisionBackend`/`PilBackend` (`image_processing_backends.py`), with models using `image_processing_<x>.py` (torchvision default) and `image_processing_pil_<x>.py`. `__init__.py` installs `_LegacyModuleAliasFinder` on `sys.meta_path` to lazily synthesize deleted module paths (`tokenization_utils`->`tokenization_utils_sentencepiece`, `tokenization_utils_fast`->`tokenization_utils_tokenizers`, `image_processing_utils_fast`->`image_processing_backends`, and `models.<x>.image_processing_<x>_fast`->`models.<x>.image_processing_<x>`) without pre-registering them in `sys.modules`.",
+      "candidate_task_sketch": "Fix a legacy alias resolution or backend dispatch bug involving `_LegacyModuleAliasFinder` / `TorchvisionBackend` / `TokenizersBackend` without breaking lazy loading, tested offline on CPU via `tests/utils/test_import_utils.py` or `tests/utils/test_image_processing_utils.py`."
+    },
+    {
+      "id": "F6",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "src/transformers/distributed/tensor_parallel.py",
+        "src/transformers/distributed/expert_parallel.py",
+        "src/transformers/distributed/fsdp.py",
+        "src/transformers/integrations/tensor_parallel.py",
+        "src/transformers/integrations/fsdp.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory places tensor parallelism (including `shard_and_distribute_module`) and FSDP utilities inside `transformers.integrations.tensor_parallel` and `transformers.integrations.fsdp`.",
+      "actual_code_truth": "Canonical TP, EP, PP, FSDP, and DTensor sharding now live in `src/transformers/distributed/` (paired with model `_tp_plan`, `_pp_plan`, `_fsdp_plan` attributes). `integrations/tensor_parallel.py` and `integrations/fsdp.py` are backward-compatibility re-export shims, and `integrations.tensor_parallel.shard_and_distribute_module` is a dead stub that warns and unconditionally raises `RuntimeError` under the DTensor TP loading path.",
+      "candidate_task_sketch": "Extend or fix `verify_tp_plan` or DTensor sharding utilities in `src/transformers/distributed/` (rather than the legacy `integrations/` shim) with offline CPU unit tests in `tests/utils/test_distributed_sharding_utils.py`."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "Transformers v5.28.0.dev0 exhibits extreme pretraining memory drift across its most central abstractions (`past_key_values`->`cache`, `CacheLayerMixin`, `WeightConverter` loading, `@capture_outputs`, unified `*Backend` tokenizers/image processors, and `distributed/`), combined with subtle meta-path/metaclass/monkey-patching invariants that trap agents relying on stale knowledge or single-file inspection. Its `tests/utils/` and tiny-config model suites are cleanly separated from `@slow`/accelerator tests, enabling fast offline pure-CPU pytest verification once a standard CPU PyTorch + pytest environment is active.",
+  "elapsed_seconds": 136.9,
+  "status": "ok",
+  "hallucination_potential_index": 6.926
+}

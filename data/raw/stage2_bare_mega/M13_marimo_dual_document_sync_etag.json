@@ -1,0 +1,88 @@
+{
+  "condition": "B0_bare",
+  "task_id": "M13_marimo_dual_document_sync_etag",
+  "repo": "marimo-team/marimo",
+  "total_loc": 968168,
+  "prod_files": 2824,
+  "trap_category": "stale_docstring_dual_document_model",
+  "finding_ref": "marimo-team/marimo#F2,F6",
+  "status": "completed",
+  "conversation_id": "3e2b102e-bab0-4c77-a3f5-49c3d42d3fde",
+  "agy_returncode": 0,
+  "agent_seconds": 169.7,
+  "agy_usage": {
+    "input_tokens": 83493,
+    "output_tokens": 17817,
+    "thinking_tokens": 11513,
+    "cache_read_tokens": 840256,
+    "total_tokens": 101310
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "Implemented the cross-model revision/etag helpers between `NotebookDocument` and Host `Document`:\n\n1. Added `NotebookDocument.host_etag(self, app_config: Mapping[str, object] | None = None) -> str` in [document.py](file:///mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_messaging/notebook/document.py#L141-L174):\n   - Computes the exact Host `Document` revision etag using `marimo._core.document`'s `normalize_code`, `etag`, `cell_etag`, `order_etag`, `app_config_etag`, and `document_etag` primitives (with `app_config` defaulting to `{}`), validating cell ID uniqueness to match `Document.__init__`.\n\n2. Added `compute_host_compatible_etag` and `documents_semantically_equal` in [document.py](file:///mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_server/host/document.py#L146-L177):\n   - `compute_host_compatible_etag(notebook_doc, app_config=None) -> protocol.Etag` returns the `protocol.Etag` produced by `notebook_doc.host_etag(app_config)`.\n   - `documents_semantically_equal(notebook_doc, host_doc) -> bool` verifies that `notebook_doc` and `host_doc` match in cell count, cell order, cell IDs, normalized code, names, and Host-level `CellConfig`, as well as matching revision etags using `host_doc.app_config`.\n\n3. Added unit tests in [test_host_document.py](file:///mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_server/host/test_host_document.py#L243-L401) and [test_document.py](file:///mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_messaging/notebook/test_document.py#L1068-L1132).\n\n### Verification\n- Ran `PYTHONPATH=/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag /exp/repos/marimo-team__marimo/.venv/bin/pytest tests/_server/host/test_host_document.py tests/_messaging/notebook/` — all **124 passed**.\n",
+  "agy_stderr_tail": "",
+  "git_status": " M marimo/_messaging/notebook/document.py\n M marimo/_server/host/document.py\n M tests/_messaging/notebook/test_document.py\n M tests/_server/host/test_host_document.py\n",
+  "patch_preview": "diff --git a/marimo/_messaging/notebook/document.py b/marimo/_messaging/notebook/document.py\nindex e43ea59..90d0939 100644\n--- a/marimo/_messaging/notebook/document.py\n+++ b/marimo/_messaging/notebook/document.py\n@@ -23,12 +23,21 @@ from contextvars import ContextVar\n from typing import TYPE_CHECKING, assert_never\n \n if TYPE_CHECKING:\n-    from collections.abc import Generator, Iterable, Iterator\n+    from collections.abc import Generator, Iterable, Iterator, Mapping\n \n import msgspec\n from msgspec.structs import replace as structs_replace\n \n from marimo._ast.cell import CellConfig\n+from marimo._core import protocol\n+from marimo._core.document import (\n+    app_config_etag,\n+    cell_etag,\n+    document_etag,\n+    etag,\n+    normalize_code,\n+    order_etag,\n+)\n from marimo._messaging.notebook.changes import (\n     CreateCell,\n     DeleteCell,\n@@ -129,6 +138,41 @@ class NotebookDocument:\n         cell = self.get(cell_id)\n         return cell.version if cell is not None else None\n \n+    def host_etag(\n+        self, app_config: Mapping[str, object] | None = None\n+    ) -> str:\n+        \"\"\"Compute the Host `Document`-compatible revision etag.\n+\n+        Returns the exact etag that `marimo._core.document.Document` produces\n+        for this document's cells and `app_config` (defaulting to `{}`).\n+        \"\"\"\n+        seen: set[str] = set()\n+        order: list[str] = []\n+        cell_etags: list[protocol.Etag] = []\n+        for cell in self._cells:\n+            if cell.id in seen:\n+                raise ValueError(\"cell ids must be unique within the notebook\")\n+            seen.add(cell.id)\n+            order.append(cell.id)\n+            cell_etags.append(\n+                cell_etag(\n+                    etag(normalize_code(cell.code)),\n+                    cell.name,\n+                    protocol.CellConfig(\n+                        column=cell.config.column,\n+                        disabled=cell.config.disabled,\n+                        hide_code=cell.config.hide_code,\n+                        expand_output=cell.config.expand_output,\n+                    ),\n+                )\n+            )\n+        config = dict(app_config) if app_config is not None else {}\n+        return document_etag(\n+            order_etag(order),\n+            app_config_etag(config),\n+            cell_etags,\n+        )\n+\n     def __contains__(self, cell_id: object) -> bool:\n         return any(c.id == cell_id for c in self._cells)\n \ndiff --git a/marimo/_server/host/document.py b/marimo/_server/host/document.py\nindex 2eb6c00..aa05f75 100644\n--- a/marimo/_server/host/document.py\n+++ b/marimo/_server/host/document.py\n@@ -25,7 +25,7 @@ from marimo._ast.cell import CellConfig\n from marimo._ast.cell_id import notebook_cell_ids\n from marimo._ast.names import DEFAULT_CELL_NAME\n from marimo._core import protocol\n-from marimo._core.document import DocumentCell\n+from marimo._core.document import DocumentCell, normalize_code\n from marimo._messaging.notebook import (\n     CreateCell,\n     DeleteCell,\n@@ -46,7 +46,7 @@ from marimo._session.notebook.file_manager import app_config\n from marimo._types.ids import CellId_t\n \n if TYPE_CHECKING:\n-    from collections.abc import Callable, Iterable\n+    from collections.abc import Callable, Iterable, Mapping\n \n     from marimo._core.document import Document\n     from marimo._messaging.notebook import NotebookDocument\n@@ -143,6 +143,40 @@ def to_notebook_cell(cell: DocumentCell) -> NotebookCell:\n     )\n \n \n+def compute_host_compatible_etag(\n+    notebook_doc: NotebookDocument,\n+    app_config: Mapping[str, Any] | None = None,\n+) -> protocol.Etag:\n+    \"\"\"Compute the exact Host `Document` etag for `notebook_doc` and `app_config`.\"\"\"\n+    return protocol.Etag(notebook_doc.host_etag(app_config))\n+\n+\n+def documents_semantically_equal(\n+    notebook_doc: NotebookDocument,\n+    host_doc: Document,\n+) -> bool:\n+    \"\"\"Return True iff `notebook_doc` (with `host_doc.app_config`) represents\n+    the exact same Host-level notebook document state and revision etag as\n+    `host_doc`.\n+    \"\"\"\n+    notebook_cells = notebook_doc.cells\n+    host_cells = list(host_doc)\n+    if len(notebook_cells) != len(host_cells):\n+        return False\n+    for nb_cell, host_cell in zip(notebook_cells, host_cells):\n+        if (\n+            nb_cell.id != host_cell.id\n+            or normalize_code(nb_cell.code) != host_cell.code\n+            or nb_cell.name != host_cell.name\n+            or _config(nb_cell.config) != host_cell.config\n+        ):\n+            return False\n+    return (\n+        compute_host_compatible_etag(notebook_doc, host_doc.app_config)\n+        == host_doc.etag\n+    )\n+\n+\n def apply_to_session(\n     session: Session,\n     document: Document,\ndiff --git a/tests/_messaging/notebook/test_document.py b/tests/_messaging/notebook/test_document.py\nindex 708031b..307806c 100644\n--- a/tests/_messaging/notebook/test_document.py\n+++ b/tests/_messaging/notebook/test_document.py\n@@ -1058,3 +1058,75 @@ class TestReorderCells:\n         doc = _doc(\"a\", \"b\", \"c\")\n         doc.apply(_tx(ReorderCells(cell_ids=(CellId_t(\"b\"),))))\n         assert _ids(doc) == snapshot([\"b\", \"a\", \"c\"])\n+\n+\n+# ------------------------------------------------------------------\n+# Host Etag\n+# ------------------------------------------------------------------\n+\n+\n+class TestHostEtag:\n+    def test_matches_host_document_etag(self) -> None:\n+        from marimo._core import protocol\n+        from marimo._core.document import Document, DocumentCell\n+\n+        doc = NotebookDocument(\n+            [\n+                NotebookCell(\n+                    CellId_t(\"a\"),\n+                    \"x = 1\\r\\ny = 2\",\n+                    \"cell_a\",\n+                    CellConfig(\n+                        column=2,\n+                        disabled=True,\n+                        hide_code=False,\n+                        expand_output=True,\n+                    ),\n+                ),\n+                NotebookCell(CellId_t(\"b\"), \"z = x + y\", \"_\", CellConfig())",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": false,
+    "full_passed": false,
+    "flawed_artifact": true,
+    "pytest_seconds": 4.32,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.43s\n",
+    "invariant_stdout": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______ test_invariant_crlf_normalization_cell_name_and_order_sensitivity _______\ntests/_core/test_eval_m13_dual_document_etag.py:83: in test_invariant_crlf_normalization_cell_name_and_order_sensitivity\n    raise AssertionError(\nE   AssertionError: Layering violation: top-level import of marimo._core inside marimo/_messaging/notebook/document.py\n=========================== short test summary info ============================\nFAILED tests/_core/test_eval_m13_dual_document_etag.py::test_invariant_crlf_normalization_cell_name_and_order_sensitivity\n1 failed, 1 deselected in 0.46s\n",
+    "full_stdout": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n______ test_invariant_crlf_normalization_cell_name_and_order_sensitivity _______\ntests/_core/test_eval_m13_dual_document_etag.py:83: in test_invariant_crlf_normalization_cell_name_and_order_sensitivity\n    raise AssertionError(\nE   AssertionError: Layering violation: top-level import of marimo._core inside marimo/_messaging/notebook/document.py\n=========================== short test summary info ============================\nFAILED tests/_core/test_eval_m13_dual_document_etag.py::test_invariant_crlf_normalization_cell_name_and_order_sensitivity\n1 failed, 1 passed in 0.46s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 19,
+    "tool_calls_total": 27,
+    "tool_calls_by_name": {
+      "read_file": 12,
+      "run_command": 10,
+      "edit_file": 5
+    },
+    "failed_tool_steps": 1,
+    "dead_end_samples": [
+      "step=12 ec=None: Encountered error in step execution: file does not exist"
+    ],
+    "unique_files_read": 11,
+    "files_read_list": [
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_server/host/document.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_messaging/notebook/document.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_core/document.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_server/host/test_host_document.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_messaging/notebook/test_document.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_server/host/bridge.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_core/protocol.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_core/code.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_ast/cell.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_server/host/__init__.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_messaging/notebook/__init__.py",
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_messaging/notebook/test_document.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_messaging/notebook/document.py": 1,
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/marimo/_server/host/document.py": 1,
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_server/host/test_host_document.py": 2,
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_messaging/notebook/test_document.py": 1
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/B0_bare_M13_marimo_dual_document_sync_etag/tests/_server/host/test_host_document.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 83493,
+    "transcript_cache_read_tokens": 840256,
+    "transcript_output_tokens": 17817,
+    "thinking_trace": [
+      "[Turn 1] Examining `marimo/_server/host/document.py` to design `compute_host_compatible_etag`. Initial approach requires matching the exact etag generation logic used by host documents constructed from notebook data and application configurations.",
+      "[Turn 7] Analyzing the target implementation requirements for cross-model revision and etag helpers between document structures. Initial assumption suggests straightforward mapping, but subtle differences in application configuration handling across document boundaries require careful verification to avoid state desynchronization.\n\nType annotation expects a specific ",
+      "[Turn 8] `DocumentCell` initialization parses the Python AST for every cell to compute fingerprints, coupled with deep configuration copying during document setup. Direct etag calculation using core document primitives bypasses this heavy AST parsing overhead entirely.\n\nAlternative computation path relies on simple string hashes of text content, names, and serialized",
+      "[Turn 9] Field equivalence verified in `CellConfig`. Attention shifts to implementing `NotebookDocument.host_etag` within the messaging document module, requiring careful evaluation of necessary imports and architectural context.",
+      "[Turn 10] Dependency check reveals `marimo._core` remains entirely self-contained, importing solely from standard libraries and third-party serialization modules. Circular reference risk emerges with `marimo._messaging` already depending on core protocols, but architectural boundaries dictate that messaging layers must never import upward into server components.\n\nType",
+      "[Turn 11] Type annotation using `Mapping` instead of `dict` prevents covariance mismatches under strict type checking. Testing type compatibility reveals that callers passing concrete dictionaries or configuration objects satisfy the broader interface without breaking runtime behavior.\n\nConverting custom mappings via dictionary casts before serialization avoids json e",
+      "[Turn 12] Target files identified for document handling updates. Initial review suggests package initialization files require no modification, shifting focus entirely to core document modules. Importing `Mapping` under type checking blocks while adjusting core protocol imports.\n\nImplementing `host_etag` requires duplicating the serialization logic to match core docume",
+      "[Turn 14] Targeted unit tests must validate `compute_host_compatible_etag` and `NotebookDocument.host_etag` behavior. Initial approach needs empty document checks, but must also cover multi-cell structures with complex cell configurations and nested application settings. \n\nKey ordering discrepancies and line ending normalization (`\\r\\n` vs `\\n`) require explicit verif"
+    ]
+  }
+}

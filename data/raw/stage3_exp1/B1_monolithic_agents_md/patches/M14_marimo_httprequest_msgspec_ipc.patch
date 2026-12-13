@@ -1,0 +1,300 @@
+diff --git a/marimo/_runtime/commands.py b/marimo/_runtime/commands.py
+index 288a7b3..8ead1b5 100644
+--- a/marimo/_runtime/commands.py
++++ b/marimo/_runtime/commands.py
+@@ -12,7 +12,6 @@ from typing import (
+     Literal,
+     TypeVar,
+     Union,
+-    cast,
+ )
+ from uuid import uuid4
+ 
+@@ -77,6 +76,21 @@ Primitive = str | bool | int | float
+ SerializedCLIArgs = dict[str, ListOrValue[Primitive]]
+ 
+ 
++def _to_encodable(value: Any) -> Encodable:
++    """Recursively convert middleware values into msgspec-encodable primitives."""
++    if value is None or isinstance(value, (bool, int, float, str)):
++        return value
++    if isinstance(value, (bytes, bytearray)):
++        return value.decode("utf-8", errors="replace")
++    if isinstance(value, Mapping):
++        return {str(k): _to_encodable(v) for k, v in value.items()}
++    if isinstance(value, (list, tuple)):
++        return [_to_encodable(v) for v in value]
++    if isinstance(value, (set, frozenset)):
++        return sorted((_to_encodable(v) for v in value), key=str)
++    return str(value)
++
++
+ def _user_to_dict(user: Any) -> dict[str, Encodable]:
+     """Normalize an auth user into a serializable dict.
+ 
+@@ -88,25 +102,30 @@ def _user_to_dict(user: Any) -> dict[str, Encodable]:
+     """
+     if user is None:
+         return {}
+-    if isinstance(user, dict):
+-        return user
+-    return {
+-        "username": getattr(user, "username", ""),
+-        "is_authenticated": getattr(user, "is_authenticated", False),
+-        "display_name": getattr(user, "display_name", ""),
++    if isinstance(user, Mapping):
++        return {str(k): _to_encodable(v) for k, v in user.items()}
++    result: dict[str, Encodable] = {
++        "username": _to_encodable(getattr(user, "username", "")),
++        "is_authenticated": bool(getattr(user, "is_authenticated", False)),
++        "display_name": _to_encodable(getattr(user, "display_name", "")),
+     }
++    if hasattr(user, "scopes"):
++        result["scopes"] = _to_encodable(user.scopes)
++    user_id = getattr(user, "id", None)
++    if user_id is not None:
++        result["id"] = _to_encodable(user_id)
++    return result
+ 
+ 
+ def _meta_to_dict(meta: Any) -> dict[str, Encodable]:
+     """Normalize user-defined `request.scope["meta"]` at the boundary.
+ 
+-    Trusted shape per the public contract (`mo.app_meta().request`); we
+-    just enforce dict-ness at the seam. Non-`Encodable` values inside will
+-    surface at IPC encode time rather than being silently coerced.
++    Converts `Mapping` payloads into a plain dict of msgspec-encodable
++    primitives so middleware data serializes cleanly across IPC.
+     """
+-    if meta is None or not isinstance(meta, dict):
++    if meta is None or not isinstance(meta, Mapping):
+         return {}
+-    return cast("dict[str, Encodable]", meta)
++    return {str(k): _to_encodable(v) for k, v in meta.items()}
+ 
+ 
+ @dataclass
+@@ -189,7 +208,7 @@ class HTTPRequest(Mapping[str, Any]):
+         headers: dict[str, str] = {
+             k: v
+             for k, v in request.headers.items()
+-            if not k.startswith(("marimo", "x-marimo"))
++            if not k.lower().startswith(("marimo", "x-marimo"))
+         }
+ 
+         return HTTPRequest(
+diff --git a/tests/_runtime/test_requests.py b/tests/_runtime/test_requests.py
+index 190c268..488494a 100644
+--- a/tests/_runtime/test_requests.py
++++ b/tests/_runtime/test_requests.py
+@@ -1,14 +1,23 @@
+ from __future__ import annotations
+ 
+ from collections import defaultdict
++from pathlib import Path
++from types import MappingProxyType
+ from typing import Any
++from uuid import UUID
+ 
+ import msgspec
+-from starlette.authentication import SimpleUser
++from starlette.authentication import SimpleUser, UnauthenticatedUser
+ from starlette.datastructures import URL, Headers, QueryParams
+ from starlette.requests import HTTPConnection
+ 
+-from marimo._runtime.commands import HTTPRequest
++from marimo._runtime.commands import (
++    CommandMessage,
++    DebugCellCommand,
++    ExecuteCellCommand,
++    ExecuteCellsCommand,
++    HTTPRequest,
++)
+ 
+ 
+ class MockHTTPConnection(HTTPConnection):
+@@ -18,6 +27,7 @@ class MockHTTPConnection(HTTPConnection):
+         headers: dict[str, str] | None = None,
+         path_params: dict[str, Any] | None = None,
+         user: Any = None,
++        meta: Any = None,
+     ):
+         url_obj = URL(url)
+         # Convert headers to list of tuples as expected by Starlette
+@@ -31,6 +41,8 @@ class MockHTTPConnection(HTTPConnection):
+         }
+         if user is not None:
+             scope["user"] = user
++        if meta is not None:
++            scope["meta"] = meta
+         super().__init__(scope)
+         self._url = url_obj
+         self._base_url = URL("http://localhost:8000")
+@@ -207,3 +219,167 @@ def test_command_msgspec_json_decode_command_with_http_request():
+         "is_authenticated": True,
+         "display_name": "u",
+     }
++
++
++def test_header_filtering_case_insensitive():
++    class RawHeaders(dict[str, str]):
++        def getlist(self, key: str) -> list[str]:
++            return [v for k, v in self.items() if k.lower() == key.lower()]
++
++    class RawHeadersConnection(MockHTTPConnection):
++        def __init__(self, raw_headers: dict[str, str]):
++            super().__init__(url="http://localhost:8000/test")
++            self._raw_headers = RawHeaders(raw_headers)
++
++        @property
++        def headers(self) -> Any:
++            return self._raw_headers
++
++    mock_request = RawHeadersConnection(
++        {
++            "Content-Type": "application/json",
++            "X-Marimo-Session": "secret-session",
++            "MARIMO-Token": "secret-token",
++            "Marimo-Mode": "edit",
++            "x-MARIMO-custom": "hidden",
++            "X-Custom-Marimo": "keep-me",
++        }
++    )
++    request_like = HTTPRequest.from_request(mock_request)
++    assert request_like["headers"] == {
++        "Content-Type": "application/json",
++        "X-Custom-Marimo": "keep-me",
++    }
++
++
++def test_from_request_custom_user_object_with_scopes_and_id():
++    user_uuid = UUID("12345678-1234-5678-1234-567812345678")
++
++    class CustomUser:
++        username = "alice"
++        is_authenticated = 1
++        display_name = "Alice"
++        scopes = {"write", "read", "admin"}
++        id = user_uuid
++
++    mock_request = MockHTTPConnection(user=CustomUser())
++    request_like = HTTPRequest.from_request(mock_request)
++    assert request_like["user"] == {
++        "username": "alice",
++        "is_authenticated": True,
++        "display_name": "Alice",
++        "scopes": ["admin", "read", "write"],
++        "id": str(user_uuid),
++    }
++    assert request_like["user"]["is_authenticated"] is True
++
++
++def test_from_request_user_object_omits_none_id_and_missing_scopes():
++    class UserWithNoneId:
++        username = "guest"
++        is_authenticated = 0
++        display_name = "Guest"
++        id = None
++
++    mock_request = MockHTTPConnection(user=UserWithNoneId())
++    request_like = HTTPRequest.from_request(mock_request)
++    assert request_like["user"] == {
++        "username": "guest",
++        "is_authenticated": False,
++        "display_name": "Guest",
++    }
++    assert request_like["user"]["is_authenticated"] is False
++
++    unauth = HTTPRequest.from_request(
++        MockHTTPConnection(user=UnauthenticatedUser())
++    )
++    assert unauth["user"] == {
++        "username": "",
++        "is_authenticated": False,
++        "display_name": "",
++    }
++
++
++def test_from_request_mapping_user_and_meta_ipc_serialization():
++    class CustomMarker:
++        def __init__(self, label: str):
++            self.label = label
++
++        def __str__(self) -> str:
++            return f"marker:{self.label}"
++
++    tenant_id = UUID("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
++    user_payload = MappingProxyType(
++        {
++            "username": "carol",
++            "is_authenticated": True,
++            "display_name": "Carol",
++            "id": tenant_id,
++            "scopes": frozenset({"z-scope", "a-scope", "m-scope"}),
++            "token_bytes": b"utf8-token",
++            "nested": (Path("/home/carol"), CustomMarker("u1")),
++        }
++    )
++    meta_payload = MappingProxyType(
++        {
++            "trace_id": tenant_id,
++            "workspace": Path("/srv/app/notebook.py"),
++            "tags": {"beta", "alpha"},
++            "frozen_tags": frozenset({"second", "first"}),
++            "raw": b"hello-\xc3\xa9",
++            "bad_utf8": b"\xff\xfe",
++            "items": [1, ("two", CustomMarker("m1")), {"inner": Path("/tmp")}],
++        }
++    )
++
++    mock_request = MockHTTPConnection(user=user_payload, meta=meta_payload)
++    req = HTTPRequest.from_request(mock_request)
++
++    assert req["user"] == {
++        "username": "carol",
++        "is_authenticated": True,
++        "display_name": "Carol",
++        "id": str(tenant_id),
++        "scopes": ["a-scope", "m-scope", "z-scope"],
++        "token_bytes": "utf8-token",
++        "nested": ["/home/carol", "marker:u1"],
++    }
++    assert req["meta"] == {
++        "trace_id": str(tenant_id),
++        "workspace": "/srv/app/notebook.py",
++        "tags": ["alpha", "beta"],
++        "frozen_tags": ["first", "second"],
++        "raw": "hello-é",
++        "bad_utf8": "\ufffd\ufffd",
++        "items": [1, ["two", "marker:m1"], {"inner": "/tmp"}],
++    }
++
++    # Verify round-trip across both msgspec.json and msgspec.msgpack in Commands
++    for cmd in (
++        DebugCellCommand(cell_id="c1", request=req),
++        ExecuteCellsCommand(
++            execution_requests=[
++                ExecuteCellCommand(cell_id="c1", code="x = 1", request=req)
++            ],
++            request=req,
++        ),
++    ):
++        json_bytes = msgspec.json.encode(cmd)
++        json_decoded = msgspec.json.decode(json_bytes, type=type(cmd))
++        assert json_decoded.request is not None
++        assert json_decoded.request["user"] == req["user"]
++        assert json_decoded.request["meta"] == req["meta"]
++
++        msgpack_bytes = msgspec.msgpack.encode(cmd)
++        msgpack_decoded = msgspec.msgpack.Decoder(CommandMessage).decode(
++            msgpack_bytes
++        )
++        assert msgpack_decoded.request is not None
++        assert msgpack_decoded.request["user"] == req["user"]
++        assert msgpack_decoded.request["meta"] == req["meta"]
++
++
++def test_from_request_non_mapping_meta_returns_empty_dict():
++    mock_request = MockHTTPConnection(meta=["not", "a", "mapping"])
++    request_like = HTTPRequest.from_request(mock_request)
++    assert request_like["meta"] == {}

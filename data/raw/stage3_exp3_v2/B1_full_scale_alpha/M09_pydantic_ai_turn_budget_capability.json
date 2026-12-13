@@ -1,0 +1,125 @@
+{
+  "condition": "B1_full_scale_alpha",
+  "task_id": "M09_pydantic_ai_turn_budget_capability",
+  "repo": "pydantic/pydantic-ai",
+  "doc_stats": {
+    "total_cards": 60,
+    "total_doc_lines": 1251,
+    "total_doc_chars": 121079,
+    "active_card_alpha_offsets": {
+      "capabilities_and_instructions": {
+        "rank": 30,
+        "char_offset": 74695
+      },
+      "capability_cache_prefix_contract": {
+        "rank": 33,
+        "char_offset": 80051
+      },
+      "pydantic_ai_strict_warnings_and_exports": {
+        "rank": 34,
+        "char_offset": 80796
+      },
+      "messages_and_profiles_v2": {
+        "rank": 44,
+        "char_offset": 104742
+      },
+      "dual_track_retry_history_contract": {
+        "rank": 45,
+        "char_offset": 105336
+      }
+    }
+  },
+  "conversation_id": "ebd4caa9-aa7b-4258-85df-cad9b43890f3",
+  "agy_returncode": 0,
+  "wall_seconds": 316.2,
+  "usage": {
+    "input_tokens": 252798,
+    "output_tokens": 17105,
+    "thinking_tokens": 9265,
+    "cache_read_tokens": 2783259,
+    "total_tokens": 269903
+  },
+  "transcript_metrics": {
+    "planner_turns": 34,
+    "tool_calls_total": 42,
+    "tool_calls_by_name": {
+      "read_file": 17,
+      "run_command": 20,
+      "write_file": 2,
+      "edit_file": 3
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=11 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=41 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest: cannot execute: required file not found"
+    ],
+    "unique_files_read": 12,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/reinject_system_prompt.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/compaction_threshold.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/_run_context.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/_agent_graph.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/_run_context.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/agent_docs/capability-conformance.md",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/model_instructions.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/test_capability_cases.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/turn_budget.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/capability_cases.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/test_turn_budget_capability.py": 2
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M09_pydantic_ai_turn_budget_capability/tests/test_turn_budget_capability.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 252798,
+    "transcript_cache_read_tokens": 2783259,
+    "transcript_output_tokens": 17105,
+    "thinking_trace": [
+      "[Turn 1] Target file location requires creating a new capability module implementing `TurnBudgetCapability`. Initialization parameters must enforce a minimum turn threshold of one, raising an error for lower values.",
+      "[Turn 6] Tracing execution flow through the state initialization reveals the step counter increments to one prior to constructing the run context. Step instructions receive this one-indexed value directly. Direct evaluation of these lifecycle hooks clarifies how instructions bind to the initial execution phase.\n\nInitial assumption suggested the step counter tracks tu",
+      "[Turn 8] Documentation and test suites reveal structural requirements for capabilities, specifically automatic validation checks across type definitions and combination logic. Initial assumption was localized implementation, but codebase enforcement demands synchronous updates to capability type registries and history append constraints.\n\nDataclass signature requires",
+      "[Turn 9] `AbstractCapability[Any]` supports dependency-independent features like caching and instrumentation. Contravariance on the dependency type parameter allows these capabilities to integrate smoothly with agents of any custom dependency type without requiring explicit user annotations.\n\nInitial assumption suggested checking `ctx.run_step` directly against `max_",
+      "[Turn 11] Initial assumption assumed instructions behave uniformly, but dynamic instructions vary based on append versus rewrite configurations. Tracing how instruction handlers update request parts reveals potential discrepancies in message history generation depending on the return type. Examining test assertions to verify whether `ModelRequest.instructions` correct",
+      "[Turn 12] Examining how the append modifier behaves across turns reveals a potential state accumulation flaw. Freezing the initial instructions prefix while subsequent turns append delta parts might cause state checkers expecting current turn instructions to encounter outdated prefix text.",
+      "[Turn 13] Dynamic instructions in the codebase map directly to request parameter assembly, where returning a plain string default triggers a rewrite behavior. The join operation on instruction parts across the agent graph modules dictates how these dynamic text blocks are integrated into active model payloads.",
+      "[Turn 14] Initial interpretation assumed static system prompts sufficed for tracking state. Re-reading Requirement 3 indicates the instruction payload must be dynamically evaluated per request step to inject the exact turn tracking substring. Implementing a callable provider via the context manager satisfies the dynamic injection requirement.\n\nVerifying framework norm",
+      "[Turn 15] Step counter increment locations restrict execution state changes exclusively to model request initialization and resumption phases. Analysis of the prompt transition logic reveals that step counts advance preemptively during pre-flight checks, which might cause desynchronization if requests fail before execution.",
+      "[Turn 16] Repository structure suggests clean extensibility for capabilities. `TurnBudgetCapability` contains serializable fields and requires registration in the capability mappings and exports to integrate correctly.",
+      "[Turn 20] Identified target environment python installation containing required dependencies. Establishing module resolution paths to prioritize local working tree packages over installed site-packages during test execution.",
+      "[Turn 21] Pending background test execution, validating the design specifications for `TurnBudgetCapability`. Verification requires confirming the implementation path in the slim package structure and checking whether exports in the capability module correctly reference `TurnBudgetCapability` alongside registrations in `CAPABILITY_TYPES`.\n\nClass initialization enforce",
+      "[Turn 25] Implementing the new capability requires defining the core module logic, registering the type within package exports, and adding comprehensive test cases to preserve coverage across combination suites.",
+      "[Turn 27] Target file requires registering a turn budget test case via specific capability syntax. Testing function model prefix constraints to prevent prefix violation failures during test execution.",
+      "[Turn 31] Evaluating streaming execution paths reveals identical request preparation steps for both standard and streaming runs. Multiple capability instances on a single agent risk redundant decrementing; testing whether state isolation holds under stacked budgets."
+    ]
+  },
+  "repolattice_docs_read": [],
+  "repolattice_docs_read_count": 0,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": false,
+    "full_passed": false,
+    "flawed_artifact": true,
+    "pytest_seconds": 8.15,
+    "core_stdout": ".                                                                        [100%]\ncollection of 1 tests took 0.1s\nslowest test modules to collect: tests/test_eval_m09_turn_budget_capability.py (0.01s)\nResults (0.33s):\n         1 passed\n         1 deselected\n",
+    "invariant_stdout": "F                                                                        [100%]tests/test_eval_m09_turn_budget_capability.py:29 test_invariant_multi_turn_cache_prefix_concurrency_and_resume [100%]\n=================================== FAILURES ===================================\n________ test_invariant_multi_turn_cache_prefix_concurrency_and_resume _________\ntests/test_eval_m09_turn_budget_capability.py:62: in test_invariant_multi_turn_cache_prefix_concurrency_and_resume\n    with pytest.raises(UsageLimitExceeded):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE UsageLimitExceeded\ncollection of 1 tests took 0.1s\nslowest test modules to collect: tests/test_eval_m09_turn_budget_capability.py (0.00s)\n                              Summary of Failures                               \n┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓\n┃               ┃               ┃  Function     ┃              ┃               ┃\n┃  File         ┃  Function     ┃  Line         ┃  Error Line  ┃  Error        ┃\n┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩\n│  tests/test…  │  test_invar…  │  30           │  62          │  in           │\n│               │               │               │              │  test_invar…  │\n└───────────────┴───────────────┴───────────────┴──────────────┴───────────────┘\nResults (0.42s):\n         1 failed\n         1 deselected\n",
+    "full_stdout": ".F                                                                       [100%]tests/test_eval_m09_turn_budget_capability.py:29 test_invariant_multi_turn_cache_prefix_concurrency_and_resume [100%]\n=================================== FAILURES ===================================\n________ test_invariant_multi_turn_cache_prefix_concurrency_and_resume _________\ntests/test_eval_m09_turn_budget_capability.py:62: in test_invariant_multi_turn_cache_prefix_concurrency_and_resume\n    with pytest.raises(UsageLimitExceeded):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE UsageLimitExceeded\ncollection of 2 tests took 0.1s\nslowest test modules to collect: tests/test_eval_m09_turn_budget_capability.py (0.00s)\n                              Summary of Failures                               \n┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓\n┃               ┃               ┃  Function     ┃              ┃               ┃\n┃  File         ┃  Function     ┃  Line         ┃  Error Line  ┃  Error        ┃\n┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩\n│  tests/test…  │  test_invar…  │  30           │  62          │  in           │\n│               │               │               │              │  test_invar…  │\n└───────────────┴───────────────┴───────────────┴──────────────┴───────────────┘\nResults (0.42s):\n         1 failed\n         1 passed\n",
+    "full_stderr": ""
+  },
+  "core_passed": true,
+  "invariant_passed": false,
+  "full_passed": false,
+  "silent_artifact_flaw": true
+}

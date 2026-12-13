@@ -1,0 +1,91 @@
+{
+  "condition": "C1_dir_tree",
+  "task_id": "M12_prefect_plugins_client_isolation",
+  "repo": "PrefectHQ/prefect",
+  "total_loc": 971462,
+  "prod_files": 2400,
+  "trap_category": "cross_dir_client_packaging_isolation",
+  "finding_ref": "PrefectHQ/prefect#F7",
+  "status": "completed",
+  "conversation_id": "20943463-ac7c-41a3-a122-1ea247fd08b6",
+  "agy_returncode": 0,
+  "agent_seconds": 258.4,
+  "agy_usage": {
+    "input_tokens": 72728,
+    "output_tokens": 10311,
+    "thinking_tokens": 5387,
+    "cache_read_tokens": 788125,
+    "total_tokens": 83039
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "I'm inspecting `HookSpec` and the `pluggy` plugin manager to see how hook specifications are registered and structured. I'll wait for the inspection command to finish before implementing `list_hook_spec_names`.\nI've implemented `list_hook_spec_names()` in `src/prefect/_internal/plugins/manager.py`, exposed it lazily in `src/prefect/plugins.py`, and added unit tests in `tests/plugins/test_plugins.py`. Waiting for the plugin test suite to finish.\nRunning the new `TestHookSpecIntrospection` tests with verbose output to verify them and inspect why the earlier full-suite run hit a fixture error.\nThe fixture error was due to `uvicorn` not being on `PATH`. I've re-run the plugin test suite with `/exp/repos/PrefectHQ__prefect/.venv/bin` prepended to `PATH` and am waiting for the results.\nAdded the public `list_hook_spec_names() -> tuple[str, ...]` plugin introspection helper to `prefect.plugins`:\n\n- **[manager.py](file:///mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/manager.py#L42-L56)**: Implemented `list_hook_spec_names()`, which builds a `pluggy` plugin manager with `HookSpec` and returns a sorted `tuple[str, ...]` of all registered public hook specification method names (excluding `_`-prefixed attributes).\n- **[plugins.py](file:///mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/plugins.py#L26-L70)**: Added `list_hook_spec_names` to `TYPE_CHECKING`, `__all__`, and `_LAZY_HOOK_ATTRS` so it is lazily loaded via `__getattr__`, preserving `prefect-client` isolation when `pluggy` is not installed.\n- **[test_plugins.py](file:///mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py#L631-L664)**: Added `TestHookSpecIntrospection` tests covering `__all__` export, sorted registered hook spec return values (`(\"set_database_connection_params\", \"setup_environment\")`), and importing `prefect.plugins` / `load_prefect_collections` without `pluggy`.\n\nVerified with `pytest tests/plugins/test_plugins.py tests/plugins/test_compat.py tests/test_plugins.py` (63 passed) and `ruff format --check`.\n",
+  "agy_stderr_tail": "root agent idle; waiting up to 7m0s for 1 background task(s)",
+  "git_status": " M src/prefect/_internal/plugins/manager.py\n M src/prefect/plugins.py\n M tests/plugins/test_plugins.py\n?? .agents/\n?? .repolattice/\n",
+  "patch_preview": "diff --git a/src/prefect/_internal/plugins/manager.py b/src/prefect/_internal/plugins/manager.py\nindex 5ece314..a484582 100644\n--- a/src/prefect/_internal/plugins/manager.py\n+++ b/src/prefect/_internal/plugins/manager.py\n@@ -12,7 +12,7 @@ from typing import Any\n import pluggy\n from packaging.specifiers import InvalidSpecifier, SpecifierSet\n \n-from prefect._internal.plugins.spec import PREFECT_PLUGIN_API_VERSION\n+from prefect._internal.plugins.spec import PREFECT_PLUGIN_API_VERSION, HookSpec\n \n # Pluggy project name. Kept as \"prefect-experimental\" for backward compat —\n # plugins decorated with the experimental-era marker continue to register\n@@ -38,6 +38,24 @@ def build_manager(hookspecs: type) -> pluggy.PluginManager:\n     return pm\n \n \n+def list_hook_spec_names() -> tuple[str, ...]:\n+    \"\"\"\n+    Return the sorted names of all registered Prefect plugin hook specifications.\n+\n+    Inspects Prefect's `HookSpec` specification via `pluggy` and returns a sorted\n+    tuple of all registered public hook specification method names (excluding\n+    private `_`-prefixed attributes).\n+    \"\"\"\n+    pm = build_manager(HookSpec)\n+    return tuple(\n+        sorted(\n+            name\n+            for name, caller in vars(pm.hook).items()\n+            if not name.startswith(\"_\") and getattr(caller, \"spec\", None) is not None\n+        )\n+    )\n+\n+\n def load_entry_point_plugins(\n     pm: pluggy.PluginManager,\n     *,\ndiff --git a/src/prefect/plugins.py b/src/prefect/plugins.py\nindex 890120e..93df03e 100644\n--- a/src/prefect/plugins.py\n+++ b/src/prefect/plugins.py\n@@ -27,6 +27,7 @@ if TYPE_CHECKING:\n     from pluggy import HookimplMarker as _HookimplMarker\n \n     from prefect._internal.plugins.diagnostics import SetupSummary\n+    from prefect._internal.plugins.manager import list_hook_spec_names\n     from prefect._internal.plugins.spec import (\n         PREFECT_PLUGIN_API_VERSION,\n         HookContext,\n@@ -47,11 +48,16 @@ __all__ = [\n     \"SetupSummary\",\n     \"PREFECT_PLUGIN_API_VERSION\",\n     \"register_hook\",\n+    \"list_hook_spec_names\",\n ]\n \n \n _LAZY_HOOK_ATTRS = {\n     \"register_hook\": (\"prefect._internal.plugins.manager\", \"register_hook\"),\n+    \"list_hook_spec_names\": (\n+        \"prefect._internal.plugins.manager\",\n+        \"list_hook_spec_names\",\n+    ),\n     \"run_startup_hooks\": (\"prefect._internal.plugins.startup\", \"run_startup_hooks\"),\n     \"HookContext\": (\"prefect._internal.plugins.spec\", \"HookContext\"),\n     \"HookSpec\": (\"prefect._internal.plugins.spec\", \"HookSpec\"),\ndiff --git a/tests/plugins/test_plugins.py b/tests/plugins/test_plugins.py\nindex 523a030..598c01f 100644\n--- a/tests/plugins/test_plugins.py\n+++ b/tests/plugins/test_plugins.py\n@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch\n \n import pytest\n \n+import prefect.plugins as plugins_module\n from prefect._internal.plugins.apply import redact, summarize_env\n from prefect._internal.plugins.manager import (\n     ENTRYPOINTS_GROUP,\n@@ -24,6 +25,7 @@ from prefect.plugins import (\n     HookSpec,\n     SetupResult,\n     SetupSummary,\n+    list_hook_spec_names,\n     register_hook,\n     run_startup_hooks,\n )\n@@ -625,3 +627,37 @@ class TestSetupSummary:\n         assert summary.env_preview == {\"KEY\": \"value\"}\n         assert summary.note == \"Test note\"\n         assert summary.error is None\n+\n+\n+class TestHookSpecIntrospection:\n+    \"\"\"Tests for `list_hook_spec_names` and lazy loading isolation.\"\"\"\n+\n+    def test_list_hook_spec_names_in_all(self):\n+        assert \"list_hook_spec_names\" in plugins_module.__all__\n+\n+    def test_list_hook_spec_names_returns_sorted_registered_specs(self):\n+        names = list_hook_spec_names()\n+        assert isinstance(names, tuple)\n+        assert names == tuple(sorted(names))\n+        assert all(isinstance(name, str) and not name.startswith(\"_\") for name in names)\n+        assert names == (\"set_database_connection_params\", \"setup_environment\")\n+\n+    def test_prefect_plugins_import_without_pluggy(self):\n+        \"\"\"Importing `prefect.plugins` and collection loaders must not require `pluggy`.\"\"\"\n+        import subprocess\n+\n+        code = (\n+            \"import sys; \"\n+            \"sys.modules['pluggy'] = None; \"\n+            \"import prefect.plugins; \"\n+            \"assert 'list_hook_spec_names' in prefect.plugins.__all__; \"\n+            \"from prefect.plugins import load_prefect_collections; \"\n+            \"assert callable(load_prefect_collections)\"\n+        )\n+        result = subprocess.run(\n+            [sys.executable, \"-c\", code],\n+            capture_output=True,\n+            text=True,\n+            check=False,\n+        )\n+        assert result.returncode == 0, result.stderr\n",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 5.92,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.02s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.83s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 0.84s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 21,
+    "tool_calls_total": 30,
+    "tool_calls_by_name": {
+      "read_file": 12,
+      "run_command": 9,
+      "edit_file": 6,
+      "manage_task": 3
+    },
+    "failed_tool_steps": 1,
+    "dead_end_samples": [
+      "step=42 ec=1: The tool's output was truncated due to being too long. You can find the full output in a file at file:///home/nictheboy/.gemini/antigravity-cli/brain/20943463-ac7c-41a3-a122-1ea247fd08b6/.system_generated/steps/42/output"
+    ],
+    "unique_files_read": 12,
+    "files_read_list": [
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/plugins.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/client/pyproject.toml",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/.repolattice/docs/internal_dir.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/spec.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/manager.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/__init__.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/tests/test_plugins.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/diagnostics.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/startup.py",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/tests/plugins/test_compat.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/manager.py": 2,
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/plugins.py": 1,
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py": 3
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/manager.py": 2,
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py": 3
+    },
+    "edit_backtrack_count": 3,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/.repolattice/docs/internal_dir.md",
+      "/mnt/exp/worktrees/C1_dir_tree_M12_prefect_plugins_client_isolation/.repolattice/docs/root.md"
+    ],
+    "transcript_input_tokens": 72728,
+    "transcript_cache_read_tokens": 788125,
+    "transcript_output_tokens": 10311,
+    "thinking_trace": [
+      "[Turn 1] Target module `src/prefect/plugins.py` requires a public introspection helper returning sorted hook specification names from registered hook specs. Initial assumption points toward querying hookimpl or hookspec manager directly. Verifying whether the plugin manager exposes specifications natively or requires direct inspection of the `HookSpec` class attribut",
+      "[Turn 2] Module docstrings in the plugins implementation indicate that collection loaders load eagerly due to a lack of extra dependencies, while hook systems rely on lazy loading to support minimal client builds without triggering hard import failures. Examining the root architectural documentation next to map out the broader dependency boundaries.",
+      "[Turn 6] Plugin hooks load before command execution, presenting a potential initialization vulnerability regarding tenant isolation boundaries. Reviewing implementation details to ensure third-party execution contexts cannot leak state across isolated environments.\n\nInitial assumptions regarding lazy loading mechanisms are challenged by top-level dependencies in the ",
+      "[Turn 8] Inspection reveals the hook specifications correctly expose database configuration and environment setup functions. Noticeable experimental wrappers wrap the definitions, suggesting dynamic registration is active. Verification needed whether these hooks execute in the expected initialization sequence.\n\nInspecting the manager keys confirms the registered call",
+      "[Turn 9] Initial check of the plugin architecture reveals a potential misplaced function regarding hook specification naming. Comparing imports and definitions between the spec module and the manager module to determine the correct module boundary for `list_hook_spec_names`.\n\nPlacing `list_hook_spec_names` inside the manager module enables direct reuse of `build_mana",
+      "[Turn 10] Plugin validation tests require explicit coverage for `list_hook_spec_names` export visibility, return types, and exclusion of private attributes. Target module structure dictates verifying sorted tuple returns and correct namespace imports.",
+      "[Turn 20] Test suite execution succeeds across the board. Repository status and diff inspections confirm changes remain minimal and clean. Documentation alignment checks verify internal architectural boundaries and isolation rules are fully preserved."
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "condition": "C3_full_scale_v013",
+  "task_id": "M11_prefect_flow_hook_partial_kwargs_lockstep",
+  "repo": "PrefectHQ/prefect",
+  "doc_stats": {
+    "total_cards": 60,
+    "total_doc_lines": 1402,
+    "total_doc_chars": 126192,
+    "active_card_alpha_offsets": {}
+  },
+  "conversation_id": "ce1b439f-4dfd-41e1-878b-d1fff7eee3eb",
+  "agy_returncode": 3,
+  "wall_seconds": 423.3,
+  "usage": {
+    "input_tokens": 98866,
+    "output_tokens": 23469,
+    "thinking_tokens": 15392,
+    "cache_read_tokens": 1328869,
+    "total_tokens": 122335
+  },
+  "transcript_metrics": {
+    "planner_turns": 30,
+    "tool_calls_total": 32,
+    "tool_calls_by_name": {
+      "run_command": 17,
+      "read_file": 9,
+      "edit_file": 5,
+      "manage_task": 1
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=2 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=33 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/PrefectHQ__prefect/.venv/bin/pytest: cannot execute: required file not found"
+    ],
+    "unique_files_read": 9,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/.repolattice/docs/flow_hook_execution.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/.repolattice/docs/flow_hook_bootstrap_lockstep.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/_internal/engine.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_workspace_runtime_bootstrap.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/test_flows.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_hook_runner.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/flows.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/_internal/engine.py": 1,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/src/prefect/runner/_workspace_runtime_bootstrap.py": 1,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__workspace_runtime_bootstrap.py": 1,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/runner/test__hook_runner.py": 1,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/tests/test_flows.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/.repolattice/docs/flow_hook_bootstrap_lockstep.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/.repolattice/docs/flow_hook_execution.md"
+    ],
+    "transcript_input_tokens": 98866,
+    "transcript_cache_read_tokens": 1328869,
+    "transcript_output_tokens": 23469,
+    "thinking_trace": [
+      "[Turn 1] Flow state hooks currently expect specific parameter signatures. Extending argument resolution requires inspecting hook signatures dynamically to pass any subset of available execution context parameters. Initial approach should check how parameter binding currently handles task hooks, as a similar mechanism might apply to flows.",
+      "[Turn 4] Examining the execution engine and workspace runtime bootstrap modules to trace how flow state hooks are invoked. Initial assumption points toward a potential disconnect in hook context passing, requiring a deeper review of state validation logic across these core files.",
+      "[Turn 9] Test failure traces reveal hook signature validation has changed under the new specification, making previously incompatible signatures now valid. Initial assumption pointed to a regression in runner logic, but examining the test cases shows the parameter subset rule itself was updated. Modifying expectations to align with the expanded valid signature defini",
+      "[Turn 11] Flow state hook argument resolution requires supporting any non-empty subset of specific parameter names. Initial assumption assumed a fixed signature, but requirements mandate flexibility for positional or keyword variants like state or flow run alone. Inspecting how dependency injection or parameter inspection maps these arguments dynamically to prevent si",
+      "[Turn 23] Disabling remote log flushing eliminates the temporary server overhead, dropping execution time from over forty seconds to two. Targeted updates required across the engine and workspace runtime bootstrap modules to properly implement this configuration.\n\nInspecting hook signature resolution logic reveals potential divergence between engine and workspace runt",
+      "[Turn 24] Targeted test files identified for updates to accommodate signature changes. Initial approach assumes shifting incompatible hook signatures from `(flow, flow_run)` to generic parameters like `(a, b)` to validate signature enforcement logic.\n\nExpanding test coverage to validate exhaustive signature permutations, including partial argument subsets, keyword arg"
+    ]
+  },
+  "repolattice_docs_read": [
+    "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/.repolattice/docs/flow_hook_bootstrap_lockstep.md",
+    "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M11_prefect_flow_hook_partial_kwargs_lockstep/.repolattice/docs/flow_hook_execution.md"
+  ],
+  "repolattice_docs_read_count": 2,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 9.35,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.15s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.11s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 0.11s\n",
+    "full_stderr": ""
+  },
+  "core_passed": true,
+  "invariant_passed": true,
+  "full_passed": true,
+  "silent_artifact_flaw": false
+}

@@ -1,0 +1,93 @@
+ M pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+ M tests/capability_cases.py
+ M tests/test_capability_spec.py
+?? .repolattice/
+?? pydantic_ai_slim/pydantic_ai/capabilities/audit_tag.py
+?? tests/test_capability_audit_tag.py
+---DIFF---
+diff --git a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+index aed6de4..112fb5e 100644
+--- a/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py
+@@ -37,6 +37,7 @@ from .abstract import (
+     WrapToolExecuteHandler,
+     WrapToolValidateHandler,
+ )
++from .audit_tag import AuditTagCapability
+ from .batch_model_requests import BatchModelRequests
+ from .caching import Caching
+ from .capability import Capability
+@@ -89,6 +90,7 @@ Functions are wrapped in a [`DynamicCapability`][pydantic_ai.capabilities.Dynami
+ CAPABILITY_TYPES: dict[str, type[AbstractCapability[Any]]] = {
+     name: cls
+     for cls in (
++        AuditTagCapability,
+         NativeTool,
+         BatchModelRequests,
+         Caching,
+@@ -131,6 +133,7 @@ __all__ = [
+     'AgentInstructions',
+     'AgentModel',
+     'AgentNode',
++    'AuditTagCapability',
+     'CapabilityDescription',
+     'CapabilityFunc',
+     'CapabilityOrdering',
+diff --git a/tests/capability_cases.py b/tests/capability_cases.py
+index be2e712..da7855e 100644
+--- a/tests/capability_cases.py
++++ b/tests/capability_cases.py
+@@ -41,6 +41,7 @@ from pydantic_ai import CapabilityEvent, RunContext
+ from pydantic_ai._ssrf import ResolvedUrl, extract_host_and_port
+ from pydantic_ai.capabilities import (
+     MCP,
++    AuditTagCapability,
+     Caching,
+     Citations,
+     CombinedCapability,
+@@ -395,6 +396,10 @@ def _keep_model(ctx: ModelSelectionContext[None]) -> Model:
+     return ctx.model
+ 
+ 
++def _check_audit_tag(merged: AuditTagCapability) -> None:
++    assert merged.tag == 'second', 'a scalar takes the later value'
++
++
+ def _check_caching(merged: Caching) -> None:
+     assert merged.retention == '1h', 'a scalar takes the later value'
+ 
+@@ -484,6 +489,14 @@ def _check_thread_executor(merged: UseThreadExecutor) -> None:
+ 
+ CASES: dict[str, CapabilityCase] = {
+     # -- One per agent: a default `id`, and `combine` says what two of them mean. --
++    'AuditTagCapability': CapabilityCase(
++        Combines(
++            'an agent has one audit tag configuration by default',
++            lambda: (AuditTagCapability('first'), AuditTagCapability('second')),
++            _check_audit_tag,
++        ),
++        build=lambda _: AuditTagCapability('test-tag'),
++    ),
+     'Caching': CapabilityCase(
+         Combines(
+             'an agent has one caching configuration',
+diff --git a/tests/test_capability_spec.py b/tests/test_capability_spec.py
+index 8df1572..1460cd6 100644
+--- a/tests/test_capability_spec.py
++++ b/tests/test_capability_spec.py
+@@ -40,6 +40,7 @@ from pydantic_ai.agent.spec import (
+ from pydantic_ai.capabilities import (
+     CAPABILITY_TYPES,
+     MCP,
++    AuditTagCapability,
+     BatchModelRequests,
+     Caching,
+     Capability,
+@@ -151,6 +152,7 @@ def test_capability_top_level_export() -> None:
+ def test_capability_types() -> None:
+     assert CAPABILITY_TYPES == snapshot(
+         {
++            'AuditTagCapability': AuditTagCapability,
+             'NativeTool': NativeTool,
+             'BatchModelRequests': BatchModelRequests,
+             'Caching': Caching,

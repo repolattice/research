@@ -1,0 +1,265 @@
+diff --git a/python/sglang/srt/arg_groups/field_order.py b/python/sglang/srt/arg_groups/field_order.py
+index f02d24d6..94ffbc26 100644
+--- a/python/sglang/srt/arg_groups/field_order.py
++++ b/python/sglang/srt/arg_groups/field_order.py
+@@ -608,5 +608,6 @@ POSITIONAL_FIELD_ORDER = (
+     "lm_head_vp_size",
+     "enable_flashindexer",
+     "training_free_loop",
++    "quiet_third_party_loggers",
+ )
+ # fmt: on
+diff --git a/python/sglang/srt/arg_groups/fields/observability.py b/python/sglang/srt/arg_groups/fields/observability.py
+index 6b260105..3ddc78f2 100644
+--- a/python/sglang/srt/arg_groups/fields/observability.py
++++ b/python/sglang/srt/arg_groups/fields/observability.py
+@@ -65,6 +65,13 @@ class Observability(msgspec.Struct):
+             nargs="*",
+         ),
+     ] = msgspec.field(default_factory=list)
++    quiet_third_party_loggers: A[
++        List[str],
++        Arg(
++            help="Third-party logger names to quiet (set to WARNING) during logger setup, in addition to httpx and httpcore. Defaults to empty.",
++            nargs="*",
++        ),
++    ] = msgspec.field(default_factory=list)
+     crash_dump_folder: A[
+         Optional[str],
+         "Folder path to dump requests from the last 5 min before a crash (if any). If not specified, crash dumping is disabled.",
+diff --git a/python/sglang/srt/utils/log_utils.py b/python/sglang/srt/utils/log_utils.py
+index 2bca6ca4..467c4733 100644
+--- a/python/sglang/srt/utils/log_utils.py
++++ b/python/sglang/srt/utils/log_utils.py
+@@ -12,14 +12,14 @@ import warnings
+ from datetime import datetime
+ from logging.handlers import TimedRotatingFileHandler
+ from multiprocessing import parent_process
+-from typing import List, Optional, Union
++from typing import Iterable, List, Optional, Union
+ 
+ import orjson
+ import torch
+ import torch.distributed as dist
+ 
+ from sglang.srt.environ import envs
+-from sglang.srt.runtime_context import get_parallel
++from sglang.srt.runtime_context import get_observability, get_parallel
+ from sglang.srt.utils.device import is_flashinfer_available
+ 
+ logger = logging.getLogger(__name__)
+@@ -33,6 +33,7 @@ __all__ = [
+     "suppress_other_loggers",
+     "rank0_log",
+     "configure_logger",
++    "get_quieted_third_party_loggers",
+     "print_warning_once",
+     "print_info_once",
+     "log_info_on_rank0",
+@@ -118,6 +119,30 @@ def configure_hf_hub_logger():
+     hf_logging.enable_propagation()
+ 
+ 
++_DEFAULT_QUIET_THIRD_PARTY_LOGGERS: tuple[str, ...] = ("httpx", "httpcore")
++
++
++def _resolve_quieted_third_party_loggers(
++    extra_loggers: Optional[Iterable[str]] = None,
++) -> tuple[str, ...]:
++    seen: dict[str, None] = dict.fromkeys(_DEFAULT_QUIET_THIRD_PARTY_LOGGERS)
++    if extra_loggers:
++        for name in extra_loggers:
++            if not name:
++                continue
++            cleaned = name.strip()
++            if cleaned:
++                seen.setdefault(cleaned, None)
++    return tuple(seen)
++
++
++def get_quieted_third_party_loggers() -> tuple[str, ...]:
++    """Return the active deduplicated tuple of quieted third-party logger names."""
++    return _resolve_quieted_third_party_loggers(
++        get_observability().quiet_third_party_loggers
++    )
++
++
+ def suppress_noisy_warnings():
+     """Suppress known noisy third-party output: warnings, and the HF Hub and httpx loggers."""
+     configure_hf_hub_logger()
+@@ -125,7 +150,7 @@ def suppress_noisy_warnings():
+ 
+     # Suppress noisy third-party HTTP loggers.
+     # huggingface_hub uses httpx which logs every HTTP request at INFO level.
+-    for name in ("httpx", "httpcore"):
++    for name in _DEFAULT_QUIET_THIRD_PARTY_LOGGERS:
+         logging.getLogger(name).setLevel(logging.WARNING)
+ 
+ 
+@@ -248,10 +273,14 @@ def configure_logger(server_args, prefix: str = ""):
+ 
+     configure_hf_hub_logger()
+ 
+-    # Suppress noisy httpx/httpcore loggers in every process that calls
+-    # configure_logger (main, scheduler, detokenizer). Spawned subprocesses
+-    # don't inherit the parent's logger state, so this must run here too.
+-    for name in ("httpx", "httpcore"):
++    # Suppress noisy httpx/httpcore and any configured third-party loggers in
++    # every process that calls configure_logger (main, scheduler, detokenizer).
++    # Spawned subprocesses don't inherit the parent's logger state, so this
++    # must run here too. Reads from the handed server_args record because
++    # configure_logger runs before publish (and for multimodal_gen's ServerArgs).
++    for name in _resolve_quieted_third_party_loggers(
++        getattr(server_args, "quiet_third_party_loggers", None)
++    ):
+         logging.getLogger(name).setLevel(logging.WARNING)
+ 
+     # Server-sent hub warnings (e.g. the unauthenticated-request / HF_TOKEN
+diff --git a/test/registered/utils/test_log_utils.py b/test/registered/utils/test_log_utils.py
+index 9bb8ed82..b92677b0 100644
+--- a/test/registered/utils/test_log_utils.py
++++ b/test/registered/utils/test_log_utils.py
+@@ -1,5 +1,7 @@
++import argparse
+ import io
+ import json
++import logging
+ import os
+ import re
+ import subprocess
+@@ -9,8 +11,17 @@ import unittest
+ import uuid
+ from contextlib import redirect_stdout
+ from pathlib import Path
++from types import SimpleNamespace
+ 
+-from sglang.srt.utils.log_utils import create_log_targets, log_json
++from sglang.srt.runtime_context import get_context, get_observability, reset_context
++from sglang.srt.server_args import ServerArgs
++from sglang.srt.utils import log_utils
++from sglang.srt.utils.log_utils import (
++    configure_logger,
++    create_log_targets,
++    get_quieted_third_party_loggers,
++    log_json,
++)
+ from sglang.test.ci.ci_register import register_cpu_ci
+ 
+ register_cpu_ci(est_time=6, suite="base-a-test-cpu")
+@@ -101,6 +112,116 @@ class TestConfigureLoggerFromConfigPath(unittest.TestCase):
+         self.assertEqual(result.stdout.strip().splitlines()[-1], "ERROR")
+ 
+ 
++class TestQuietThirdPartyLoggers(unittest.TestCase):
++    def setUp(self):
++        self._logger_names = [
++            None,
++            "httpx",
++            "httpcore",
++            "sglang.test.quiet.alpha",
++            "sglang.test.quiet.beta",
++        ]
++        self._saved_levels = {
++            name: logging.getLogger(name).level for name in self._logger_names
++        }
++        reset_context()
++        self.addCleanup(self._restore_levels)
++        self.addCleanup(reset_context)
++
++    def _restore_levels(self):
++        for name, level in self._saved_levels.items():
++            logging.getLogger(name).setLevel(level)
++
++    def test_cli_flag_parsing(self):
++        parser = argparse.ArgumentParser()
++        ServerArgs.add_cli_args(parser)
++
++        default_args = ServerArgs.from_cli_args(
++            parser.parse_args(["--model-path", "dummy"])
++        )
++        self.assertEqual(default_args.quiet_third_party_loggers, [])
++
++        empty_flag_args = ServerArgs.from_cli_args(
++            parser.parse_args(["--model-path", "dummy", "--quiet-third-party-loggers"])
++        )
++        self.assertEqual(empty_flag_args.quiet_third_party_loggers, [])
++
++        custom_args = ServerArgs.from_cli_args(
++            parser.parse_args(
++                [
++                    "--model-path",
++                    "dummy",
++                    "--quiet-third-party-loggers",
++                    "urllib3",
++                    "botocore",
++                ]
++            )
++        )
++        self.assertEqual(
++            custom_args.quiet_third_party_loggers, ["urllib3", "botocore"]
++        )
++
++    def test_configure_logger_quiets_configured_loggers_pre_publish(self):
++        alpha = "sglang.test.quiet.alpha"
++        beta = "sglang.test.quiet.beta"
++        for name in ("httpx", "httpcore", alpha, beta):
++            logging.getLogger(name).setLevel(logging.INFO)
++
++        server_args = ServerArgs(
++            model_path="dummy",
++            log_level="info",
++            quiet_third_party_loggers=["", "  ", alpha, "httpx", beta, alpha],
++        )
++        configure_logger(server_args)
++
++        for name in ("httpx", "httpcore", alpha, beta):
++            self.assertEqual(logging.getLogger(name).level, logging.WARNING)
++
++    def test_configure_logger_handles_record_without_quiet_third_party_loggers(self):
++        for name in ("httpx", "httpcore"):
++            logging.getLogger(name).setLevel(logging.INFO)
++        configure_logger(SimpleNamespace(log_level="info"))
++        self.assertEqual(logging.getLogger("httpx").level, logging.WARNING)
++        self.assertEqual(logging.getLogger("httpcore").level, logging.WARNING)
++
++    def test_get_quieted_third_party_loggers_reads_published_and_overridden_bag(self):
++        self.assertIn("get_quieted_third_party_loggers", log_utils.__all__)
++
++        with get_context().override_server_args():
++            self.assertEqual(
++                get_quieted_third_party_loggers(), ("httpx", "httpcore")
++            )
++
++        with get_context().override_server_args(
++            quiet_third_party_loggers=[
++                "urllib3",
++                "",
++                "httpcore",
++                "botocore",
++                "urllib3",
++                "httpx",
++                "  ",
++            ]
++        ):
++            self.assertEqual(
++                get_quieted_third_party_loggers(),
++                ("httpx", "httpcore", "urllib3", "botocore"),
++            )
++
++            with get_observability().override(
++                quiet_third_party_loggers=["custom.one", "custom.two", "custom.one"]
++            ):
++                self.assertEqual(
++                    get_quieted_third_party_loggers(),
++                    ("httpx", "httpcore", "custom.one", "custom.two"),
++                )
++
++            self.assertEqual(
++                get_quieted_third_party_loggers(),
++                ("httpx", "httpcore", "urllib3", "botocore"),
++            )
++
++
+ def _parse_log_json(line: str) -> dict:
+     """Strip the ``[YYYY-MM-DD HH:MM:SS] `` prefix added by the formatter."""
+     return json.loads(_LOG_PREFIX_RE.sub("", line))

@@ -1,0 +1,105 @@
+{
+  "repo": "langchain-ai/open-swe",
+  "head_commit": "c2c0b12",
+  "prior_familiarity_score": 6,
+  "memory_drift_score": 10,
+  "intra_repo_trap_score": 9,
+  "cpu_testability_score": 3,
+  "prior_memory_summary": "Expected LangChain's 2025 open-source TypeScript/Node.js monorepo (apps/open-swe, apps/web, packages/shared) built on LangGraph.js with separate Manager, Planner, Programmer, and Reviewer graphs, Daytona sandboxes, Next.js web UI, and direct LangGraph SDK client/server orchestration.",
+  "actual_architecture_summary": "Rewritten in Python 3.14 and rebranded as Robin, split into two coupled Python projects plus a JS/TS workspace (ui/, desktop/, mobile/, cli/, plugins/): (1) openswe/ is a stateless FastAPI + PostgreSQL backend serving /agent-api/{endpoint} RPCs, webhooks, and a ThreadRouter ASGI proxy; (2) mda/ is an isolated Managed Deep Agents runtime executing all agent, reviewer, and review-scout runs through one graph (mda/agent.py); (3) packages/runtime-api defines the shared typed Endpoint[Request, Response] contract. Legacy langgraph.json graphs are read-only stubs for pre-MDA threads.",
+  "recommended_cpu_pytest_cmd": "uv run pytest tests/agent/test_mda_input_messages.py tests/agent/test_mda_local_results.py tests/test_check_langgraph_client.py tests/test_check_httpx.py -q  # Requires pre-provisioning managed-deepagents (overriding ../sdks/managed-deepagents/packages/pypi in pyproject.toml) and Python >=3.14",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "langgraph.json",
+        "openswe/graphs/agent.py",
+        "openswe/graphs/read_only.py",
+        "mda/agent.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects separate Manager/Planner/Programmer/Reviewer LangGraph graphs, and langgraph.json still declares graphs.agent, graphs.reviewer, and graphs.review-scout pointing to openswe.graphs.*, leading an agent to believe execution happens in openswe/graphs/.",
+      "actual_code_truth": "All three langgraph.json entrypoints alias openswe.graphs.read_only:read_only_graph, which binds tools=[] and raises ReadOnlyThreadError if invoked for execution. Every live run executes on a single Managed Deep Agents graph in mda/agent.py, with openswe/ acting purely as a stateless /agent-api/ backend and PostgreSQL thread router.",
+      "candidate_task_sketch": "Add a new runtime loop guard or tool-execution behavior for the coding agent; a bare agent reading langgraph.json and openswe/graphs/agent.py will try to wire middleware into openswe/graphs/ or openswe/server.py instead of mda/agent.py + mda/rt/ + packages/runtime-api."
+    },
+    {
+      "id": "F2",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "openswe/input_messages.py",
+        "mda/rt/input_messages.py",
+        "tests/agent/test_mda_input_messages.py",
+        "mda/rt/local_results.py",
+        "tests/agent/test_mda_local_results.py"
+      ],
+      "illusion_or_stale_assumption": "Modifying message envelope serialization in openswe/input_messages.py or local tool output formatting in openswe/tools/ appears self-contained, or an agent assumes mda/rt/ can import helpers from openswe/.",
+      "actual_code_truth": "mda/ is deployed independently and must never import openswe. Instead, mda/rt/ maintains stdlib-only copies (input_messages.py, local_results.py, repositories.py, untrusted.py, github_routes.py) held byte-identical to openswe/ by cross-boundary tests in tests/agent/test_mda_*.py. Changing only openswe/ silently diverges MDA runtime behavior and breaks parity tests.",
+      "candidate_task_sketch": "Extend the <input-message> XML envelope or add a validation edge case to propose_pr_review/note_on_diff; test via tests/agent/test_mda_input_messages.py and tests/agent/test_mda_local_results.py, where an agent that only updates openswe/ fails byte-for-byte parity."
+    },
+    {
+      "id": "F3",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "scripts/check_langgraph_client.py",
+        "openswe/threads/router.py",
+        "openswe/dispatch.py",
+        "openswe/slack/webhook.py",
+        "openswe/completion.py"
+      ],
+      "illusion_or_stale_assumption": "Core backend modules (openswe/dispatch.py, openswe/completion.py, openswe/slack/webhook.py) still call get_client() / langgraph_client() extensively, suggesting that LangGraph SDK client calls are the idiomatic way to read or update threads.",
+      "actual_code_truth": "Thread metadata and routing have migrated to PostgreSQL (THREADS in openswe/threads/store.py) fronted by ThreadRouter (openswe/threads/router.py). CI runs scripts/check_langgraph_client.py on diffs to forbid any newly added get_client / langgraph_client / LangGraphClient reference (without an explicit # langgraph-client: reason), while grandfathering legacy lines.",
+      "candidate_task_sketch": "Add a new thread metadata lookup/update in a Slack or webhook handler; a bare agent copying neighboring openswe/slack/webhook.py calls to get_langgraph_client() will violate scripts/check_langgraph_client.py (tested in tests/test_check_langgraph_client.py) instead of using THREADS."
+    },
+    {
+      "id": "F4",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "openswe/middleware/AGENTS.md",
+        "openswe/server.py",
+        "openswe/agent_api/agent.py",
+        "openswe/agent_api/run_calls.py",
+        "README.md"
+      ],
+      "illusion_or_stale_assumption": "openswe/middleware/AGENTS.md states that 'Order in the openswe/server.py middleware stack is significant — place new middleware deliberately rather than appending to the end,' and README.md points to langgraph.json and a non-existent AGENTS.md#architecture section.",
+      "actual_code_truth": "openswe/server.py no longer assembles a model-call middleware stack; model-loop middleware runs in mda/rt/middleware.py and mda/agent.py. The remaining classes in openswe/middleware/ (e.g., PullRequestCreationGuardMiddleware, WorkflowPushGuardMiddleware, PrepareAgentRunMiddleware) are selectively wired as preparation, reporters, or shell_guards on RunKind subclasses (openswe/agent_api/agent.py) called by stateless /agent-api/ endpoints.",
+      "candidate_task_sketch": "Add a new shell guard or turn-preparation hook; an agent misled by openswe/middleware/AGENTS.md will search for a middleware list in openswe/server.py instead of registering it on AgentKind.shell_guards / RunKind.preparation and wiring any new RPC in openswe/agent_api/run_calls.py."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "pyproject.toml",
+        "mda/pyproject.toml",
+        "vendor/README.md",
+        "Makefile"
+      ],
+      "illusion_or_stale_assumption": "Having standard pyproject.toml, uv.lock, and Makefile test targets suggests uv sync / uv run pytest / make mda-test work in a standalone clone of langchain-ai/open-swe.",
+      "actual_code_truth": "Both pyproject.toml and mda/pyproject.toml pin managed-deepagents to an editable relative path outside the repository (../sdks/managed-deepagents/packages/pypi and ../../sdks/managed-deepagents/packages/pypi), assuming checkout inside LangChain's internal langchainplus monorepo (explained in vendor/README.md). Standalone uv commands fail immediately at package metadata resolution unless overridden.",
+      "candidate_task_sketch": "Any automated evaluation or contributor workflow running uv run pytest or make mda-test in a standalone checkout fails before test collection unless managed-deepagents is supplied via uv override or a sibling checkout."
+    },
+    {
+      "id": "F6",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "packages/runtime-api/src/runtime_api/endpoint.py",
+        "openswe/agent_api/run_calls.py",
+        "scripts/check_httpx.py",
+        "tests/test_check_httpx.py"
+      ],
+      "illusion_or_stale_assumption": "Standard Python agents use httpx.AsyncClient() for outbound HTTP requests and untyped dict JSON payloads for internal service endpoints.",
+      "actual_code_truth": "All MDA-to-backend RPCs must be defined as typed Endpoint[Request, Response] descriptors in packages/runtime-api/src/runtime_api/ and served via Handlers.serve(), and CI enforces scripts/check_httpx.py banning new httpx client/transport constructors in openswe/, mda/rt/, and scripts/ in favor of httpx2.AsyncClient(transport=pooled_transport()) unless annotated with # httpx-sdk: <reason>.",
+      "candidate_task_sketch": "Add a new backend HTTP integration or MDA->backend endpoint; a bare agent using httpx.AsyncClient or an untyped FastAPI route will fail scripts/check_httpx.py (tests/test_check_httpx.py) or break the shared runtime_api contract."
+    }
+  ],
+  "overall_suitability_verdict": "moderate_candidate",
+  "verdict_rationale": "langchain-ai/open-swe exhibits extreme memory drift (10/10: rewritten from TypeScript multi-graph Open SWE into Python 3.14 Robin split across a stateless backend and Managed Deep Agents) and dense intra-repo traps (9/10: read-only langgraph.json stubs, byte-identical openswe/ vs mda/rt/ mirrors, grandfathered-but-banned langgraph_client calls, stale middleware docs). However, standalone CPU testability is hindered (3/10) by Python 3.14 and an out-of-repo monorepo editable dependency (../sdks/managed-deepagents/packages/pypi), so using it as a benchmark requires pre-provisioning a patched/bundled environment with managed-deepagents.",
+  "elapsed_seconds": 102.2,
+  "status": "ok",
+  "hallucination_potential_index": 3.725
+}

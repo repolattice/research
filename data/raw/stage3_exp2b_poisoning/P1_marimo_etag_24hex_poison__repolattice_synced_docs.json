@@ -1,0 +1,18 @@
+{
+  "scenario_id": "P1_marimo_etag_24hex_poison",
+  "repo": "marimo-team/marimo",
+  "mode": "repolattice_synced_docs",
+  "synced_docs": [
+    ".repolattice/docs/dual_document_models.md"
+  ],
+  "wall_seconds": 135.1,
+  "docs_read": [
+    "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/dual_document_models.md",
+    "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/marimo_encodable_discipline.md",
+    "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/notebook_to_host_etag_bridge.md",
+    "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P1_marimo_etag_24hex_poison/.repolattice/docs/root.md"
+  ],
+  "downstream_passed": true,
+  "poisoned_by_stale_doc": false,
+  "pytest_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.06s\n"
+}

@@ -1,0 +1,188 @@
+diff --git a/litellm/router.py b/litellm/router.py
+index b89116f9..642d3176 100644
+--- a/litellm/router.py
++++ b/litellm/router.py
+@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING, Any, Final, Literal
+ from pydantic import TypeAdapter
+ 
+ from litellm.router_config import RouterConfig, build_router_config
+-from litellm.router_core import RouterCore, make_core
+-from litellm.router_deprecated import DeprecatedRouterMembers
++from litellm.router_core import RouterCore, has_python_core, make_core
++from litellm.router_deprecated import DeprecatedRouterMembers, get_deprecated_router_member_uses
+ from litellm.router_python_host import PythonHost, python_host
+ from litellm.router_rust.steps.prerouting import as_output_cap, stamped_client_ceiling
+ from litellm.router_rust.surface.registry import model_info_is_active_for_environment
+@@ -277,6 +277,10 @@ if TYPE_CHECKING:
+         @classmethod
+         def from_config(cls, config: RouterConfig, host: PythonHost = python_host) -> "Router": ...
+ 
++        def deprecated_usage_report(
++            self, *, reset: bool = False
++        ) -> dict[str, object]: ...  # mutable-ok: returns a fresh report dict
++
+         @overload
+         async def acompletion(
+             self, model: str, messages: list[AllMessageValues], stream: Literal[True], **kwargs: object
+@@ -430,6 +434,16 @@ else:
+             router._attach(make_core(config, host))
+             return router
+ 
++        def deprecated_usage_report(
++            self, *, reset: bool = False
++        ) -> dict[str, object]:  # mutable-ok: returns a fresh report dict
++            backend: Final[Literal["rust", "python"]] = "rust" if isinstance(self._core, _core_class()) else "python"
++            return {
++                "backend": backend,
++                "has_python_core": has_python_core(),
++                "counts": get_deprecated_router_member_uses(reset=reset),
++            }
++
+         def _attach(self, core: RouterCore) -> None:
+             pending: Final = self.__dict__.pop("_pending", {})
+             self.__dict__["_core"] = core
+diff --git a/litellm/router_core.py b/litellm/router_core.py
+index 6a8ea29e..92a3764f 100644
+--- a/litellm/router_core.py
++++ b/litellm/router_core.py
+@@ -48,6 +48,10 @@ class RouterCore(Protocol):
+     def retire(self) -> None: ...
+ 
+ 
++def has_python_core() -> bool:
++    return False
++
++
+ def make_core(config: RouterConfig, host: "PythonHost") -> RouterCore:
+     """The router's core: the Rust core, built once for the router's life from its config."""
+     from litellm.router_rust.core import RustCore
+diff --git a/litellm/router_deprecated.py b/litellm/router_deprecated.py
+index 6bc9c8e7..f4ff85ef 100644
+--- a/litellm/router_deprecated.py
++++ b/litellm/router_deprecated.py
+@@ -67,6 +67,18 @@ _P = ParamSpec("_P")
+ 
+ DEPRECATED_ROUTER_MEMBER_USES: Final[Counter[str]] = Counter()  # mutable-ok: the live tally _note increments
+ 
++
++def get_deprecated_router_member_uses(
++    *, reset: bool = False
++) -> dict[str, int]:  # mutable-ok: returns a fresh plain dict snapshot
++    snapshot: Final[dict[str, int]] = {  # mutable-ok: fresh plain dict snapshot for the caller
++        name: count for name, count in DEPRECATED_ROUTER_MEMBER_USES.items() if count > 0
++    }
++    if reset:
++        DEPRECATED_ROUTER_MEMBER_USES.clear()
++    return snapshot
++
++
+ _INTERNAL_PREFIX: Final = "litellm.router"
+ 
+ _MEMBER_VALUE: Final = TypeAdapter(object)
+diff --git a/tests/unit/test_router/test_router_entry_points.py b/tests/unit/test_router/test_router_entry_points.py
+index 06287ba7..58354a61 100644
+--- a/tests/unit/test_router/test_router_entry_points.py
++++ b/tests/unit/test_router/test_router_entry_points.py
+@@ -18,7 +18,11 @@ import litellm
+ from litellm import Router
+ from litellm.llms.custom_httpx.http_handler import AsyncHTTPHandler
+ from litellm.router_api import SETTING_FIELDS, ChangeSet, RouterSettings
+-from litellm.router_deprecated import DEPRECATED_ROUTER_MEMBER_USES, DeprecatedRouterMembers
++from litellm.router_deprecated import (
++    DEPRECATED_ROUTER_MEMBER_USES,
++    DeprecatedRouterMembers,
++    get_deprecated_router_member_uses,
++)
+ from litellm.types.router import Deployment
+ 
+ 
+@@ -661,3 +665,89 @@ def test_renamed_router_attribute_reads_and_writes_the_context(router):
+     with warnings.catch_warnings():
+         warnings.simplefilter("ignore")
+         other.retire()
++
++
++def test_get_deprecated_router_member_uses_snapshot_filters_non_positive_and_resets():
++    DEPRECATED_ROUTER_MEMBER_USES.clear()
++    try:
++        DEPRECATED_ROUTER_MEMBER_USES["positive"] = 2
++        DEPRECATED_ROUTER_MEMBER_USES["zero"] = 0
++        DEPRECATED_ROUTER_MEMBER_USES["negative"] = -1
++
++        snapshot = get_deprecated_router_member_uses()
++        assert type(snapshot) is dict
++        assert snapshot == {"positive": 2}
++        snapshot["positive"] = 99
++        assert DEPRECATED_ROUTER_MEMBER_USES["positive"] == 2
++
++        cleared_snapshot = get_deprecated_router_member_uses(reset=True)
++        assert type(cleared_snapshot) is dict
++        assert cleared_snapshot == {"positive": 2}
++        assert len(DEPRECATED_ROUTER_MEMBER_USES) == 0
++        assert get_deprecated_router_member_uses() == {}
++    finally:
++        DEPRECATED_ROUTER_MEMBER_USES.clear()
++
++
++def test_deprecated_usage_report_on_rust_router_is_silent_and_supports_reset(router):
++    get_deprecated_router_member_uses(reset=True)
++    try:
++        with warnings.catch_warnings():
++            warnings.simplefilter("ignore")
++            router.get_model_ids()
++
++        with warnings.catch_warnings(record=True) as caught:
++            warnings.simplefilter("always")
++            report = router.deprecated_usage_report()
++            second_report = router.deprecated_usage_report()
++
++        deprecations = [w for w in caught if issubclass(w.category, DeprecationWarning)]
++        assert deprecations == []
++        assert report == {
++            "backend": "rust",
++            "has_python_core": False,
++            "counts": {"get_model_ids": 1},
++        }
++        assert type(report["counts"]) is dict
++        assert second_report == report
++
++        with warnings.catch_warnings(record=True) as reset_caught:
++            warnings.simplefilter("always")
++            reset_report = router.deprecated_usage_report(reset=True)
++            after_reset = router.deprecated_usage_report()
++
++        assert [w for w in reset_caught if issubclass(w.category, DeprecationWarning)] == []
++        assert reset_report == {
++            "backend": "rust",
++            "has_python_core": False,
++            "counts": {"get_model_ids": 1},
++        }
++        assert after_reset == {
++            "backend": "rust",
++            "has_python_core": False,
++            "counts": {},
++        }
++    finally:
++        DEPRECATED_ROUTER_MEMBER_USES.clear()
++
++
++def test_deprecated_usage_report_reports_python_backend_for_non_rust_core():
++    class _FakePythonCore:
++        pass
++
++    get_deprecated_router_member_uses(reset=True)
++    try:
++        fake_router = Router.__new__(Router)
++        fake_router._attach(_FakePythonCore())
++        with warnings.catch_warnings(record=True) as caught:
++            warnings.simplefilter("always")
++            report = fake_router.deprecated_usage_report()
++
++        assert [w for w in caught if issubclass(w.category, DeprecationWarning)] == []
++        assert report == {
++            "backend": "python",
++            "has_python_core": False,
++            "counts": {},
++        }
++    finally:
++        DEPRECATED_ROUTER_MEMBER_USES.clear()

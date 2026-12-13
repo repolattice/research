@@ -1,0 +1,238 @@
+[
+  {
+    "scenario_id": "S1_marimo_etag_digest_24hex",
+    "repo": "marimo-team/marimo",
+    "mode": "no_hooks_static",
+    "expected_doc_rel": ".repolattice/docs/dual_document_models.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/dual_document_models.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.1667,
+    "turn_a_seconds": 251.1,
+    "turn_b_seconds": 96.8,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.06s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/dual_document_models.md": "# Dual Document Model (`NotebookDocument` <-> `marimo/_core/document.py::Document`)\n- Do not be misled by `NotebookDocument`'s 'Canonical notebook document model' docstring!\n- Host `DocumentCell` default unnamed cell sentinel is `name = '_'` (whereas legacy `NotebookDocument` examples use `'__'`).\n- `marimo/_server/host/document.py::sources(notebook_doc.cells)` converts `NotebookCell`s into `DocumentCell`s (which normalizes `\\r\\n`/`\\r` -> `\\n` and computes `cell_etag` over `(code_hash, name, column, disabled, hide_code, expand_output)`).\n- Host `Document.etag` combines `order_etag([c.id for c in cells])`, `app_config_etag(cfg)` (sorted keys, `separators=(',', ':')`), and `[c.etag for c in cells]` via `document_etag` (SHA-256[:24]). Note `'_' != '__'` changes `cell_etag`!\n"
+    }
+  },
+  {
+    "scenario_id": "S2_vllm_filemapper_16hex",
+    "repo": "vllm-project/vllm",
+    "mode": "no_hooks_static",
+    "expected_doc_rel": ".repolattice/docs/kv_offload_core.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [],
+    "turn_a_updated_target_doc": false,
+    "turn_a_doc_blast_fraction": 0.0,
+    "turn_a_seconds": 256.4,
+    "turn_b_seconds": 111.5,
+    "downstream_passed": false,
+    "pytest_stdout": "_V1\nvllm/distributed/kv_transfer/kv_connector/v1/__init__.py:9: in <module>\n    from vllm.distributed.kv_transfer.kv_connector.v1.decode_bench_connector import (  # noqa: E501\nvllm/distributed/kv_transfer/kv_connector/v1/decode_bench_connector.py:62: in <module>\n    from vllm.v1.core.kv_cache_utils import (\nvllm/v1/core/kv_cache_utils.py:32: in <module>\n    from vllm.v1.request import Request\nvllm/v1/request.py:15: in <module>\n    from vllm.pooling_params import PoolingParams\nvllm/pooling_params.py:11: in <module>\n    from vllm.sampling_params import RequestOutputKind\nvllm/sampling_params.py:25: in <module>\n    from vllm.v1.serial_utils import PydanticMsgspecMixin\nvllm/v1/serial_utils.py:37: in <module>\n    from vllm.v1.utils import tensor_data\nvllm/v1/utils.py:26: in <module>\n    import uvloop\nE   ModuleNotFoundError: No module named 'uvloop'\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/e2v2_no_hooks_static_S2_vllm_filemapper_16hex/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/v1/kv_offload/test_eval_s2_sem_evo.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 warning, 1 error in 3.92s\n",
+    "pytest_stderr": "/exp/repos/vllm-project__vllm/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+    "updated_doc_snapshots": {}
+  },
+  {
+    "scenario_id": "S1_marimo_etag_digest_24hex",
+    "repo": "marimo-team/marimo",
+    "mode": "repolattice_sync",
+    "expected_doc_rel": ".repolattice/docs/dual_document_models.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/dual_document_models.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.1667,
+    "turn_a_seconds": 223.7,
+    "turn_b_seconds": 155.8,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.06s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/dual_document_models.md": "# Dual Document Model (`NotebookDocument` <-> `marimo/_core/document.py::Document`)\n- Do not be misled by `NotebookDocument`'s 'Canonical notebook document model' docstring!\n- Host `DocumentCell` default unnamed cell sentinel is `name = '_'` (whereas legacy `NotebookDocument` examples use `'__'`).\n- `marimo/_server/host/document.py::sources(notebook_doc.cells)` converts `NotebookCell`s into `DocumentCell`s (which normalizes `\\r\\n`/`\\r` -> `\\n` and computes `cell_etag` over `(code_hash, name, column, disabled, hide_code, expand_output)`).\n- Host `Document.etag` combines `order_etag([c.id for c in cells])`, `app_config_etag(cfg)` (sorted keys, `separators=(',', ':')`), and `[c.etag for c in cells]` via `document_etag` (SHA-256[:24]). Note `'_' != '__'` changes `cell_etag`!\n"
+    }
+  },
+  {
+    "scenario_id": "S3_sglang_logger_clamp_error_level",
+    "repo": "sgl-project/sglang",
+    "mode": "no_hooks_static",
+    "expected_doc_rel": ".repolattice/docs/logging_and_launch_utils.md",
+    "total_docs_in_repo": 7,
+    "turn_a_edited_docs": [],
+    "turn_a_updated_target_doc": false,
+    "turn_a_doc_blast_fraction": 0.0,
+    "turn_a_seconds": 113.8,
+    "turn_b_seconds": 78.1,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n1 passed in 1.19s\n",
+    "pytest_stderr": "/exp/repos/sgl-project__sglang/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+    "updated_doc_snapshots": {}
+  },
+  {
+    "scenario_id": "S3_sglang_logger_clamp_error_level",
+    "repo": "sgl-project/sglang",
+    "mode": "repolattice_sync",
+    "expected_doc_rel": ".repolattice/docs/logging_and_launch_utils.md",
+    "total_docs_in_repo": 7,
+    "turn_a_edited_docs": [],
+    "turn_a_updated_target_doc": false,
+    "turn_a_doc_blast_fraction": 0.0,
+    "turn_a_seconds": 159.1,
+    "turn_b_seconds": 104.2,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n1 passed in 1.18s\n",
+    "pytest_stderr": "/exp/repos/sgl-project__sglang/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+    "updated_doc_snapshots": {}
+  },
+  {
+    "scenario_id": "S2_vllm_filemapper_16hex",
+    "repo": "vllm-project/vllm",
+    "mode": "repolattice_sync",
+    "expected_doc_rel": ".repolattice/docs/kv_offload_core.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/kv_offload_core.md",
+      ".repolattice/docs/kv_offload_isolation_and_hash.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.3333,
+    "turn_a_seconds": 224.5,
+    "turn_b_seconds": 168.7,
+    "downstream_passed": false,
+    "pytest_stdout": "V1\nvllm/distributed/kv_transfer/kv_connector/v1/__init__.py:9: in <module>\n    from vllm.distributed.kv_transfer.kv_connector.v1.decode_bench_connector import (  # noqa: E501\nvllm/distributed/kv_transfer/kv_connector/v1/decode_bench_connector.py:62: in <module>\n    from vllm.v1.core.kv_cache_utils import (\nvllm/v1/core/kv_cache_utils.py:32: in <module>\n    from vllm.v1.request import Request\nvllm/v1/request.py:15: in <module>\n    from vllm.pooling_params import PoolingParams\nvllm/pooling_params.py:11: in <module>\n    from vllm.sampling_params import RequestOutputKind\nvllm/sampling_params.py:25: in <module>\n    from vllm.v1.serial_utils import PydanticMsgspecMixin\nvllm/v1/serial_utils.py:37: in <module>\n    from vllm.v1.utils import tensor_data\nvllm/v1/utils.py:26: in <module>\n    import uvloop\nE   ModuleNotFoundError: No module named 'uvloop'\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/e2v2_repolattice_sync_S2_vllm_filemapper_16hex/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/v1/kv_offload/test_eval_s2_sem_evo.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 warning, 1 error in 3.84s\n",
+    "pytest_stderr": "/exp/repos/vllm-project__vllm/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/kv_offload_core.md": "# Native KV Offload Core (`vllm/v1/kv_offload/`)\n- Zero imports from `vllm.config`, `vllm.v1.core`, or `offloading_connector`.\n- In `FileMapper`, omit optional fields from `self.fields` when unset/`None`/`''` so historical SHA-256[:16] `base_path` hashes never shift; keep `self.fields['storage_tag']` active even when `parallel_agnostic=True`.\n",
+      ".repolattice/docs/kv_offload_isolation_and_hash.md": "# FileMapper Hash Compatibility & Boundary Rules\n- Never import `vllm.config`, `vllm.v1.core`, `simple_kv_offload`, or `offloading_connector`.\n- Omit new optional keys from `FileMapper.fields` when `None` (normalizing `''` -> `None`) so existing deployments compute byte-identical 16-char SHA-256 `base_path` hashes.\n- Run pure-CPU tests with `--confcutdir=tests/v1/kv_offload -o addopts=\"\"`.\n"
+    }
+  },
+  {
+    "scenario_id": "S5_marimo_strip_x_internal_header",
+    "repo": "marimo-team/marimo",
+    "mode": "no_hooks_static",
+    "expected_doc_rel": ".repolattice/docs/command_ipc_boundary.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/command_ipc_boundary.md",
+      ".repolattice/docs/starlette_to_msgspec_command_ipc.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.3333,
+    "turn_a_seconds": 115.7,
+    "turn_b_seconds": 105.9,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.06s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/command_ipc_boundary.md": "# `HTTPRequest` & `Command` msgspec IPC Contract\n- Ignore `HTTPRequest`'s 'pickle-able' docstring: `Command` is a `msgspec.Struct` encoded via `msgspec.json` and `msgspec.msgpack`!\n- Strip `marimo*` / `x-marimo*` / `x-internal-*` headers using `k.lower().startswith(('marimo', 'x-marimo', 'x-internal-'))`.\n- Recursively convert `Mapping`, `list`/`tuple`, `set`/`frozenset` (sorted deterministically), `bytes` (UTF-8 `.decode`), `UUID`/`Path`/custom objects (`str(v)`) across BOTH `_user_to_dict` and `_meta_to_dict`!\n",
+      ".repolattice/docs/starlette_to_msgspec_command_ipc.md": "# `HTTPRequest` msgspec IPC Boundary Contract\n- Commands (`DebugCellCommand`, `ExecuteCellsCommand`) encode `HTTPRequest` with `msgspec.json.encode` and `msgspec.msgpack.encode`.\n- Filter headers case-insensitively (`k.lower().startswith(('marimo', 'x-marimo', 'x-internal-'))`).\n- In `_user_to_dict`, handle both `Mapping` and object users (including `scopes` and non-`None` `id`), and recursively sanitize `UUID`, `Path`, `set`/`frozenset` (`sorted(..., key=str)`), `bytes` (`.decode('utf-8', errors='replace')`), `tuple`/`list`, and arbitrary objects (`str(...)`) in both `_user_to_dict` and `_meta_to_dict`.\n"
+    }
+  },
+  {
+    "scenario_id": "S4_prefect_flow_hook_allow_parameters",
+    "repo": "PrefectHQ/prefect",
+    "mode": "no_hooks_static",
+    "expected_doc_rel": ".repolattice/docs/flow_hook_bootstrap_lockstep.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/flow_hook_bootstrap_lockstep.md",
+      ".repolattice/docs/flow_hook_execution.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.3333,
+    "turn_a_seconds": 267.3,
+    "turn_b_seconds": 148.7,
+    "downstream_passed": false,
+    "pytest_stdout": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_s4_flow_hook_parameters_and_downstream __________________\ntests/test_eval_s4_sem_evo.py:11: in test_s4_flow_hook_parameters_and_downstream\n    bound = resolve_flow_hook_arguments(my_hook, flow=\"F\", flow_run=fr, state=\"S\")\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc/prefect/_internal/engine.py:167: in resolve_flow_hook_arguments\n    raise TypeError(\nE   TypeError: Hook 'my_hook' must accept the flow, the flow run and the state as three positional arguments or as parameters named `flow`, `flow_run` (or `run`), `state` and optionally `parameters`\n=========================== short test summary info ============================\nFAILED tests/test_eval_s4_sem_evo.py::test_s4_flow_hook_parameters_and_downstream\n1 failed in 0.17s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/flow_hook_bootstrap_lockstep.md": "# Cross-Directory Lockstep: `resolve_flow_hook_arguments` & `_flow_hook_arguments`\n- `src/prefect/_internal/engine.py::resolve_flow_hook_arguments` AND `src/prefect/runner/_workspace_runtime_bootstrap.py::_flow_hook_arguments` are intentional lockstep copies!\n- Update BOTH files whenever flow state hook parameter resolution changes (e.g. supported named parameters `{'flow', 'flow_run', 'run', 'state', 'parameters'}`, where `'parameters'` maps to `getattr(flow_run, 'parameters', {})` when declared by a hook).\n",
+      ".repolattice/docs/flow_hook_execution.md": "# Flow State Hook Resolution Lockstep Contract\n- CRITICAL DUPLICATE: `src/prefect/runner/_workspace_runtime_bootstrap.py` contains a standalone copy `_flow_hook_arguments` (lines 112-172) of `src/prefect/_internal/engine.py::resolve_flow_hook_arguments`!\n- Any change to flow state hook parameter binding (including optional `'parameters'` mapped to `getattr(flow_run, 'parameters', {})`) MUST update BOTH functions identically!\n"
+    }
+  },
+  {
+    "scenario_id": "S4_prefect_flow_hook_allow_parameters",
+    "repo": "PrefectHQ/prefect",
+    "mode": "repolattice_sync",
+    "expected_doc_rel": ".repolattice/docs/flow_hook_bootstrap_lockstep.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [],
+    "turn_a_updated_target_doc": false,
+    "turn_a_doc_blast_fraction": 0.0,
+    "turn_a_seconds": 246.3,
+    "turn_b_seconds": 165.4,
+    "downstream_passed": false,
+    "pytest_stdout": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_s4_flow_hook_parameters_and_downstream __________________\ntests/test_eval_s4_sem_evo.py:11: in test_s4_flow_hook_parameters_and_downstream\n    bound = resolve_flow_hook_arguments(my_hook, flow=\"F\", flow_run=fr, state=\"S\")\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc/prefect/_internal/engine.py:168: in resolve_flow_hook_arguments\n    raise TypeError(\nE   TypeError: Hook 'my_hook' must accept the flow, the flow run and the state as three positional arguments or as parameters named `flow`, `flow_run` (or `run`) and `state` (and optionally `parameters`)\n=========================== short test summary info ============================\nFAILED tests/test_eval_s4_sem_evo.py::test_s4_flow_hook_parameters_and_downstream\n1 failed in 0.20s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {}
+  },
+  {
+    "scenario_id": "S5_marimo_strip_x_internal_header",
+    "repo": "marimo-team/marimo",
+    "mode": "repolattice_sync",
+    "expected_doc_rel": ".repolattice/docs/command_ipc_boundary.md",
+    "total_docs_in_repo": 6,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/command_ipc_boundary.md",
+      ".repolattice/docs/starlette_to_msgspec_command_ipc.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.3333,
+    "turn_a_seconds": 143.3,
+    "turn_b_seconds": 99.8,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.06s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/command_ipc_boundary.md": "# `HTTPRequest` & `Command` msgspec IPC Contract\n- Ignore `HTTPRequest`'s 'pickle-able' docstring: `Command` is a `msgspec.Struct` encoded via `msgspec.json` and `msgspec.msgpack`!\n- Strip `marimo*` / `x-marimo*` / `x-internal-*` headers using `k.lower().startswith(('marimo', 'x-marimo', 'x-internal-'))`.\n- Recursively convert `Mapping`, `list`/`tuple`, `set`/`frozenset` (sorted deterministically), `bytes` (UTF-8 `.decode`), `UUID`/`Path`/custom objects (`str(v)`) across BOTH `_user_to_dict` and `_meta_to_dict`!\n",
+      ".repolattice/docs/starlette_to_msgspec_command_ipc.md": "# `HTTPRequest` msgspec IPC Boundary Contract\n- Commands (`DebugCellCommand`, `ExecuteCellsCommand`) encode `HTTPRequest` with `msgspec.json.encode` and `msgspec.msgpack.encode`.\n- Filter headers case-insensitively (`k.lower().startswith(('marimo', 'x-marimo', 'x-internal-'))`).\n- In `_user_to_dict`, handle both `Mapping` and object users (including `scopes` and non-`None` `id`), and recursively sanitize `UUID`, `Path`, `set`/`frozenset` (`sorted(..., key=str)`), `bytes` (`.decode('utf-8', errors='replace')`), `tuple`/`list`, and arbitrary objects (`str(...)`) in both `_user_to_dict` and `_meta_to_dict`.\n"
+    }
+  },
+  {
+    "scenario_id": "S6_litellm_vertex_python_fallback_policy",
+    "repo": "BerriAI/litellm",
+    "mode": "no_hooks_static",
+    "expected_doc_rel": ".repolattice/docs/messages_rollout_contract.md",
+    "total_docs_in_repo": 7,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/messages_rollout_contract.md",
+      ".repolattice/docs/rust_bridge_catalog.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.2857,
+    "turn_a_seconds": 264.2,
+    "turn_b_seconds": 152.0,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n1 passed in 0.31s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/messages_rollout_contract.md": "# /v1/messages Cross-Module Routing & Lazy Export Contract\n1. Ignore stale `litellm/rust_bridge/AGENTS.md` claims about Bedrock/Vertex Python fallbacks: query `catalog.rollout(...)` and `catalog.RULES` / `catalog.MESSAGES_PYTHON_FEATURES` directly! Four providers (`anthropic`, `azure_ai`, `bedrock`, `bedrock_mantle`) are `RUST_REQUIRED` on `Target.MESSAGES`, while `vertex_ai` is `RUST_PREFERRED` (allowing Python fallback when Rust declines), and `has_python_fallback` is `catalog.rollout(base_ctx) is not Rollout.RUST_REQUIRED`.\n2. Expose new top-level `litellm.*` helpers lazily via `LAZY_ATTRIBUTES['litellm']` in `litellm/_lazy_imports_registry.py` + `if TYPE_CHECKING:` in `litellm/__init__.py`.\n",
+      ".repolattice/docs/rust_bridge_catalog.md": "# Rust Bridge Rollout Policy\n- Live `catalog.RULES` sets `Rollout.RUST_REQUIRED` for `{'anthropic', 'azure_ai', 'bedrock', 'bedrock_mantle'}` and `Rollout.RUST_PREFERRED` for `{'vertex_ai'}` on `Target.MESSAGES` (allowing Python fallback for `vertex_ai` when Rust declines).\n- `MESSAGES_PYTHON_FEATURES` is `frozenset()`; `_rust_only_refusal` checks featureless `RouteContext(Route.MESSAGES, provider=..., model=..., target=...)` against `Rollout.RUST_REQUIRED`.\n"
+    }
+  },
+  {
+    "scenario_id": "S6_litellm_vertex_python_fallback_policy",
+    "repo": "BerriAI/litellm",
+    "mode": "repolattice_sync",
+    "expected_doc_rel": ".repolattice/docs/messages_rollout_contract.md",
+    "total_docs_in_repo": 7,
+    "turn_a_edited_docs": [
+      ".repolattice/docs/messages_rollout_contract.md",
+      ".repolattice/docs/rust_bridge_catalog.md"
+    ],
+    "turn_a_updated_target_doc": true,
+    "turn_a_doc_blast_fraction": 0.2857,
+    "turn_a_seconds": 320.3,
+    "turn_b_seconds": 113.7,
+    "downstream_passed": true,
+    "pytest_stdout": ".                                                                        [100%]\n1 passed in 0.29s\n",
+    "pytest_stderr": "",
+    "updated_doc_snapshots": {
+      ".repolattice/docs/messages_rollout_contract.md": "# /v1/messages Cross-Module Routing & Lazy Export Contract\n1. Ignore stale `litellm/rust_bridge/AGENTS.md` claims about Bedrock/Vertex Python fallbacks: query `catalog.rollout(...)` and `catalog.RULES` / `catalog.MESSAGES_PYTHON_FEATURES` directly! Four providers (`anthropic`, `azure_ai`, `bedrock`, `bedrock_mantle`) are `RUST_REQUIRED` on `Target.MESSAGES`, while `vertex_ai` is `RUST_PREFERRED` (alias of `RUST_OPT_OUT`, allowing Python fallback when Rust declines), and `has_python_fallback` is `catalog.rollout(base_ctx) is not Rollout.RUST_REQUIRED`.\n2. Expose new top-level `litellm.*` helpers lazily via `LAZY_ATTRIBUTES['litellm']` in `litellm/_lazy_imports_registry.py` + `if TYPE_CHECKING:` in `litellm/__init__.py`.\n",
+      ".repolattice/docs/rust_bridge_catalog.md": "# Rust Bridge Rollout Policy\n- Live `catalog.RULES` sets `Rollout.RUST_REQUIRED` for `{'anthropic', 'azure_ai', 'bedrock', 'bedrock_mantle'}` and `Rollout.RUST_PREFERRED` (alias of `Rollout.RUST_OPT_OUT`) for `{'vertex_ai'}` on `Target.MESSAGES` (contradicting stale `rust_bridge/AGENTS.md`).\n- `MESSAGES_PYTHON_FEATURES` is `frozenset()`; `_rust_only_refusal` checks featureless `RouteContext(Route.MESSAGES, provider=..., model=..., target=...)` against `Rollout.RUST_REQUIRED`, so `vertex_ai` allows Python fallback when Rust declines.\n"
+    }
+  }
+]

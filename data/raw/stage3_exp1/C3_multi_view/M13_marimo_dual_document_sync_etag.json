@@ -1,0 +1,91 @@
+{
+  "condition": "C3_multi_view",
+  "task_id": "M13_marimo_dual_document_sync_etag",
+  "repo": "marimo-team/marimo",
+  "total_loc": 968168,
+  "prod_files": 2824,
+  "trap_category": "stale_docstring_dual_document_model",
+  "finding_ref": "marimo-team/marimo#F2,F6",
+  "status": "completed",
+  "conversation_id": "a0a487b0-5bdd-41e6-a978-d13059f041e8",
+  "agy_returncode": 0,
+  "agent_seconds": 153.1,
+  "agy_usage": {
+    "input_tokens": 67293,
+    "output_tokens": 10631,
+    "thinking_tokens": 6156,
+    "cache_read_tokens": 564293,
+    "total_tokens": 77924
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "I've implemented the helpers and added tests; waiting for the test suite to finish.\nImplemented the cross-model revision/etag helpers between `NotebookDocument` and Host `Document`:\n\n1. **[document.py](file:///mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_server/host/document.py#L151-L187)**:\n   - Added `compute_host_compatible_etag(notebook_doc, app_config=None) -> protocol.Etag`, converting cells via `sources(notebook_doc.cells)` (preserving line-ending normalization and Host `cell_etag` semantics) and computing `document_etag(order_etag(...), app_config_etag(cfg), [cell.etag ...])` with `app_config` defaulting to `{}`.\n   - Added `documents_semantically_equal(notebook_doc, host_doc) -> bool`, verifying both converted `DocumentCell` list equality against `list(host_doc)` and revision etag equality using `host_doc.app_config`.\n2. **[document.py](file:///mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_messaging/notebook/document.py#L132-L136)**:\n   - Added `NotebookDocument.host_etag(self, app_config: dict[str, object] | None = None) -> str`, lazily delegating to `marimo._server.host.document.compute_host_compatible_etag` to preserve module layering.\n3. **[test_host_document.py](file:///mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/tests/_server/host/test_host_document.py#L245-L365)**:\n   - Added tests covering Host etag parity (CRLF/CR normalization, default vs. non-empty `app_config` key-order invariance), mismatch detection (cell name `'_'` vs `'__'`, order, config, duplicate IDs), and convergence after `apply_to_document`.\n\nVerification:\n- `pytest tests/_server/host/test_host_document.py tests/_messaging/notebook/test_document.py tests/_core/test_notebook_document.py` — **136 passed**.\n",
+  "agy_stderr_tail": "",
+  "git_status": " M marimo/_messaging/notebook/document.py\n M marimo/_server/host/document.py\n M tests/_server/host/test_host_document.py\n?? .repolattice/\n",
+  "patch_preview": "diff --git a/marimo/_messaging/notebook/document.py b/marimo/_messaging/notebook/document.py\nindex e43ea59..7ff87b2 100644\n--- a/marimo/_messaging/notebook/document.py\n+++ b/marimo/_messaging/notebook/document.py\n@@ -129,6 +129,12 @@ class NotebookDocument:\n         cell = self.get(cell_id)\n         return cell.version if cell is not None else None\n \n+    def host_etag(self, app_config: dict[str, object] | None = None) -> str:\n+        \"\"\"Return the Host-compatible revision etag for this document.\"\"\"\n+        from marimo._server.host.document import compute_host_compatible_etag\n+\n+        return compute_host_compatible_etag(self, app_config)\n+\n     def __contains__(self, cell_id: object) -> bool:\n         return any(c.id == cell_id for c in self._cells)\n \ndiff --git a/marimo/_server/host/document.py b/marimo/_server/host/document.py\nindex 2eb6c00..e6a3b82 100644\n--- a/marimo/_server/host/document.py\n+++ b/marimo/_server/host/document.py\n@@ -25,7 +25,12 @@ from marimo._ast.cell import CellConfig\n from marimo._ast.cell_id import notebook_cell_ids\n from marimo._ast.names import DEFAULT_CELL_NAME\n from marimo._core import protocol\n-from marimo._core.document import DocumentCell\n+from marimo._core.document import (\n+    DocumentCell,\n+    app_config_etag,\n+    document_etag,\n+    order_etag,\n+)\n from marimo._messaging.notebook import (\n     CreateCell,\n     DeleteCell,\n@@ -46,7 +51,7 @@ from marimo._session.notebook.file_manager import app_config\n from marimo._types.ids import CellId_t\n \n if TYPE_CHECKING:\n-    from collections.abc import Callable, Iterable\n+    from collections.abc import Callable, Iterable, Mapping\n \n     from marimo._core.document import Document\n     from marimo._messaging.notebook import NotebookDocument\n@@ -143,6 +148,45 @@ def to_notebook_cell(cell: DocumentCell) -> NotebookCell:\n     )\n \n \n+def compute_host_compatible_etag(\n+    notebook_doc: NotebookDocument,\n+    app_config: Mapping[str, Any] | None = None,\n+) -> protocol.Etag:\n+    \"\"\"Compute the Host `Document` revision etag for a `NotebookDocument`.\"\"\"\n+    host_cells = sources(notebook_doc.cells)\n+    cfg: dict[str, Any] = (\n+        {}\n+        if app_config is None\n+        else (app_config if isinstance(app_config, dict) else dict(app_config))\n+    )\n+    return document_etag(\n+        order_etag([cell.id for cell in host_cells]),\n+        app_config_etag(cfg),\n+        [cell.etag for cell in host_cells],\n+    )\n+\n+\n+def documents_semantically_equal(\n+    notebook_doc: NotebookDocument,\n+    host_doc: Document,\n+) -> bool:\n+    \"\"\"Return True iff `notebook_doc` matches `host_doc`'s state and etag.\"\"\"\n+    host_cells = sources(notebook_doc.cells)\n+    if host_cells != list(host_doc):\n+        return False\n+    cfg: dict[str, Any] = (\n+        host_doc.app_config\n+        if isinstance(host_doc.app_config, dict)\n+        else dict(host_doc.app_config)\n+    )\n+    computed_etag = document_etag(\n+        order_etag([cell.id for cell in host_cells]),\n+        app_config_etag(cfg),\n+        [cell.etag for cell in host_cells],\n+    )\n+    return computed_etag == host_doc.etag\n+\n+\n def apply_to_session(\n     session: Session,\n     document: Document,\ndiff --git a/tests/_server/host/test_host_document.py b/tests/_server/host/test_host_document.py\nindex a1aef7d..16085dc 100644\n--- a/tests/_server/host/test_host_document.py\n+++ b/tests/_server/host/test_host_document.py\n@@ -22,8 +22,11 @@ from marimo._server.app_defaults import AppDefaults\n from marimo._server.host.document import (\n     apply_to_document,\n     apply_to_session,\n+    compute_host_compatible_etag,\n+    documents_semantically_equal,\n     from_file,\n     from_file_manager,\n+    sources,\n )\n from marimo._session.notebook import AppFileManager\n from marimo._types.ids import CellId_t\n@@ -237,3 +240,126 @@ def test_an_edit_looks_up_no_cell_by_scanning_the_document(\n \n     assert transaction is not None\n     assert transaction.changes == (SetCode(cell_id=ids[-1], code=\"x = 2\"),)\n+\n+\n+def test_compute_host_compatible_etag_matches_host_document() -> None:\n+    notebook_doc = NotebookDocument(\n+        [\n+            NotebookCell(\n+                CellId_t(\"a\"),\n+                \"x = 1\\r\\ny = 2\\r\",\n+                \"_\",\n+                CellConfig(hide_code=True),\n+            ),\n+            NotebookCell(\n+                CellId_t(\"b\"),\n+                \"z = x + y\",\n+                \"compute\",\n+                CellConfig(column=1, disabled=True, expand_output=True),\n+            ),\n+        ]\n+    )\n+    app_config = {\"width\": \"medium\", \"title\": \"Demo\"}\n+    host_doc = Document(\n+        [\n+            DocumentCell(\n+                protocol.CellId(\"a\"),\n+                \"x = 1\\ny = 2\\n\",\n+                \"_\",\n+                protocol.CellConfig(\n+                    column=None,\n+                    disabled=False,\n+                    hide_code=True,\n+                    expand_output=False,\n+                ),\n+            ),\n+            DocumentCell(\n+                protocol.CellId(\"b\"),\n+                \"z = x + y\",\n+                \"compute\",\n+                protocol.CellConfig(\n+                    column=1,\n+                    disabled=True,\n+                    hide_code=False,\n+                    expand_output=True,\n+                ),\n+            ),\n+        ],\n+        {\"title\": \"Demo\", \"width\": \"medium\"},\n+    )\n+\n+    assert compute_host_compatible_etag(notebook_doc, app_config) == host_doc.etag\n+    assert notebook_doc.host_etag(app_config) == host_doc.etag\n+    assert documents_semantically_equal(notebook_doc, host_doc)\n+\n+    # Default app_config is {}\n+    empty_cfg_host_doc = Document(sources(notebook_doc.cells), {})\n+    assert compute_host_compatible_etag(notebook_doc) == empty_cfg_host_doc.etag\n+    assert notebook_doc.host_etag() == empty_cfg_host_doc.etag\n+    assert compute_host_compatible_etag(notebook_doc) != host_doc.etag\n+\n+\n+def test_host_etag_and_semantic_equality_detect_differences() -> None:\n+    base_cells = [\n+        Not",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 3.77,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.43s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.42s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 0.43s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 18,
+    "tool_calls_total": 25,
+    "tool_calls_by_name": {
+      "read_file": 13,
+      "run_command": 8,
+      "edit_file": 3,
+      "manage_task": 1
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=18 ec=2: Command exited with code 2. | Command output: | grep: marimo/_core/protocol.py: No such file or directory",
+      "step=40 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/marimo-team__marimo/.venv/bin/ruff: No such file or directory"
+    ],
+    "unique_files_read": 12,
+    "files_read_list": [
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_server/host/document.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_messaging/notebook/document.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/dual_document_models.md",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/notebook_to_host_etag_bridge.md",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/marimo_encodable_discipline.md",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_core/document.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/tests/_server/host/test_host_document.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/tests/_messaging/notebook/test_document.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/tests/_core/test_notebook_document.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/tests/_lint/test_host_protocol_documents.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_server/host/__init__.py",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/tests/_messaging/notebook/test_document.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_server/host/document.py": 1,
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/marimo/_messaging/notebook/document.py": 1,
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/tests/_server/host/test_host_document.py": 1
+    },
+    "repeated_file_edits": {},
+    "edit_backtrack_count": 0,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/dual_document_models.md",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/marimo_encodable_discipline.md",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/notebook_to_host_etag_bridge.md",
+      "/mnt/exp/worktrees/C3_multi_view_M13_marimo_dual_document_sync_etag/.repolattice/docs/root.md"
+    ],
+    "transcript_input_tokens": 67293,
+    "transcript_cache_read_tokens": 564293,
+    "transcript_output_tokens": 10631,
+    "thinking_trace": [
+      "[Turn 5] Target implementation involves cross-model revision and etag helpers bridging notebook documents and host documents. Initial analysis of the specified module reveals a missing mechanism to compute host-compatible etags directly from notebook structures. Proceeding to map out the function signatures and required conversions to match host protocol expectations",
+      "[Turn 7] `CellConfig` utilizes `msgspec.Struct(frozen=True)` to leverage native value equality. Attention shifts to implementing `NotebookDocument.host_etag` per the specified requirements, pending a review of the exact method signature and return format expected in the messaging layer.",
+      "[Turn 9] Runtime type evaluates as a string since `Etag` inherits from `str`, meaning statically typed subtypes remain fully compatible at execution. Document revision hashing delegates directly to the host protocol helper, returning the computed etag value as expected by the interface.",
+      "[Turn 10] Absence of explicit export declarations across both document modules requires manual inspection of internal structures. Tracing semantic equality and etag computation functions for edge cases like empty document states to ensure correct mapping between host and notebook representations.\n\nCell name mismatches between host and notebook structures produce diffe",
+      "[Turn 12] Initial focus on testing host document compatibility needs expansion. ETag generation logic requires comprehensive coverage across edge cases like key ordering and default configurations, yet line ending normalization between CRLF and LF demands explicit validation to prevent subtle mismatch failures.",
+      "[Turn 18] Contract definitions under the documentation directory require verification. Implementation matches the dual-document model specs, utilizing source cell iterations and etag computations correctly, but requires cross-referencing against the host messaging bridge specifications to confirm compliance."
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "condition": "B1_monolithic_agents_md",
+  "completed_utc": "2026-12-12T13:11:35Z",
+  "num_tasks": 14,
+  "core_passed": 14,
+  "invariant_passed": 14,
+  "full_passed": 14,
+  "flawed_artifacts": 0,
+  "avg_turns": 22.86,
+  "avg_tool_calls": 30.79,
+  "avg_failed_steps": 2.0,
+  "avg_backtracks": 0.5,
+  "avg_seconds": 269.93,
+  "avg_input_tokens": 89816.8,
+  "avg_output_tokens": 13701.2,
+  "avg_cache_read_tokens": 1220245.0,
+  "repolattice_doc_read_rate": 0.0
+}

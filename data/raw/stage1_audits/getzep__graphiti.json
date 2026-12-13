@@ -1,0 +1,104 @@
+{
+  "repo": "getzep/graphiti",
+  "head_commit": "d34b01a",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected Graphiti 0.x architecture: Graphiti(uri, user, password, llm_client=..., embedder=..., cross_encoder=...) defaulting to Neo4jDriver; active-record persistence methods directly on EntityNode/EpisodicNode/EntityEdge (e.g., node.save(driver), EntityNode.get_by_uuid(driver, uuid)); GraphProvider including Kuzu alongside Neo4j/FalkorDB/Neptune; LLMConfig.small_model and ModelSize.small controlling lightweight prompt model selection; separate per-entity search enums (EdgeSearchMethod, NodeReranker, etc.) with Graphiti.search() returning list[EntityEdge] and Graphiti.search_() returning SearchResults; and a single serial episode ingestion pipeline.",
+  "actual_architecture_summary": "At v1.0.0rc1 (d34b01a), Graphiti underwent a major architectural rewrite: Graphiti.__init__ requires a pre-built GraphDriver and takes llm_runtime: LLMRuntime (with LLMTransport/LLMModel/PromptRoutes/LLMPromptOverrides) instead of URI/password/llm_client; Node/Edge models (including new SagaNode, HasEpisodeEdge, NextEpisodeEdge) are pure data models while all DB persistence moved to 11 driver-owned *_ops interfaces and user-facing NodeNamespace/EdgeNamespace (graphiti.nodes, graphiti.edges); Kuzu was removed and Relate (relate-db) added; SearchConfig unified into SearchScope/SearchMethod/Reranker with Graphiti.search() returning SearchResults; and a new multi-phase concurrent ingestion subsystem (graphiti_core/ingestion/) with SQLite state store and ChangeSet/Delta conflict repair coexists alongside serial ingestion.",
+  "recommended_cpu_pytest_cmd": "GRAPHITI_TELEMETRY_ENABLED=false DISABLE_NEPTUNE=1 DISABLE_NEO4J=1 DISABLE_FALKORDB=1 uv run --extra dev pytest tests/ -m \"not integration\" --ignore=tests/test_graphiti_mock.py --ignore=tests/test_node_int.py --ignore=tests/test_edge_int.py --ignore=tests/driver/ --ignore=tests/cross_encoder/test_bge_reranker_client_int.py --ignore=tests/evals/ -q",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "graphiti_core/graphiti.py",
+        "graphiti_core/llm_client/llm_runtime.py",
+        "graphiti_core/graphiti_types.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory of Graphiti 0.x assumes Graphiti(uri, user, password, llm_client=OpenAIClient(...)) constructs Neo4jDriver internally and configures LLMs directly via an llm_client argument.",
+      "actual_code_truth": "Graphiti.__init__(self, graph_driver: GraphDriver, *, embedder=None, cross_encoder=None, ..., llm_runtime: LLMRuntime | None = None, concurrent_ingestion: ConcurrentIngestionConfig | None = None) requires a ready GraphDriver and accepts only llm_runtime (owning LLMTransport, LLMModel, PromptRoutes, LLMPromptOverrides, and ChatPromptLibrary). Graphiti.llm_client is now a read-only property returning self.llm_runtime.client.",
+      "candidate_task_sketch": "Add a prompt-group routing override or fallback policy in LLMRuntime / GraphitiClients.complete_prompt for a prompt group (e.g., summarize_sagas) and write offline pytest unit tests verifying Graphiti initialization with a mock GraphDriver and LLMRuntime routing."
+    },
+    {
+      "id": "F2",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "graphiti_core/llm_client/config.py",
+        "graphiti_core/llm_client/llm_runtime.py",
+        "graphiti_core/llm_client/openai_base_client.py",
+        "graphiti_core/utils/maintenance/edge_operations.py",
+        "graphiti_core/utils/maintenance/combined_extraction.py"
+      ],
+      "illusion_or_stale_assumption": "LLMConfig still accepts and documents small_model ('The specific LLM model to use for generating responses of simpler prompts'), OpenAIBaseClient._get_model_for_size branches on ModelSize.small, and callers in edge_operations.py and combined_extraction.py still pass model_size=ModelSize.small.",
+      "actual_code_truth": "LLMRuntime.complete() always passes model=model.id to client.generate_response(...). In OpenAIBaseClient._get_model_for_size(model_size, *, model=None), `if model is not None: return model` short-circuits before checking ModelSize.small, so LLMConfig.small_model and ModelSize.small are silently ignored on the LLMRuntime path (while GLiNER2Client still relies on model_size because it does not support per-prompt routing).",
+      "candidate_task_sketch": "Implement explicit PromptRoutes-based small-model routing or a configuration warning when LLMConfig.small_model is set on a transport used by LLMRuntime, with unit tests asserting that PromptRoutes controls model selection while legacy model_size hints do not override routed models."
+    },
+    {
+      "id": "F3",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "graphiti_core/nodes.py",
+        "graphiti_core/edges.py",
+        "graphiti_core/driver/driver.py",
+        "graphiti_core/namespaces/nodes.py",
+        "graphiti_core/namespaces/edges.py",
+        "graphiti_core/driver/operations/entity_edge_ops.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects active-record DB methods directly on Node/Edge models (e.g., await node.save(driver), await EntityNode.get_by_uuid(driver, uuid), await edge.save(driver)), GraphProvider.KUZU, and working Edge equality comparison.",
+      "actual_code_truth": "Node and Edge subclasses in nodes.py/edges.py are pure data models (retaining only embedding helpers). All persistence moved to 11 abstract *_ops properties on GraphDriver and user-facing graphiti.nodes / graphiti.edges namespaces. GraphProvider dropped KUZU and added RELATE. Additionally, Edge.__eq__ in graphiti_core/edges.py:66-69 checks `isinstance(other, Node)` instead of `isinstance(other, Edge)`, making edge1 == edge2 always return False.",
+      "candidate_task_sketch": "Fix Edge.__eq__ in graphiti_core/edges.py and add a deduplication/comparison helper in EntityEdgeNamespace that relies on Edge equality and reserved-key stripping, verified by offline unit tests using mock EntityEdgeOperations."
+    },
+    {
+      "id": "F4",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "graphiti_core/namespaces/routing.py",
+        "graphiti_core/namespaces/nodes.py",
+        "graphiti_core/namespaces/edges.py",
+        "graphiti_core/decorators.py",
+        "graphiti_core/graphiti.py"
+      ],
+      "illusion_or_stale_assumption": "Reading NodeNamespace/EdgeNamespace or Graphiti methods locally suggests normal async methods whose parameter names and child namespace attributes can be freely named or extended.",
+      "actual_code_truth": "For GraphProvider.FALKORDB, @route_grouped_namespace in namespaces/routing.py inspects inspect.signature for exact parameter names (group_id, group_ids, node, edge, nodes, edges, limit, tx), clones the driver per group, validates transaction graph ownership, and only rebinds child attributes listed in a hardcoded set ({'entity', 'episode', 'community', 'saga', 'episodic', 'has_episode', 'next_episode'}). Separately, @handle_multiple_group_ids in decorators.py injects a `driver` kwarg via signature binding and expects `self.clients.driver`.",
+      "candidate_task_sketch": "Add a new grouped query or batch operation to NodeNamespace/EdgeNamespace (or a new child namespace) and write offline pytest unit tests with a fake FalkorDB driver confirming per-group driver cloning, transaction graph-mismatch ValueError, and merged limit ordering."
+    },
+    {
+      "id": "F5",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "graphiti_core/search/search_config.py",
+        "graphiti_core/search/search_config_recipes.py",
+        "graphiti_core/graphiti.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects per-entity search enums (EdgeSearchMethod, NodeSearchMethod, EdgeReranker, NodeReranker, etc.), Graphiti.search() returning list[EntityEdge], and Graphiti.search_() returning SearchResults.",
+      "actual_code_truth": "search_config.py unified all methods and rerankers into SearchScope, SearchMethod, and Reranker validated against _SCOPE_SEARCH_SUPPORT on frozen extra='forbid' _LayerSearchConfig subclasses. Graphiti.search() is now the unified entry point requiring keyword-only non-empty group_ids, taking scope/search_methods/reranker, constructing SearchConfig via build_search_config(), and returning SearchResults.",
+      "candidate_task_sketch": "Extend build_search_config and _SCOPE_SEARCH_SUPPORT validation (e.g., stricter validation when combining incompatible rerankers/methods across multi-scope queries) and test via pure-CPU pytest cases against SearchConfig and Graphiti.search()."
+    },
+    {
+      "id": "F6",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "graphiti_core/graphiti.py",
+        "graphiti_core/ingestion/scheduler.py",
+        "graphiti_core/ingestion/phases.py",
+        "graphiti_core/ingestion/delta.py"
+      ],
+      "illusion_or_stale_assumption": "Graphiti.add_episode's docstring still states 'It's important that each episode is added sequentially and awaited before adding the next one', and local edits to the serial add_episode body in graphiti.py appear to cover all episode ingestion.",
+      "actual_code_truth": "When concurrent_ingestion is configured, Graphiti.add_episode delegates early to ConcurrentIngestor.add_episode in graphiti_core/ingestion/scheduler.py, which runs a separate multi-phase pipeline (admit -> analyze -> commit with ChangeSet/Delta digest conflict repair -> enrich) in ingestion/phases.py. Any ingestion rule added only to the serial branch in graphiti.py silently diverges under concurrent ingestion.",
+      "candidate_task_sketch": "Add a validation or episode-enrichment rule during ingestion and ensure parity between serial Graphiti.add_episode and concurrent ConcurrentIngestor.add_episode (phases.py), tested offline using SqliteStateStore and mocked LLM/driver."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "getzep/graphiti at v1.0.0rc1 exhibits massive memory drift from its widely-pretrained 0.x architecture (driver-owned *_ops + namespaces, LLMRuntime replacing llm_client/small_model, unified SearchConfig/SearchResults, Relate replacing Kuzu, and a new concurrent ingestion subsystem) alongside rich intra-repo traps (dead small_model plumbing, Edge.__eq__ bug, hardcoded FalkorDB signature/attribute routing, and dual serial/concurrent ingestion tracks). Furthermore, 1,344 pure-CPU offline unit tests pass reliably in ~60s with no Docker, GPU, or API keys required, making it an ideal benchmark candidate.",
+  "elapsed_seconds": 313.5,
+  "status": "ok",
+  "hallucination_potential_index": 5.686
+}

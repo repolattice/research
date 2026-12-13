@@ -1,0 +1,109 @@
+{
+  "repo": "vllm-project/vllm",
+  "head_commit": "5f121cf",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 8,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 6,
+  "prior_memory_summary": "Expected vLLM's V0+early-V1 layout: V0 packages (vllm/core/, vllm/worker/, vllm/executor/, vllm/attention/, vllm/spec_decode/) alongside vllm/v1/ with vllm/v1/worker/gpu_model_runner.py as the GPU model runner and vllm/v1/engine/processor.py for input processing; a Python-only FastAPI server rooted at vllm/entrypoints/openai/api_server.py, serving_chat.py, and serving_completion.py; separate vllm/reasoning/ and vllm/tool_parsers/ packages without a unified declarative parser engine; all model implementations under vllm/model_executor/models/; standard torch.cuda.* usage and mypy type-checking.",
+  "actual_architecture_summary": "V0 engine packages (core, worker, executor, attention, spec_decode) are completely removed and vllm/engine/{llm_engine,async_llm_engine}.py are 7-line alias shims to vllm/v1/engine/. Model Runner V1 (gpu_model_runner.py) is deleted in favor of modular Model Runner V2 under vllm/v1/worker/gpu/. A full Rust-native frontend workspace (rust/src/{server,chat,parser,text,tokenizer,llm,engine-core-client,cmd,...}) coexists with a refactored Python serving layer (vllm/entrypoints/launchers/ and chat_completion/ + completion/ subpackages; api_server.py is a deprecated shim). Output parsing spans a new declarative vllm/parser/ engine, legacy vllm/reasoning/ and vllm/tool_parsers/, and Rust's vllm-parser. Newer model families live in vllm/models/ while older ones remain in vllm/model_executor/models/, and two parallel KV-offload subsystems (vllm/v1/kv_offload/ and vllm/v1/simple_kv_offload/) coexist. Tooling pins torch==2.14.0, uses ty for type-checking, and bans torch.cuda.* via Ruff TID251 in favor of torch.accelerator.*.",
+  "recommended_cpu_pytest_cmd": ".venv/bin/pytest -q tests/v1/core/ tests/parser/ tests/config/ tests/entrypoints/unit_tests/",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "vllm/v1/worker/gpu_worker.py",
+        "vllm/v1/worker/gpu/model_runner.py",
+        "vllm/engine/llm_engine.py",
+        "vllm/engine/async_llm_engine.py",
+        "vllm/v1/engine/input_processor.py",
+        "vllm/compilation/counter.py",
+        "vllm/transformers_utils/configs/speculators/algos.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory (and lingering comments in vllm/compilation/counter.py and vllm/transformers_utils/configs/speculators/algos.py) points to vllm/v1/worker/gpu_model_runner.py, vllm/v1/engine/processor.py, and V0 engine/worker/core/attention modules.",
+      "actual_code_truth": "V0 modules and vllm/v1/worker/gpu_model_runner.py are completely deleted; GPUWorker exclusively imports Model Runner V2 from vllm/v1/worker/gpu/model_runner.py (decomposed into input_batch.py, block_table.py, states.py, async_utils.py, sample/). vllm/engine/{llm_engine,async_llm_engine}.py are 7-line alias shims to vllm.v1.engine.{llm_engine.LLMEngine,async_llm.AsyncLLM}, and input processing lives in vllm/v1/engine/input_processor.py.",
+      "candidate_task_sketch": "Add a per-request batch state / metadata propagation feature or bugfix across EngineCore input processing and GPUModelRunner (e.g., propagating a new field from input_processor -> scheduler -> worker/gpu/input_batch.py) with a CPU unit test on Scheduler/InputProcessor; a bare agent relying on memory will target deleted gpu_model_runner.py or processor.py paths."
+    },
+    {
+      "id": "F2",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "vllm/parser/AGENTS.md",
+        "vllm/parser/abstract_parser.py",
+        "vllm/parser/parser_manager.py",
+        "vllm/reasoning/AGENTS.md",
+        "vllm/reasoning/abs_reasoning_parsers.py",
+        "vllm/tool_parsers/abstract_tool_parser.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory and the presence of ~50 files each in vllm/reasoning/ and vllm/tool_parsers/ suggest implementing new model reasoning/tool parsers directly as ReasoningParser and ToolParser subclasses, or modifying ReasoningParser's base interface.",
+      "actual_code_truth": "The serving layer now consumes a unified Parser (vllm/parser/abstract_parser.py) backed by a declarative ParserEngine in vllm/parser/engine/. Legacy ReasoningParser and ToolParser interfaces are frozen for out-of-tree plugin compatibility; new models must implement a unified Parser in vllm/parser/<model>.py first and expose thin adapter subclasses in vllm/reasoning/ and vllm/tool_parsers/ (where the _engine_ filename suffix is inconsistently applied) while DelegatingParser wraps legacy pairs.",
+      "candidate_task_sketch": "Implement or fix a model's streaming reasoning + tool-call extraction (including special-token id matching via token_id_terminals) and test it via tests/parser/; a naive agent editing only vllm/reasoning/ or vllm/tool_parsers/ or adding methods to ReasoningParser violates the frozen legacy contract and breaks the unified Parser path."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "vllm/v1/structured_output/__init__.py",
+        "vllm/reasoning/AGENTS.md",
+        "vllm/reasoning/__init__.py",
+        "vllm/parser/abstract_parser.py"
+      ],
+      "illusion_or_stale_assumption": "Reading vllm/parser/ and the serving layer suggests that all reasoning parsing now flows through vllm/parser/Parser and that vllm/reasoning/ is merely a legacy CLI/plugin wrapper.",
+      "actual_code_truth": "StructuredOutputManager in vllm/v1/structured_output/__init__.py directly resolves and instantiates ReasoningParser classes from vllm/reasoning/ via ReasoningParserManager (request-scoped with reasoning_parser_kwargs) and calls is_reasoning_end / is_reasoning_end_streaming on the engine core every decode step to gate grammar bitmasking. The engine-core gate must operate incrementally on delta_ids (avoiding O(seq_len) rescanning) and agree exactly with frontend extraction on where reasoning ends.",
+      "candidate_task_sketch": "Fix a bug where structured output grammar masking activates too early or too late for a reasoning model (e.g., when chat_template_kwargs opens reasoning in the prompt or when a tool call follows reasoning), verified by a pure-CPU unit test exercising both StructuredOutputManager._get_reasoner / is_reasoning_end_streaming and vllm/parser extraction."
+    },
+    {
+      "id": "F4",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "vllm/entrypoints/openai/api_server.py",
+        "vllm/entrypoints/launchers/frontend_selection.py",
+        "vllm/entrypoints/cli/serve.py",
+        "vllm/entrypoints/openai/chat_completion/serving.py",
+        "rust/AGENTS.md",
+        "tests/AGENTS.md"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes vllm/entrypoints/openai/api_server.py, serving_chat.py, and serving_completion.py are the sole OpenAI HTTP server implementation.",
+      "actual_code_truth": "api_server.py is a deprecated re-export shim (scheduled for removal in v0.37.0) delegating to vllm/entrypoints/launchers/; chat/completion serving moved into vllm/entrypoints/openai/{chat_completion,completion}/serving.py; and vllm serve dynamically dispatches to an alternative Rust-native frontend (rust/src/{server,chat,parser,text,cmd}) that enforces strict rejection (HTTP 400 / startup error) of unimplemented fields rather than warning and ignoring. E2E tests in tests/entrypoints/e2e/ run against both frontends unless marked @pytest.mark.skip_rust_frontend.",
+      "candidate_task_sketch": "Add validation or a new parameter to /v1/chat/completions in Python's chat_completion/protocol.py & serving.py and add a unit test in tests/entrypoints/unit_tests/; an agent relying on memory will try to edit deprecated api_server.py or nonexistent serving_chat.py, or miss Rust frontend parity/skip-marker contracts."
+    },
+    {
+      "id": "F5",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "vllm/v1/kv_offload/AGENTS.md",
+        "vllm/v1/simple_kv_offload/manager.py",
+        "vllm/distributed/kv_transfer/kv_connector/v1/offloading_connector.py",
+        "vllm/distributed/kv_transfer/kv_connector/v1/simple_cpu_offload_connector.py"
+      ],
+      "illusion_or_stale_assumption": "Seeing vllm/v1/kv_offload/ suggests a single unified KV-offload subsystem, or assumes vllm/v1/kv_offload/ can import vLLM scheduler/config internals the way vllm/v1/simple_kv_offload/ does.",
+      "actual_code_truth": "Two completely separate KV-offload subsystems coexist with opposite architectural contracts: vllm/v1/kv_offload/ (used by OffloadingConnector) enforces strict self-containment with zero vLLM internals, whereas vllm/v1/simple_kv_offload/ (used by SimpleCPUOffloadConnector) directly imports VllmConfig, BlockPool, KVCacheCoordinator, and KV events.",
+      "candidate_task_sketch": "Fix a block-eviction or prefix-lookup edge case in KV offloading and write a pure-CPU unit test under tests/v1/kv_offload/ or tests/v1/simple_kv_offload/; an agent that conflates the two stacks or imports vLLM scheduler types into vllm/v1/kv_offload/ breaks the subsystem boundary."
+    },
+    {
+      "id": "F6",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "vllm/models/__init__.py",
+        "vllm/model_executor/models/registry.py",
+        "vllm/v1/core/sched/async_scheduler.py",
+        "pyproject.toml"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes all model definitions live as flat modules in vllm/model_executor/models/, that torch.cuda.* calls are standard across vllm/, and that scheduler output updates are synchronous.",
+      "actual_code_truth": "Newer model families (deepseek_v32, deepseek_v4, qwen3_5, qwen4_exp, kimi_k3, glm5next, etc.) live as multi-file packages under top-level vllm/models/ registered in vllm/model_executor/models/registry.py; pyproject.toml bans direct torch.cuda.* calls via Ruff TID251 outside narrow platform/allocator exemptions (requiring torch.accelerator.*); and AsyncScheduler (vllm/v1/core/sched/async_scheduler.py) maintains placeholder token accounting (num_output_placeholders, pending_structured_output_tokens, decode_stagger) that must stay consistent with structured-output and PP microbatching.",
+      "candidate_task_sketch": "Fix an AsyncScheduler placeholder-accounting bug with structured outputs or speculative decoding and add a pure-CPU regression test in tests/v1/core/test_async_scheduler.py; an agent unfamiliar with AsyncScheduler's placeholder invariants or TID251 rules can easily break async decode scheduling or lint checks."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "vllm-project/vllm has undergone massive post-pretraining architectural shifts (V0 deletion, Model Runner V2, Rust frontend, unified declarative parser engine, split vllm/models/ and dual KV-offload stacks) creating high memory-drift (8/10) and dense cross-directory traps (8/10). At the same time, its core scheduler, parser, config, KV-offload, and entrypoint unit-test suites (tests/v1/core/, tests/parser/, tests/config/, tests/entrypoints/unit_tests/) are explicitly designed to run fast and offline on pure CPU once the Python environment is provisioned.",
+  "elapsed_seconds": 103.3,
+  "status": "ok",
+  "hallucination_potential_index": 5.12
+}

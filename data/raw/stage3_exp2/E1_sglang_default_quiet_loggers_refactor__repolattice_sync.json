@@ -1,0 +1,19 @@
+{
+  "scenario_id": "E1_sglang_default_quiet_loggers_refactor",
+  "repo": "sgl-project/sglang",
+  "mode": "repolattice_sync",
+  "total_docs_in_repo": 7,
+  "turn_a_edited_docs": [
+    ".repolattice/docs/logging_and_launch_utils.md"
+  ],
+  "turn_a_updated_any_doc": true,
+  "turn_a_doc_blast_fraction": 0.1429,
+  "turn_a_seconds": 217.7,
+  "turn_b_seconds": 156.6,
+  "downstream_passed": true,
+  "pytest_stdout": ".                                                                        [100%]\n1 passed in 4.30s\n",
+  "pytest_stderr": "/exp/repos/sgl-project__sglang/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+  "updated_doc_snapshots": {
+    ".repolattice/docs/logging_and_launch_utils.md": "# Logging Utilities (`log_utils.py`)\n- `configure_logger(server_args, ...)` runs at process startup before `RuntimeContext` bags exist.\n- Both `suppress_noisy_warnings()` and `configure_logger()` quiet `DEFAULT_QUIETED_HTTP_LOGGERS` (`('httpx', 'httpcore', 'urllib3')`, exported in `__all__`) to `logging.WARNING`.\n"
+  }
+}

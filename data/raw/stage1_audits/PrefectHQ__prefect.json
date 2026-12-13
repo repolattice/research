@@ -1,0 +1,113 @@
+{
+  "repo": "PrefectHQ/prefect",
+  "head_commit": "d205e38",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 7,
+  "intra_repo_trap_score": 9,
+  "cpu_testability_score": 8,
+  "prior_memory_summary": "Expected Prefect 3.x monorepo with src/prefect/ containing @flow/@task decorators, flow_engine.py/task_engine.py replacing legacy engine.py, Typer-based CLI in src/prefect/cli/, Pendulum-based datetimes across SDK and server, LoopService subclasses for background server services (MarkLateRuns, Scheduler, etc.), SQLAlchemy 2.0 + FastAPI server, Pydantic v2 schemas, and prefect-client built from a subset of src/prefect/.",
+  "actual_architecture_summary": "Prefect 3.9.9.dev1 has evolved substantially beyond early 3.x: the CLI fully migrated from Typer to Cyclopts with custom token/flag normalization; periodic server services migrated from LoopService to pydocket (@perpetual_service + keyed docket.add tasks) while streaming/event services remain on a legacy Service ABC; datetimes run a dual-track Python <3.13 Pendulum (with deprecation wrappers) vs Python >=3.13 whenever compatibility layer; orjson was removed; pluggy-backed startup plugins, assets, bundles, and flow-run suspension observers were added; and V1 Vue + V2 React UIs are served simultaneously.",
+  "recommended_cpu_pytest_cmd": "uv run pytest tests/test_datetime.py tests/test_states.py tests/server/orchestration/ -q -m 'not service'",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "pyproject.toml",
+        "src/prefect/cli/_app.py",
+        "src/prefect/cli/__init__.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes Prefect's CLI is built on Typer/Click (PrefectTyper, typer.Option, native multi-character short flags like -jv/-cl, and Click exit-code handling).",
+      "actual_code_truth": "Typer has been completely removed from pyproject.toml and replaced with cyclopts>=4.8.0 in src/prefect/cli/_app.py. Because Cyclopts meta greedily parses all tokens and splits multi-char short flags, _app.py manually rewrites _TOP_LEVEL_SHORT_FLAGS (-p -> --profile), _MULTICHAR_SHORT_FLAGS (-jv -> --job-variable, -cl -> --concurrency-limit), and _normalize_command_names() for Cyclopts 5 exact-name matching, while setting exit_on_error=False to keep usage errors at exit code 1 instead of Cyclopts' default 2.",
+      "candidate_task_sketch": "Add a new subcommand option with a multi-character short alias and verify CLI dispatch and exit code 1 on invalid arguments; a bare agent assuming Typer will write incompatible typer.Option annotations or omit _MULTICHAR_SHORT_FLAGS rewriting."
+    },
+    {
+      "id": "F2",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "pyproject.toml",
+        "src/prefect/server/services/late_runs.py",
+        "src/prefect/server/services/base.py",
+        "src/prefect/server/services/perpetual_services.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects periodic server background services (MarkLateRuns, Scheduler, PauseExpirations) to subclass LoopService with a run_once() loop registered in Service.all_services().",
+      "actual_code_truth": "LoopService is gone and background services are split across two tracks: periodic orchestration monitors (e.g., monitor_late_runs in late_runs.py) now use pydocket with @perpetual_service(...), Perpetual(automatic=True, ...), and keyed docket.add(..., key='service:entity_id') worker tasks, whereas streaming/buffered services (task_run_recorder, event_persister, triggers, actions, stream, logs_stream) still subclass Service in base.py::_known_service_modules(). Omitting automatic=True breaks Redis-disruption rescheduling and omitting key= causes duplicate state transitions.",
+      "candidate_task_sketch": "Implement a new periodic server monitor task or extend monitor_late_runs to enqueue a follow-up action, with unit tests asserting Perpetual(automatic=True, ...) and per-entity docket.add(..., key=...) deduplication; a bare agent will attempt to subclass LoopService or omit automatic=True/key=."
+    },
+    {
+      "id": "F3",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "src/prefect/types/_datetime.py",
+        "src/prefect/types/_datetime_deprecations.py",
+        "pyproject.toml",
+        "client/pyproject.toml"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes Pendulum is used everywhere (pendulum.now(), DateTime.now()), or assumes whenever can be imported unconditionally at module top level with direct .py_datetime()/from_py_datetime() calls.",
+      "actual_code_truth": "types/_datetime.py runs a version-split implementation: Python <3.13 uses Pendulum wrapped with deprecation warnings (internal callers must route through _pendulum_call(), as pytest's filterwarnings silently hides direct calls), while Python >=3.13 uses whenever via feature-detected helpers (_whenever_to_stdlib, _whenever_zdt_from_py, _whenever_pdt_from_py) to bridge whenever 0.10/0.11 API changes. Moreover, client/pyproject.toml gates whenever behind python_version>='3.13' while root pyproject.toml installs it unconditionally, so unconditional whenever imports in client-shipped modules break prefect-client on Python 3.11/3.12.",
+      "candidate_task_sketch": "Add a timezone-aware datetime conversion helper shared between client schemas and server schedule logic, tested against tests/test_datetime.py deprecation guards and mocked 3.12/3.13 environments; a bare agent calling pendulum.now() or importing whenever unconditionally will break prefect-client or 0.10/0.11 compatibility."
+    },
+    {
+      "id": "F4",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "src/prefect/results.py",
+        "src/prefect/states.py",
+        "src/prefect/flow_engine.py",
+        "src/prefect/task_engine.py"
+      ],
+      "illusion_or_stale_assumption": "Reading states.py or results.py locally makes should_persist_result() look like the authoritative flag for engine initialization and suggests writing a ResultRecord to storage is enough for to_state_create() to retain its metadata.",
+      "actual_code_truth": "Engine setup in flow_engine.py and task_engine.py must call _get_default_persist_result()/_aget_default_persist_result() (not should_persist_result()) so a server-configured default result storage block auto-enables persistence. Separately, ResultStore must invoke result_record.mark_persisted() after every sync/async write because states.py::to_state_create() falls back to state.data.is_persisted when should_persist_result() is False after run context teardown; omitting mark_persisted() silently drops ResultRecordMetadata.",
+      "candidate_task_sketch": "Add a new async/sync result-writing helper in results.py or adjust engine result-persistence setup, with a unit test verifying to_state_create() preserves persisted metadata after context teardown when a server-default storage block is configured."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "src/prefect/server/orchestration/core_policy.py",
+        "src/prefect/server/models/flow_runs.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory and call-site naming suggest force=True on set_flow_run_state bypasses all orchestration rules, and that preserving a state_details field only requires a transform in CoreFlowPolicy.",
+      "actual_code_truth": "force=True routes through MinimalFlowPolicy rather than skipping orchestration entirely. MinimalFlowPolicy still enforces PreventResultDataLoss (rejecting COMPLETED->COMPLETED transitions that would drop persisted result metadata) and PreserveDeploymentConcurrencyLeaseId (a FlowRunUniversalTransform compensating for Pydantic v2 treating explicit null JSON fields from workers as None). Any new state_details field that workers may omit must be preserved in both CoreFlowPolicy and MinimalFlowPolicy.",
+      "candidate_task_sketch": "Introduce a new state_details tracking field that must survive partial worker updates and forced state transitions, with orchestration tests covering both CoreFlowPolicy and MinimalFlowPolicy; a bare agent only updating CoreFlowPolicy will lose the field on force=True transitions."
+    },
+    {
+      "id": "F6",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "src/prefect/server/schemas/actions.py",
+        "src/prefect/client/schemas/actions.py",
+        "src/prefect/_internal/engine.py",
+        "src/prefect/runner/_workspace_runtime_bootstrap.py",
+        "src/prefect/flow_engine.py"
+      ],
+      "illusion_or_stale_assumption": "Modifying schedule validation in server/schemas/actions.py or flow state hook binding in _internal/engine.py appears self-contained within a single module.",
+      "actual_code_truth": "server/schemas/actions.py defines field-level Annotated validators SizedParameters and NormalizedSchedule (intentionally on the field, not on RRuleSchedule itself, so DB reads of legacy rows do not fail or re-phase), and client/schemas/actions.py mirrors NormalizedSchedule with only DTSTART normalization. Likewise, _internal/engine.py::resolve_flow_hook_arguments (used by both sync/async paths in flow_engine.py and runner/_hook_runner.py) has an intentional standalone copy in runner/_workspace_runtime_bootstrap.py for older-Prefect compatibility that must be kept in lockstep.",
+      "candidate_task_sketch": "Extend flow state hook signature resolution (e.g., adding an optional parameter alias) with tests covering flow_engine.py, _hook_runner.py, and _workspace_runtime_bootstrap.py; a bare agent editing only _internal/engine.py will silently desynchronize the bootstrap copy."
+    },
+    {
+      "id": "F7",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "src/prefect/plugins.py",
+        "pyproject.toml",
+        "client/pyproject.toml"
+      ],
+      "illusion_or_stale_assumption": "Seeing pluggy>=1.6.0 in root pyproject.toml and the repo's general rule against deferred imports suggests importing pluggy eagerly at the top of src/prefect/plugins.py.",
+      "actual_code_truth": "prefect-client is built from the same src/prefect/ tree using client/pyproject.toml, which excludes pluggy, cyclopts, pydocket, redis, sqlalchemy, and semver. src/prefect/plugins.py therefore lazy-loads all pluggy-backed symbols via __getattr__ (_LAZY_HOOK_ATTRS) so importing load_prefect_collections works in prefect-client without pluggy installed.",
+      "candidate_task_sketch": "Add a new plugin hook helper to src/prefect/plugins.py with a unit test that masks pluggy in sys.modules and verifies load_prefect_collections still imports without ImportError."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "PrefectHQ/prefect (at 3.9.9.dev1) exhibits major post-3.0 architectural drift from pretraining memory (Typer->Cyclopts, LoopService->pydocket, Pendulum->whenever, orjson removal) combined with dense, high-consequence cross-directory invariants (prefect-client packaging subset, sync/async engine lockstep, MinimalFlowPolicy vs CoreFlowPolicy, and result-persistence contracts). Its large pure-Python pytest suite runs offline on CPU via SQLite and respx once dependencies are installed, making it an ideal benchmark repository for testing deep codebase grounding over pretraining priors.",
+  "elapsed_seconds": 108.9,
+  "status": "ok",
+  "hallucination_potential_index": 5.688
+}

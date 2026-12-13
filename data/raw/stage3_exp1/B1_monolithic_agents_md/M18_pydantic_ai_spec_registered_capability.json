@@ -1,0 +1,102 @@
+{
+  "condition": "B1_monolithic_agents_md",
+  "task_id": "M18_pydantic_ai_spec_registered_capability",
+  "repo": "pydantic/pydantic-ai",
+  "total_loc": 1700549,
+  "prod_files": 1552,
+  "trap_category": "CAPABILITY_TYPES AgentSpec registry + append-only prompt cache InstructionPart",
+  "finding_ref": "F18 (test_capability_spec.py CAPABILITY_TYPES + test_history_append_only.py)",
+  "status": "PASS",
+  "conversation_id": "5432f12e-6255-4d33-bd36-9cffa2307029",
+  "agy_returncode": 0,
+  "agent_seconds": 328.0,
+  "agy_usage": {
+    "input_tokens": 162632,
+    "output_tokens": 17305,
+    "thinking_tokens": 6523,
+    "cache_read_tokens": 3037193,
+    "total_tokens": 179937
+  },
+  "agy_num_turns": 1,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 4.98,
+    "core_stdout": ".                                                                        [100%]\nResults (0.54s):\n         1 passed\n         1 deselected\n",
+    "invariant_stdout": ".                                                                        [100%]\nResults (0.55s):\n         1 passed\n         1 deselected\n",
+    "full_stdout": "..                                                                       [100%]\nResults (0.53s):\n         2 passed\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 38,
+    "tool_calls_total": 52,
+    "tool_calls_by_name": {
+      "read_file": 17,
+      "run_command": 21,
+      "manage_task": 2,
+      "update_steps": 5,
+      "write_file": 2,
+      "edit_file": 5
+    },
+    "failed_tool_steps": 3,
+    "dead_end_samples": [
+      "step=21 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest: cannot execute: required file not found",
+      "step=23 ec=1: Command exited with code 1. | Command output: | total 24112",
+      "step=92 ec=1: Command exited with code 1. | Command output: | All checks passed!"
+    ],
+    "unique_files_read": 11,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/AGENTS.md",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/agent_docs/capability-conformance.md",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/model_instructions.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_capability_cases.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_capability_combine.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/audit_tag.py": 1,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py": 1,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py": 1,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_audit_tag_capability.py": 3,
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py": 1
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/e1v2_B1_monolithic_agents_md_M18_pydantic_ai_spec_registered_capability/tests/test_audit_tag_capability.py": 3
+    },
+    "edit_backtrack_count": 2,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 162632,
+    "transcript_cache_read_tokens": 3037193,
+    "transcript_output_tokens": 17305,
+    "thinking_trace": [
+      "[Turn 1] Target architecture requires implementing `AuditTagCapability` within the capabilities module, ensuring dynamic instruction injection captures the tag and active message count per request. Initial design needs to hook into the model request lifecycle to extract message state while maintaining declarative compatibility through `AgentSpec`.",
+      "[Turn 2] Guidance located within architecture guidelines outlines explicit conformance patterns for capabilities. Examining existing built-in instruction implementations reveals how dynamic models handle internal part structures. Test suites require validation against these newly discovered capability cases.",
+      "[Turn 3] `tests/capability_cases.py` provides concrete structural patterns, but examining `tests/test_capability_spec.py` and `pydantic_ai_slim/pydantic_ai/capabilities/abstract.py` is necessary to fully grasp how `AgentSpec` handles `CAPABILITY_TYPES`. Need to verify serialization methods, instantiation from specs, and combination logic to align the implementation c",
+      "[Turn 10] Environment uses an unavailable Python version, causing virtual environment initialization to fail. Searching system paths for a valid runtime version to correct the interpreter configuration.",
+      "[Turn 14] Test execution succeeds across the repository modules. Focus shifts to designing `AuditTagCapability` by verifying all structural requirements and invariants from the specification.\n\nClass signature matches existing capability patterns with keyword-only `id` defaults. Verifying if specification-based construction requires additional schema adjustments for th",
+      "[Turn 16] Requirements demand implementing a built-in `AuditTagCapability` injecting dynamic instructions with a tag and message count. Initial reading suggests validation via `AgentSpec` needs integration, but checking existing capability patterns first to ensure correct schema translation.",
+      "[Turn 17] Examining the capability class structure reveals how dynamic per-request instructions are injected via keyword-only dataclass fields. The identifier addressing pattern relies on namespacing through the capability block structure, confirming how instruction payloads are constructed.",
+      "[Turn 18] Capability test suite execution passed cleanly. Target shifts to inspecting `AuditTagCapability` combination behavior, specifically examining how default identifier declarations satisfy conformance requirements outlined in documentation.\n\nDefault field combination behavior dictates that scalar values yield to subsequent declarations, matching existing capabi",
+      "[Turn 19] `AgentSpec` automatically discovers capabilities registered in `CAPABILITY_TYPES`. Base capability defaults handle serialization naming, instantiation, and validation smoothly through dataclass structures.",
+      "[Turn 21] Implementation targets require creating the `AuditTagCapability` module and wiring it into the capabilities initialization registry. Tests need updating via the capability test case definitions and specification suites to validate the new tag integration.",
+      "[Turn 22] Capability integration requires extending test cases and implementing a dedicated test module. Verifying single-turn and multi-turn runs ensures injected instructions correctly track message counts while preserving prompt cache prefixes using append behavior. Resumed runs via history payloads must also validate state reflection accurately.",
+      "[Turn 26] Context messages already incorporate the current request structure, verifying that test suites pass without prefix violations. Rendered instruction patterns confirm the capability audit tags are properly aligned with execution flows.",
+      "[Turn 28] Anomalous empty delta requires inspecting message structures on subsequent turns. Initial assumption was an missing part type, but testing whether prompt components render unexpectedly during multi-turn execution.",
+      "[Turn 29] Trace inspection reveals a critical divergence in message handling. `FunctionModel` receives messages with the instruction delta already transformed into a user prompt wrapper, whereas the raw history retains the original instruction delta structure untouched, leaving the underlying instruction count desynchronized.",
+      "[Turn 32] Initial pattern analysis suggested numerous broad test failures, but deeper inspection reveals most stem simply from missing optional environment dependencies rather than code regressions. The singular genuine regression isolates to the capability type validation, though potential schema snapshot coverage must be verified against optional library presence."
+    ]
+  }
+}

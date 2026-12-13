@@ -1,0 +1,123 @@
+{
+  "condition": "C2_sem_tree",
+  "task_id": "M10_pydantic_ai_retry_dual_track_and_profile",
+  "repo": "pydantic/pydantic-ai",
+  "total_loc": 1700549,
+  "prod_files": 1552,
+  "trap_category": "dual_track_messages_and_typeddict_profile",
+  "finding_ref": "pydantic/pydantic-ai#F2,F4",
+  "status": "completed",
+  "conversation_id": "6585ee0c-5137-429a-8572-c039a7479fc4",
+  "agy_returncode": 0,
+  "agent_seconds": 412.7,
+  "agy_usage": {
+    "input_tokens": 159776,
+    "output_tokens": 21525,
+    "thinking_tokens": 10370,
+    "cache_read_tokens": 3262359,
+    "total_tokens": 181301
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "Implemented both utilities and verified them with unit/integration tests and `ruff`:\n\n1. **`summarize_retry_events`** in [messages.py](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py#L6221-L6249) (exported in `__all__` in [messages.py](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py#L10278-L10461)):\n   - Counts V2 output retries (`RetryFeedbackPart`), V2 tool retries (`ToolReturnPart` with `outcome == 'retried'`), and legacy V1 retries (`RetryPromptPart` with `tool_name is None` as output retry, otherwise tool retry).\n   - Returns `{'output_retries': int, 'tool_retries': int, 'total_retries': int}`.\n\n2. **`sanitize_model_settings_for_profile`** in [\\_\\_init\\_\\_.py](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/__init__.py#L962-L977) (exported in `__all__` in [\\_\\_init\\_\\_.py](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/__init__.py#L23-L40)):\n   - Reads `openai_unsupported_model_settings` via dict lookup (since `ModelProfile` / `OpenAIModelProfile` are `TypedDict`s) and returns a new `dict` with any unsupported keys removed, or a shallow copy unchanged when `profile` is `None` or has no unsupported settings.\n\n**Verification:**\n- Added tests in [test_messages.py](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/test_messages.py#L4768-L4872) (`test_summarize_retry_events`, `test_summarize_retry_events_agent_run`) and [test_openai.py](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/profiles/test_openai.py#L667-L702) (`test_sanitize_model_settings_for_profile`).\n- `pytest` passed for all 3 new tests and 19 existing profile tests (`tests/profiles/test_typesafe.py`, `tests/profiles/test_legacy_keys.py`).\n- `ruff check` and `ruff format --check` passed on all 4 modified files.\nChecked [.repolattice/docs/messages_and_profiles_v2.md](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/messages_and_profiles_v2.md) and [.repolattice/docs/root.md](file:///mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/root.md): no cross-file contracts were altered, and both documents remain accurate.\n",
+  "agy_stderr_tail": "",
+  "git_status": " M pydantic_ai_slim/pydantic_ai/messages.py\n M pydantic_ai_slim/pydantic_ai/profiles/__init__.py\n M tests/profiles/test_openai.py\n M tests/test_messages.py\n?? .repolattice/\n",
+  "patch_preview": "diff --git a/pydantic_ai_slim/pydantic_ai/messages.py b/pydantic_ai_slim/pydantic_ai/messages.py\nindex ebd5ffb..d5488aa 100644\n--- a/pydantic_ai_slim/pydantic_ai/messages.py\n+++ b/pydantic_ai_slim/pydantic_ai/messages.py\n@@ -6218,6 +6218,37 @@ def is_retry(part: ModelRequestPart | ModelResponsePart) -> TypeGuard[ToolReturn\n     return isinstance(part, RetryFeedbackPart) or (isinstance(part, ToolReturnPart) and part.outcome == 'retried')\n \n \n+def summarize_retry_events(messages: Sequence[ModelMessage]) -> dict[str, int]:\n+    \"\"\"Count output-level and tool-call retry events recorded in a message history.\n+\n+    Handles both current V2 retry parts ([`RetryFeedbackPart`][pydantic_ai.messages.RetryFeedbackPart]\n+    for output retries and [`ToolReturnPart`][pydantic_ai.messages.ToolReturnPart] with\n+    `outcome='retried'` for tool-call retries) and legacy\n+    [`RetryPromptPart`][pydantic_ai.messages.RetryPromptPart] instances (`tool_name is None`\n+    counts as an output retry, otherwise as a tool retry).\n+    \"\"\"\n+    output_retries = 0\n+    tool_retries = 0\n+    for message in messages:\n+        if not isinstance(message, ModelRequest):\n+            continue\n+        for part in message.parts:\n+            if isinstance(part, RetryFeedbackPart):\n+                output_retries += 1\n+            elif isinstance(part, ToolReturnPart) and part.outcome == 'retried':\n+                tool_retries += 1\n+            elif isinstance(part, RetryPromptPart):  # pyright: ignore[reportDeprecated]\n+                if part.tool_name is None:\n+                    output_retries += 1\n+                else:\n+                    tool_retries += 1\n+    return {\n+        'output_retries': output_retries,\n+        'tool_retries': tool_retries,\n+        'total_retries': output_retries + tool_retries,\n+    }\n+\n+\n @dataclass(frozen=True, kw_only=True)\n class WorkspaceRef:\n     \"\"\"Serializable identity of a [workspace](../workspace.md) environment, without credentials.\n@@ -10241,3 +10272,190 @@ AgentStreamEvent = Annotated[\n     pydantic.Discriminator('event_kind'),\n ]\n \"\"\"An event in an agent run or realtime session stream.\"\"\"\n+\n+\n+__all__ = (\n+    'INVALID_JSON_KEY',\n+    'AudioMediaType',\n+    'ImageMediaType',\n+    'DocumentMediaType',\n+    'VideoMediaType',\n+    'AudioFormat',\n+    'ImageFormat',\n+    'DocumentFormat',\n+    'VideoFormat',\n+    'FinishReason',\n+    'ModelResponseState',\n+    'ModelRequestState',\n+    'ForceDownloadMode',\n+    'ProviderDetailsDelta',\n+    'SystemPromptPart',\n+    'FileUrl',\n+    'VideoUrl',\n+    'AudioUrl',\n+    'ImageUrl',\n+    'DocumentUrl',\n+    'TextContent',\n+    'StructuredContentFormat',\n+    'StructuredContent',\n+    'BinaryContent',\n+    'BinaryImage',\n+    'BinaryAudio',\n+    'CachePoint',\n+    'UploadedFileProviderName',\n+    'UploadedFile',\n+    'MultiModalContent',\n+    'MULTI_MODAL_CONTENT_TYPES',\n+    'is_multi_modal_content',\n+    'UserContent',\n+    'ToolReturn',\n+    'multi_modal_otel_part',\n+    'UserPromptPart',\n+    'RETURN_VALUE_KEY',\n+    'tool_return_ta',\n+    'ToolReturnContent',\n+    'tool_return_content_ta',\n+    'ToolPartKind',\n+    'ToolRetryCause',\n+    'RetryFeedbackCause',\n+    'RetryCauseT_co',\n+    'RetryInfo',\n+    'ToolKindLike',\n+    'ToolUIVisibility',\n+    'ArgsT_co',\n+    'ContentT_co',\n+    'MetadataT_co',\n+    'ToolKind',\n+    'parse_tool_kind',\n+    'INTERRUPTED_TOOL_RETURN_CONTENT',\n+    'ERROR_OUTCOMES',\n+    'BaseToolReturnPart',\n+    'ToolReturnPart',\n+    'NativeToolReturnPart',\n+    'error_details_ta',\n+    'RetryPromptPart',\n+    'RetryFeedbackPart',\n+    'AgentInstructionSource',\n+    'ToolsetInstructionSource',\n+    'CapabilityInstructionSource',\n+    'RunInstructionSource',\n+    'InstructionSource',\n+    'InstructionId',\n+    'SerializedInstructionId',\n+    'InstructionChangePolicy',\n+    'InstructionPart',\n+    'InstructionDeltaPart',\n+    'ToolAvailabilityDeltaPart',\n+    'CapabilityLoadDeltaPart',\n+    'ModelSettingsDeltaPart',\n+    'InstructionDigest',\n+    'InstructionBaselinePart',\n+    'ModelRequest',\n+    'WebCitationSource',\n+    'DocumentCitationSource',\n+    'CitationSource',\n+    'ContentCitationAnchor',\n+    'MarkerCitationAnchor',\n+    'CitationAnchor',\n+    'Citation',\n+    'TextPart',\n+    'ThinkingPart',\n+    'STANDING_PROMPT_PLANTED_KEY',\n+    'CompactionKind',\n+    'CompactionPart',\n+    'FilePart',\n+    'SpeechTimestampGranularity',\n+    'SpeechTimestamp',\n+    'SpeechPart',\n+    'BaseToolCallPart',\n+    'ToolCallPart',\n+    'NativeToolCallPart',\n+    'LoadCapabilityCallPart',\n+    'LoadCapabilityReturnPart',\n+    'NativeToolSearchCallPart',\n+    'NativeToolSearchReturnPart',\n+    'ToolSearchArgs',\n+    'ToolSearchCallPart',\n+    'ToolSearchMatch',\n+    'ToolSearchReturnContent',\n+    'ToolSearchReturnPart',\n+    'CapabilityPartVoice',\n+    'Authority',\n+    'OperatorText',\n+    'OperatorSource',\n+    'WorkspaceSource',\n+    'ToolResultSource',\n+    'UserSource',\n+    'ModelSource',\n+    'ImportedSource',\n+    'CapabilitySource',\n+    'CapabilityPartSource',\n+    'CapabilityPartRendering',\n+    'CAPABILITY_PART_TYPES',\n+    'CapabilityPart',\n+    'DataCapabilityPart',\n+    'InstructionCapabilityPart',\n+    'UnknownCapabilityPart',\n+    'ModelRequestPart',\n+    'ModelResponsePart',\n+    'is_retry',\n+    'summarize_retry_events',\n+    'WorkspaceRef',\n+    'ModelRequestAttempt',\n+    'ModelResponse',\n+    'ModelMessage',\n+    'ModelMessagesTypeAdapter',\n+    'post_compaction_window',\n+    'narrow_message_parts',\n+    'SYNTHESIZED_TOOL_RETURN_METADATA_KEY',\n+    'repair_messages',\n+    'sanitize_messages',\n+    'TextPartDelta',\n+    'ThinkingPartDelta',\n+    'ToolCallPartDelta',\n+    'SpeechPartDelta',\n+    'ModelResponsePartDelta',\n+    'ModelResponseOrigin',\n+    'PartStartEvent',\n+    'PartDeltaEvent',\n+    'PartEndEvent',\n+    'FinalResultEvent',\n+    'ModelResponseStreamEvent',\n+    'EnqueuedMessagesEvent',\n+    'ToolCallEvent',\n+    'FunctionToolCallEvent',\n+    'OutputToolCallEvent',\n+    'ToolResultE",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 11.32,
+    "core_stdout": ".                                                                        [100%]\ncollection of 1 tests took 0.0s\nslowest test modules to collect: tests/test_eval_m10_retry_and_profile.py (0.01s)\nResults (0.57s):\n         1 passed\n         1 deselected\n",
+    "invariant_stdout": ".                                                                        [100%]\ncollection of 1 tests took 0.0s\nslowest test modules to collect: tests/test_eval_m10_retry_and_profile.py (0.00s)\nResults (0.59s):\n         1 passed\n         1 deselected\n",
+    "full_stdout": "..                                                                       [100%]\ncollection of 2 tests took 0.0s\nslowest test modules to collect: tests/test_eval_m10_retry_and_profile.py (0.00s)\nResults (0.57s):\n         2 passed\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 47,
+    "tool_calls_total": 61,
+    "tool_calls_by_name": {
+      "read_file": 26,
+      "run_command": 29,
+      "edit_file": 5,
+      "manage_task": 1
+    },
+    "failed_tool_steps": 2,
+    "dead_end_samples": [
+      "step=4 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=5 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found"
+    ],
+    "unique_files_read": 10,
+    "files_read_list": [
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/openai.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/messages_and_profiles_v2.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/root.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/capabilities_and_instructions.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/models/openai/_settings.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/openai.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/test_messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/test_messages.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/profiles/test_openai.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/profiles/test_openai.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/__init__.py",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/profiles/__init__.py": 1,
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/pydantic_ai_slim/pydantic_ai/messages.py": 1,
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/test_messages.py": 2,
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/profiles/test_openai.py": 1
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/tests/test_messages.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/capabilities_and_instructions.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/messages_and_profiles_v2.md",
+      "/mnt/exp/worktrees/C2_sem_tree_M10_pydantic_ai_retry_dual_track_and_profile/.repolattice/docs/root.md"
+    ],
+    "transcript_input_tokens": 159776,
+    "transcript_cache_read_tokens": 3262359,
+    "transcript_output_tokens": 21525,
+    "thinking_trace": [
+      "[Turn 1] Target requirements focus on implementing two specific utilities within the core message definitions. Initial review of the repository structure points directly to the message handling module as the implementation site.",
+      "[Turn 3] Documentation reveals three distinct retry representations embedded within model request parts. Initial assumption that retry handling was uniform fails when separating output retries, explicit tool-call retries, and legacy deserialized dual-track entries. Requires distinct conditional checks for each part kind to accurately classify retry behaviors.",
+      "[Turn 5] Target function signature and location identified for event summary generation. Examining module structure and export lists to verify convention adherence before drafting implementation logic.",
+      "[Turn 8] Target file lacks an existing export declaration. Will need to establish `__all__` while implementing the retry aggregation utility to ensure correct module exposure.",
+      "[Turn 11] Target file lacks an explicit export list, contradicting initial assumptions about module structure. Inspecting file layout to determine if exports need creation or if placement requires adjustment.",
+      "[Turn 12] Target function presence requires verifying module-level exports across files. Initial assumption pointed to exposing utilities in the primary module initialization, but checking parallel helper modules reveals inconsistent export patterns. Verifying whether test suites enforce strict inclusion in specific module visibility lists before finalizing additions.",
+      "[Turn 14] `__all__` definitions in `messages.py` restrict symbol visibility under strict type checking, potentially triggering private import errors for unlisted members. Verification needed on whether omitting `__all__` entirely avoids import resolution friction compared to explicit export lists.\n\nExplicit export lists required by requirements contradict omitting `__",
+      "[Turn 15] Target function uses `ToolReturnPart` within the retry check logic, but the type guard might miss deprecated retry structures. Adding explicit handling for the deprecated retry prompt type resolves the strict type validation error while preserving existing outcome checks.\n\nEdge case review confirms empty histories, parallel tool requests, and mixed legacy st",
+      "[Turn 16] Consistency in the conditional checks across legacy handlers validates the established pattern for the new utility function. Implementation targets the model profile settings sanitizer within the designated module to ensure proper exposure.\n\nType definitions are structured as dictionary subtypes, meaning runtime instance checks raise type errors. Accessing p",
+      "[Turn 17] Inspecting the profile settings sanitation function reveals logic designed to strip unsupported keys based on profile configurations. Initial assumption was a straightforward filtering operation, but handling null profiles requires verifying default fallback behavior to prevent key retention errors.",
+      "[Turn 18] Profile key validation confirms `openai_unsupported_model_settings` as the correct identifier. Documentation review for V2 retry mechanics indicates request parts utilize distinct representations for output retries and tool-call outcomes.",
+      "[Turn 19] Imports from the internal namespace need auditing for names missing from the exported list. Initial assumption suggested private attributes bypass export limits, but pyright behavior for package-internal re-exports requires direct verification of the package initialization module.",
+      "[Turn 21] Target file import needs updating to include the required type definition. Verification of existing lines shows the import statement requires an explicit addition before applying the modification.\n\nInitial inspection suggests potential dictionary mutation risks, but function returns fresh copies via comprehension and explicit casting. Edge cases involving em",
+      "[Turn 22] Module filter matched internal pending message structures instead of core message definitions. Re-evaluating module path resolution to target the actual message definitions containing the tool return components.",
+      "[Turn 24] Discovered that `ToolReturnContent` is conditionally defined behind type-checking blocks, while various search and capability parts are dynamically generated or re-exported. This structural pattern indicates that static analysis might miss these runtime components, requiring a closer inspection of module export boundaries.",
+      "[Turn 27] Discrepancy in public symbols resolved after accounting for top-level definitions, explicit re-exports, and the newly added retry summarization helper. Preparing placement for the target function in the message module structure.\n\nDrafting the helper implementation to aggregate output-level and legacy retry parts across model message sequences. Ensuring prope",
+      "[Turn 31] Pyright path resolution requires explicit virtual environment configuration. Structuring new unit and integration coverage targeting message handling, retries, and profile utilities within the test suite.",
+      "[Turn 34] Targeted test files lack coverage for retry event summaries. Initial assumption was simple function validation, but completeness requires testing edge cases like empty message lists alongside mixed outcomes for tool calls, failures, denials, and retries.\n\nMapping the retry classification logic across V2 and legacy V1 structures to ensure exhaustive metric co",
+      "[Turn 35] Static analysis confirms zero errors on newly introduced code and core packages, isolating remaining anomalies to environment path resolution discrepancies. Proceeding to execute test suites targeting both recent additions and end-to-end agent behavior using mock function models.",
+      "[Turn 40] Dependency on the pending task threatens the validation timeline, risking incomplete verification. Abandoning the wait strategy in favor of writing an explicit integration test utilizing the core components directly ensures immediate, reliable execution.",
+      "[Turn 42] Terminating the current turn allows asynchronous background tasks to complete without unnecessary polling. Pausing execution avoids redundant API loops while external processes finish.",
+      "[Turn 45] Test suite execution succeeds across all targets, including end-to-end component validation. Code style verification runs show formatting and lint checks passing cleanly with minimal execution overhead.",
+      "[Turn 47] Reviewing documentation reveals three V2 retry representations and specialized model profile structures using typed dictionaries. Examining system definitions next to confirm how these retry variants integrate with execution flows."
+    ]
+  }
+}

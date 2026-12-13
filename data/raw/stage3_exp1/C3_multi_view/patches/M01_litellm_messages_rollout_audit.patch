@@ -1,0 +1,285 @@
+diff --git a/litellm/__init__.py b/litellm/__init__.py
+index e17ad3eb..282b4bcf 100644
+--- a/litellm/__init__.py
++++ b/litellm/__init__.py
+@@ -1750,6 +1750,7 @@ if TYPE_CHECKING:
+     from .messages.dispatch import (
+         anthropic_messages as anthropic_messages,
+         anthropic_messages_handler as anthropic_messages_handler,
++        describe_messages_routing as describe_messages_routing,
+     )
+     from .files.main import (
+         AzureOpenAIFilesAPI as AzureOpenAIFilesAPI,
+diff --git a/litellm/_lazy_imports_registry.py b/litellm/_lazy_imports_registry.py
+index 27b239ec..517bd16a 100644
+--- a/litellm/_lazy_imports_registry.py
++++ b/litellm/_lazy_imports_registry.py
+@@ -34,6 +34,7 @@ LAZY_ATTRIBUTES: Final[Mapping[str, Mapping[str, tuple[str, str]]]] = MappingPro
+                 "Router": (".router", "Router"),
+                 "anthropic_messages": (".messages.dispatch", "anthropic_messages"),
+                 "anthropic_messages_handler": (".messages.dispatch", "anthropic_messages_handler"),
++                "describe_messages_routing": (".messages.dispatch", "describe_messages_routing"),
+                 "_arealtime": (".realtime_api.main", "_arealtime"),
+                 "acreate_realtime_client_secret": (".realtime_api.main", "acreate_realtime_client_secret"),
+                 "acreate_realtime_transcription_session": (
+diff --git a/litellm/messages/__init__.py b/litellm/messages/__init__.py
+index 7c492ba4..de1be25a 100644
+--- a/litellm/messages/__init__.py
++++ b/litellm/messages/__init__.py
+@@ -1,3 +1,3 @@
+-from .dispatch import anthropic_messages, anthropic_messages_handler
++from .dispatch import anthropic_messages, anthropic_messages_handler, describe_messages_routing
+ 
+-__all__ = ("anthropic_messages", "anthropic_messages_handler")
++__all__ = ("anthropic_messages", "anthropic_messages_handler", "describe_messages_routing")
+diff --git a/litellm/messages/dispatch.py b/litellm/messages/dispatch.py
+index 9ab65876..36d4a458 100644
+--- a/litellm/messages/dispatch.py
++++ b/litellm/messages/dispatch.py
+@@ -24,13 +24,14 @@ from litellm.rust_bridge.public_call import (
+     native_acall_hook,
+     native_call,
+     native_call_hook,
++    optional_sequence,
+     optional_str,
+     signature,
+ )
+ from litellm.types.llms.anthropic_messages.anthropic_response import AnthropicMessagesResponse
+ from litellm.types.router import GenericLiteLLMParams
+ 
+-__all__ = ("anthropic_messages", "anthropic_messages_handler")
++__all__ = ("anthropic_messages", "anthropic_messages_handler", "describe_messages_routing")
+ 
+ MessagesResult: TypeAlias = AnthropicMessagesResponse | Iterator[bytes] | AsyncIterator[object]
+ PythonMessages: TypeAlias = Callable[..., MessagesResult | Coroutine[object, object, MessagesResult]]
+@@ -149,6 +150,64 @@ def messages_target(
+     )
+ 
+ 
++def _stop_sequences(value: object) -> tuple[str, ...] | None:
++    items: Final = optional_sequence(value)
++    if items is None:
++        return None
++    return tuple(item for item in items if isinstance(item, str))
++
++
++def describe_messages_routing(
++    model: str,
++    *,
++    custom_llm_provider: str | None = None,
++    model_info: object = None,
++    api_base: str | None = None,
++    **call_kwargs: object,  # kwargs-ok: forwards optional /v1/messages call parameters for feature detection
++) -> dict[str, object]:  # mutable-ok: diagnostic dict required by public API
++    request_kwargs: Final[Mapping[str, object]] = MappingProxyType(
++        {
++            **call_kwargs,
++            "model": model,
++            "custom_llm_provider": custom_llm_provider,
++            "model_info": model_info,
++            "api_base": api_base,
++        }
++    )
++    request: Final = native_call(_MESSAGES, (), request_kwargs)
++    resolved_model, resolved_provider = _resolved_model(model, custom_llm_provider)
++    target: Final = _route_target(
++        model,
++        resolved_model,
++        resolved_provider,
++        model_info,
++        api_base,
++        compacting=request.resolved.get("compaction") is not None,
++        stop_sequences=_stop_sequences(request.resolved.get("stop_sequences")),
++    )
++    detected_features: Final = detectors.detected(_FEATURES, request)
++    context: Final = RouteContext(
++        Route.MESSAGES,
++        provider=resolved_provider,
++        model=model,
++        target=target,
++        features=detected_features,
++    )
++    base_context: Final = RouteContext(
++        Route.MESSAGES,
++        provider=resolved_provider,
++        model=model,
++        target=target,
++    )
++    return {
++        "provider": resolved_provider,
++        "target": target.name,
++        "rollout": catalog.rollout(context).name,
++        "has_python_fallback": catalog.rollout(base_context) is not Rollout.RUST_REQUIRED,
++        "python_only_features": tuple(sorted(feature.value for feature in detected_features)),
++    }
++
++
+ _NATIVE_COMMON_FEATURES: Final = frozenset(
+     {
+         Feature.TIMEOUT_VARIANTS,
+=== NEW FILE: tests/unit/messages/__init__.py ===
+=== NEW FILE: tests/unit/messages/test_dispatch.py ===
+from __future__ import annotations
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Final
+
+import pytest
+
+import litellm
+from litellm.messages import dispatch
+from litellm.rust_bridge import catalog
+from litellm.rust_bridge.catalog import Feature, Route, RouteRule, Target
+from litellm.rust_bridge.configuration import Rollout
+
+EXPECTED_KEYS: Final = frozenset({"provider", "target", "rollout", "has_python_fallback", "python_only_features"})
+
+
+def test_describe_messages_routing_is_exported_at_top_level_and_in_all() -> None:
+    assert "describe_messages_routing" in dispatch.__all__
+    assert litellm.describe_messages_routing is dispatch.describe_messages_routing
+
+
+@pytest.mark.parametrize(
+    ("model", "expected_provider", "expected_target", "expected_rollout", "expected_fallback"),
+    (
+        ("anthropic/claude-sonnet-4-5", "anthropic", "MESSAGES", "RUST_REQUIRED", False),
+        ("azure_ai/claude-sonnet-4-5", "azure_ai", "MESSAGES", "RUST_REQUIRED", False),
+        ("bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0", "bedrock", "MESSAGES", "RUST_REQUIRED", False),
+        ("bedrock_mantle/anthropic.claude-sonnet-5", "bedrock_mantle", "MESSAGES", "RUST_REQUIRED", False),
+        ("vertex_ai/claude-sonnet-5-5@default", "vertex_ai", "MESSAGES", "RUST_REQUIRED", False),
+        ("vertex_ai/gemini-2.5-pro", "vertex_ai", "CHAT_COMPLETIONS", "PYTHON_ONLY", True),
+        (
+            "bedrock/converse/us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+            "bedrock",
+            "CHAT_COMPLETIONS",
+            "PYTHON_ONLY",
+            True,
+        ),
+        ("bedrock_mantle/openai.gpt-oss-120b", "bedrock_mantle", "CHAT_COMPLETIONS", "PYTHON_ONLY", True),
+        ("openai/gpt-4o", "openai", "RESPONSES", "PYTHON_ONLY", True),
+        ("deepseek/deepseek-chat", "deepseek", "MESSAGES", "PYTHON_ONLY", True),
+    ),
+)
+def test_describe_messages_routing_resolves_provider_target_rollout_and_fallback(
+    model: str,
+    expected_provider: str,
+    expected_target: str,
+    expected_rollout: str,
+    expected_fallback: bool,
+) -> None:
+    result: Final = litellm.describe_messages_routing(model)
+
+    assert set(result) == EXPECTED_KEYS
+    assert result == {
+        "provider": expected_provider,
+        "target": expected_target,
+        "rollout": expected_rollout,
+        "has_python_fallback": expected_fallback,
+        "python_only_features": (),
+    }
+
+
+def test_describe_messages_routing_handles_unrecognized_provider_without_raising() -> None:
+    result: Final = litellm.describe_messages_routing("unknown-unprefixed-model-xyz")
+
+    assert result == {
+        "provider": None,
+        "target": "CHAT_COMPLETIONS",
+        "rollout": "PYTHON_ONLY",
+        "has_python_fallback": True,
+        "python_only_features": (),
+    }
+
+
+def test_describe_messages_routing_respects_custom_llm_provider() -> None:
+    result: Final = litellm.describe_messages_routing(
+        "claude-sonnet-4-5",
+        custom_llm_provider="anthropic",
+    )
+
+    assert result["provider"] == "anthropic"
+    assert result["target"] == "MESSAGES"
+    assert result["rollout"] == "RUST_REQUIRED"
+    assert result["has_python_fallback"] is False
+
+
+def test_describe_messages_routing_detects_messages_passthrough_target() -> None:
+    result: Final = litellm.describe_messages_routing(
+        "openai/gpt-4o",
+        model_info={"supported_endpoints": ["/v1/messages"]},
+    )
+
+    assert result["provider"] == "openai"
+    assert result["target"] == "MESSAGES_PASSTHROUGH"
+    assert result["rollout"] == "PYTHON_ONLY"
+    assert result["has_python_fallback"] is True
+
+
+@pytest.mark.parametrize(
+    "call_kwargs",
+    (
+        pytest.param({"stop_sequences": ["STOP"]}, id="stop-sequences"),
+        pytest.param({"compaction": {"type": "auto"}}, id="compaction"),
+    ),
+)
+def test_describe_messages_routing_routes_responses_provider_to_chat_completions_when_required(
+    call_kwargs: Mapping[str, object],
+) -> None:
+    result: Final = litellm.describe_messages_routing("openai/gpt-4o", **call_kwargs)
+
+    assert result["provider"] == "openai"
+    assert result["target"] == "CHAT_COMPLETIONS"
+    assert result["rollout"] == "PYTHON_ONLY"
+    assert result["has_python_fallback"] is True
+
+
+def test_describe_messages_routing_native_common_features_stay_empty() -> None:
+    result: Final = litellm.describe_messages_routing(
+        "anthropic/claude-sonnet-4-5",
+        mock_response="ok",
+        stream=True,
+    )
+
+    assert result["rollout"] == "RUST_REQUIRED"
+    assert result["python_only_features"] == ()
+
+
+def test_describe_messages_routing_reports_sorted_python_only_features_and_keeps_base_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    custom_features: Final = MappingProxyType(
+        {
+            Feature.TLS_POLICY: lambda _request: True,
+            Feature.CALLER_CLIENT: lambda request: request.resolved.get("client") is not None,
+            Feature.MOCK_RESPONSE: lambda _request: False,
+        }
+    )
+    custom_rules: Final = (
+        RouteRule(
+            Route.MESSAGES,
+            Rollout.PYTHON_ONLY,
+            features=frozenset({Feature.TLS_POLICY, Feature.CALLER_CLIENT}),
+        ),
+        RouteRule(
+            Route.MESSAGES,
+            Rollout.RUST_REQUIRED,
+            providers=frozenset({"anthropic"}),
+            targets=frozenset({Target.MESSAGES}),
+        ),
+        RouteRule(Route.MESSAGES, Rollout.PYTHON_ONLY),
+    )
+    monkeypatch.setattr(dispatch, "_FEATURES", custom_features)
+    monkeypatch.setattr(catalog, "RULES", custom_rules)
+
+    result: Final = litellm.describe_messages_routing(
+        "anthropic/claude-sonnet-4-5",
+        client=object(),
+    )
+
+    assert result["provider"] == "anthropic"
+    assert result["target"] == "MESSAGES"
+    assert result["rollout"] == "PYTHON_ONLY"
+    assert result["has_python_fallback"] is False
+    assert result["python_only_features"] == ("caller_client", "tls_policy")

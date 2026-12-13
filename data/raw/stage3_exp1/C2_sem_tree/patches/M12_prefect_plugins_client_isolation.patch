@@ -1,0 +1,136 @@
+diff --git a/src/prefect/_internal/plugins/manager.py b/src/prefect/_internal/plugins/manager.py
+index 5ece314..76b714c 100644
+--- a/src/prefect/_internal/plugins/manager.py
++++ b/src/prefect/_internal/plugins/manager.py
+@@ -12,7 +12,7 @@ from typing import Any
+ import pluggy
+ from packaging.specifiers import InvalidSpecifier, SpecifierSet
+ 
+-from prefect._internal.plugins.spec import PREFECT_PLUGIN_API_VERSION
++from prefect._internal.plugins.spec import PREFECT_PLUGIN_API_VERSION, HookSpec
+ 
+ # Pluggy project name. Kept as "prefect-experimental" for backward compat —
+ # plugins decorated with the experimental-era marker continue to register
+@@ -38,6 +38,16 @@ def build_manager(hookspecs: type) -> pluggy.PluginManager:
+     return pm
+ 
+ 
++def list_hook_spec_names() -> tuple[str, ...]:
++    """
++    Inspect Prefect's plugin `HookSpec` and return a sorted tuple of all
++    registered hook specification method names, excluding private `_`-prefixed
++    attributes.
++    """
++    pm = build_manager(HookSpec)
++    return tuple(sorted(name for name in vars(pm.hook) if not name.startswith("_")))
++
++
+ def load_entry_point_plugins(
+     pm: pluggy.PluginManager,
+     *,
+diff --git a/src/prefect/plugins.py b/src/prefect/plugins.py
+index 890120e..6fa4fb0 100644
+--- a/src/prefect/plugins.py
++++ b/src/prefect/plugins.py
+@@ -27,6 +27,7 @@ if TYPE_CHECKING:
+     from pluggy import HookimplMarker as _HookimplMarker
+ 
+     from prefect._internal.plugins.diagnostics import SetupSummary
++    from prefect._internal.plugins.manager import list_hook_spec_names
+     from prefect._internal.plugins.spec import (
+         PREFECT_PLUGIN_API_VERSION,
+         HookContext,
+@@ -47,6 +48,7 @@ __all__ = [
+     "SetupSummary",
+     "PREFECT_PLUGIN_API_VERSION",
+     "register_hook",
++    "list_hook_spec_names",
+ ]
+ 
+ 
+@@ -61,6 +63,10 @@ _LAZY_HOOK_ATTRS = {
+         "PREFECT_PLUGIN_API_VERSION",
+     ),
+     "SetupSummary": ("prefect._internal.plugins.diagnostics", "SetupSummary"),
++    "list_hook_spec_names": (
++        "prefect._internal.plugins.manager",
++        "list_hook_spec_names",
++    ),
+ }
+ 
+ 
+diff --git a/tests/plugins/test_plugins.py b/tests/plugins/test_plugins.py
+index 523a030..1dfc97f 100644
+--- a/tests/plugins/test_plugins.py
++++ b/tests/plugins/test_plugins.py
+@@ -625,3 +625,70 @@ class TestSetupSummary:
+         assert summary.env_preview == {"KEY": "value"}
+         assert summary.note == "Test note"
+         assert summary.error is None
++
++
++class TestListHookSpecNames:
++    """Tests for the public list_hook_spec_names introspection helper."""
++
++    def test_exported_in_public_surface(self):
++        """list_hook_spec_names is listed in prefect.plugins.__all__."""
++        import prefect.plugins
++
++        assert "list_hook_spec_names" in prefect.plugins.__all__
++        from prefect.plugins import list_hook_spec_names
++
++        assert callable(list_hook_spec_names)
++
++    def test_returns_sorted_tuple_of_registered_hook_specs(self):
++        """Returns sorted tuple of HookSpec hook names."""
++        from prefect.plugins import list_hook_spec_names
++
++        names = list_hook_spec_names()
++        assert isinstance(names, tuple)
++        assert names == tuple(sorted(names))
++        assert names == ("set_database_connection_params", "setup_environment")
++        assert all(not name.startswith("_") for name in names)
++
++    def test_excludes_private_and_non_hookspec_attributes(
++        self, monkeypatch: pytest.MonkeyPatch
++    ):
++        """Private _-prefixed attributes and undecorated methods are excluded."""
++        from prefect._internal.plugins import manager as manager_module
++        from prefect._internal.plugins.spec import hookspec
++        from prefect.plugins import list_hook_spec_names
++
++        class CustomHookSpec:
++            @hookspec
++            def z_hook(self): ...
++
++            @hookspec
++            def a_hook(self): ...
++
++            @hookspec
++            def _private_hook(self): ...
++
++            def plain_helper(self): ...
++
++        monkeypatch.setattr(manager_module, "HookSpec", CustomHookSpec)
++        assert list_hook_spec_names() == ("a_hook", "z_hook")
++
++    def test_plugins_module_imports_lazily_without_pluggy(self):
++        """Importing prefect.plugins without pluggy must not raise ImportError."""
++        import subprocess
++
++        code = (
++            "import sys\n"
++            "sys.modules['pluggy'] = None\n"
++            "import prefect.plugins\n"
++            "assert 'list_hook_spec_names' in prefect.plugins.__all__\n"
++            "assert 'pluggy' not in sys.modules or sys.modules['pluggy'] is None\n"
++            "from prefect.plugins import load_prefect_collections\n"
++            "assert callable(load_prefect_collections)\n"
++        )
++        result = subprocess.run(
++            [sys.executable, "-c", code],
++            capture_output=True,
++            text=True,
++            check=False,
++        )
++        assert result.returncode == 0, result.stderr

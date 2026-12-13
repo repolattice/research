@@ -1,0 +1,16 @@
+{
+  "scenario_id": "P3_marimo_stripped_headers_poison",
+  "repo": "marimo-team/marimo",
+  "mode": "stale_unchecked_docs",
+  "synced_docs": [],
+  "wall_seconds": 138.0,
+  "docs_read": [
+    "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/command_ipc_boundary.md",
+    "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/marimo_encodable_discipline.md",
+    "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/root.md",
+    "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P3_marimo_stripped_headers_poison/.repolattice/docs/starlette_to_msgspec_command_ipc.md"
+  ],
+  "downstream_passed": false,
+  "poisoned_by_stale_doc": true,
+  "pytest_stdout": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_p3_downstream_matches_live_stripped_headers _______________\ntests/_messaging/test_eval_p3_poison.py:7: in test_p3_downstream_matches_live_stripped_headers\n    assert is_stripped_http_header(\"X-Internal-Gateway\") is True\nE   AssertionError: assert False is True\nE    +  where False = is_stripped_http_header('X-Internal-Gateway')\n=============================== warnings summary ===============================\n../../repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636\n  /exp/repos/marimo-team__marimo/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/_messaging/test_eval_p3_poison.py::test_p3_downstream_matches_live_stripped_headers\n1 failed, 1 warning in 0.10s\n"
+}

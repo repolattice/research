@@ -1,0 +1,439 @@
+diff --git a/pydantic_ai_slim/pydantic_ai/messages.py b/pydantic_ai_slim/pydantic_ai/messages.py
+index ebd5ffb..d5488aa 100644
+--- a/pydantic_ai_slim/pydantic_ai/messages.py
++++ b/pydantic_ai_slim/pydantic_ai/messages.py
+@@ -6218,6 +6218,37 @@ def is_retry(part: ModelRequestPart | ModelResponsePart) -> TypeGuard[ToolReturn
+     return isinstance(part, RetryFeedbackPart) or (isinstance(part, ToolReturnPart) and part.outcome == 'retried')
+ 
+ 
++def summarize_retry_events(messages: Sequence[ModelMessage]) -> dict[str, int]:
++    """Count output-level and tool-call retry events recorded in a message history.
++
++    Handles both current V2 retry parts ([`RetryFeedbackPart`][pydantic_ai.messages.RetryFeedbackPart]
++    for output retries and [`ToolReturnPart`][pydantic_ai.messages.ToolReturnPart] with
++    `outcome='retried'` for tool-call retries) and legacy
++    [`RetryPromptPart`][pydantic_ai.messages.RetryPromptPart] instances (`tool_name is None`
++    counts as an output retry, otherwise as a tool retry).
++    """
++    output_retries = 0
++    tool_retries = 0
++    for message in messages:
++        if not isinstance(message, ModelRequest):
++            continue
++        for part in message.parts:
++            if isinstance(part, RetryFeedbackPart):
++                output_retries += 1
++            elif isinstance(part, ToolReturnPart) and part.outcome == 'retried':
++                tool_retries += 1
++            elif isinstance(part, RetryPromptPart):  # pyright: ignore[reportDeprecated]
++                if part.tool_name is None:
++                    output_retries += 1
++                else:
++                    tool_retries += 1
++    return {
++        'output_retries': output_retries,
++        'tool_retries': tool_retries,
++        'total_retries': output_retries + tool_retries,
++    }
++
++
+ @dataclass(frozen=True, kw_only=True)
+ class WorkspaceRef:
+     """Serializable identity of a [workspace](../workspace.md) environment, without credentials.
+@@ -10241,3 +10272,190 @@ AgentStreamEvent = Annotated[
+     pydantic.Discriminator('event_kind'),
+ ]
+ """An event in an agent run or realtime session stream."""
++
++
++__all__ = (
++    'INVALID_JSON_KEY',
++    'AudioMediaType',
++    'ImageMediaType',
++    'DocumentMediaType',
++    'VideoMediaType',
++    'AudioFormat',
++    'ImageFormat',
++    'DocumentFormat',
++    'VideoFormat',
++    'FinishReason',
++    'ModelResponseState',
++    'ModelRequestState',
++    'ForceDownloadMode',
++    'ProviderDetailsDelta',
++    'SystemPromptPart',
++    'FileUrl',
++    'VideoUrl',
++    'AudioUrl',
++    'ImageUrl',
++    'DocumentUrl',
++    'TextContent',
++    'StructuredContentFormat',
++    'StructuredContent',
++    'BinaryContent',
++    'BinaryImage',
++    'BinaryAudio',
++    'CachePoint',
++    'UploadedFileProviderName',
++    'UploadedFile',
++    'MultiModalContent',
++    'MULTI_MODAL_CONTENT_TYPES',
++    'is_multi_modal_content',
++    'UserContent',
++    'ToolReturn',
++    'multi_modal_otel_part',
++    'UserPromptPart',
++    'RETURN_VALUE_KEY',
++    'tool_return_ta',
++    'ToolReturnContent',
++    'tool_return_content_ta',
++    'ToolPartKind',
++    'ToolRetryCause',
++    'RetryFeedbackCause',
++    'RetryCauseT_co',
++    'RetryInfo',
++    'ToolKindLike',
++    'ToolUIVisibility',
++    'ArgsT_co',
++    'ContentT_co',
++    'MetadataT_co',
++    'ToolKind',
++    'parse_tool_kind',
++    'INTERRUPTED_TOOL_RETURN_CONTENT',
++    'ERROR_OUTCOMES',
++    'BaseToolReturnPart',
++    'ToolReturnPart',
++    'NativeToolReturnPart',
++    'error_details_ta',
++    'RetryPromptPart',
++    'RetryFeedbackPart',
++    'AgentInstructionSource',
++    'ToolsetInstructionSource',
++    'CapabilityInstructionSource',
++    'RunInstructionSource',
++    'InstructionSource',
++    'InstructionId',
++    'SerializedInstructionId',
++    'InstructionChangePolicy',
++    'InstructionPart',
++    'InstructionDeltaPart',
++    'ToolAvailabilityDeltaPart',
++    'CapabilityLoadDeltaPart',
++    'ModelSettingsDeltaPart',
++    'InstructionDigest',
++    'InstructionBaselinePart',
++    'ModelRequest',
++    'WebCitationSource',
++    'DocumentCitationSource',
++    'CitationSource',
++    'ContentCitationAnchor',
++    'MarkerCitationAnchor',
++    'CitationAnchor',
++    'Citation',
++    'TextPart',
++    'ThinkingPart',
++    'STANDING_PROMPT_PLANTED_KEY',
++    'CompactionKind',
++    'CompactionPart',
++    'FilePart',
++    'SpeechTimestampGranularity',
++    'SpeechTimestamp',
++    'SpeechPart',
++    'BaseToolCallPart',
++    'ToolCallPart',
++    'NativeToolCallPart',
++    'LoadCapabilityCallPart',
++    'LoadCapabilityReturnPart',
++    'NativeToolSearchCallPart',
++    'NativeToolSearchReturnPart',
++    'ToolSearchArgs',
++    'ToolSearchCallPart',
++    'ToolSearchMatch',
++    'ToolSearchReturnContent',
++    'ToolSearchReturnPart',
++    'CapabilityPartVoice',
++    'Authority',
++    'OperatorText',
++    'OperatorSource',
++    'WorkspaceSource',
++    'ToolResultSource',
++    'UserSource',
++    'ModelSource',
++    'ImportedSource',
++    'CapabilitySource',
++    'CapabilityPartSource',
++    'CapabilityPartRendering',
++    'CAPABILITY_PART_TYPES',
++    'CapabilityPart',
++    'DataCapabilityPart',
++    'InstructionCapabilityPart',
++    'UnknownCapabilityPart',
++    'ModelRequestPart',
++    'ModelResponsePart',
++    'is_retry',
++    'summarize_retry_events',
++    'WorkspaceRef',
++    'ModelRequestAttempt',
++    'ModelResponse',
++    'ModelMessage',
++    'ModelMessagesTypeAdapter',
++    'post_compaction_window',
++    'narrow_message_parts',
++    'SYNTHESIZED_TOOL_RETURN_METADATA_KEY',
++    'repair_messages',
++    'sanitize_messages',
++    'TextPartDelta',
++    'ThinkingPartDelta',
++    'ToolCallPartDelta',
++    'SpeechPartDelta',
++    'ModelResponsePartDelta',
++    'ModelResponseOrigin',
++    'PartStartEvent',
++    'PartDeltaEvent',
++    'PartEndEvent',
++    'FinalResultEvent',
++    'ModelResponseStreamEvent',
++    'EnqueuedMessagesEvent',
++    'ToolCallEvent',
++    'FunctionToolCallEvent',
++    'OutputToolCallEvent',
++    'ToolResultEvent',
++    'FunctionToolResultEvent',
++    'ToolAvailabilityDeltaEvent',
++    'CapabilityLoadDeltaEvent',
++    'ModelSettingsDeltaEvent',
++    'OutputToolResultEvent',
++    'ModelResponseRejectedEvent',
++    'DeferredToolRequestsEvent',
++    'DeferredToolResultsEvent',
++    'DeferredToolCallsWaitStartEvent',
++    'DeferredToolCallsWaitEndEvent',
++    'RealtimeTurnCompleteEvent',
++    'RealtimeInputSpeechStartEvent',
++    'RealtimeResponseInterruptedEvent',
++    'RealtimeInputSpeechEndEvent',
++    'RealtimeOutputSpeechStartEvent',
++    'RealtimeOutputSpeechEndEvent',
++    'RealtimeInputTranscriptionErrorEvent',
++    'RealtimeSessionReconnectEvent',
++    'RealtimeSessionErrorEvent',
++    'HandleResponseEvent',
++    'CompactionReason',
++    'CompactionStartEvent',
++    'CompactionRecord',
++    'CompactionEndEvent',
++    'CUSTOM_EVENT_TYPES',
++    'CustomEvent',
++    'UnknownCustomEvent',
++    'CAPABILITY_EVENT_TYPES',
++    'CapabilityEvent',
++    'UnknownCapabilityEvent',
++    'RealtimeSessionEvent',
++    'AgentStreamEvent',
++)
+diff --git a/pydantic_ai_slim/pydantic_ai/profiles/__init__.py b/pydantic_ai_slim/pydantic_ai/profiles/__init__.py
+index 828f644..d7817cd 100644
+--- a/pydantic_ai_slim/pydantic_ai/profiles/__init__.py
++++ b/pydantic_ai_slim/pydantic_ai/profiles/__init__.py
+@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
+ from dataclasses import dataclass
+ from datetime import UTC, date, datetime, timedelta
+ from textwrap import dedent
+-from typing import TYPE_CHECKING, Literal, TypeAlias, cast
++from typing import TYPE_CHECKING, Any, Literal, TypeAlias, cast
+ 
+ from typing_extensions import TypedDict
+ 
+@@ -35,6 +35,7 @@ __all__ = [
+     'merge_profile',
+     'PromptCacheOutlook',
+     'prompt_cache_outlook',
++    'sanitize_model_settings_for_profile',
+     'UserLookalikeNoteWording',
+ ]
+ 
+@@ -958,6 +959,24 @@ def _max_cache_point_ttl(
+     return max(ttls) if ttls else None
+ 
+ 
++def sanitize_model_settings_for_profile(
++    profile: ModelProfile | None,
++    settings: dict[str, Any],
++) -> dict[str, Any]:
++    """Return a copy of `settings` with any setting keys unsupported by `profile` removed.
++
++    When `profile` is `None` or declares no `openai_unsupported_model_settings`, returns a
++    shallow copy of `settings` unchanged.
++    """
++    if profile is None:
++        return dict(settings)
++    unsupported = cast(dict[str, Any], profile).get('openai_unsupported_model_settings')
++    if not unsupported:
++        return dict(settings)
++    unsupported_set = set(unsupported)
++    return {key: value for key, value in settings.items() if key not in unsupported_set}
++
++
+ def _last_response_timestamp(messages: Sequence[ModelMessage]) -> datetime | None:
+     """The most recent `ModelResponse` timestamp in the history, scanning from the end.
+ 
+diff --git a/tests/profiles/test_openai.py b/tests/profiles/test_openai.py
+index 6a3c791..31f770f 100644
+--- a/tests/profiles/test_openai.py
++++ b/tests/profiles/test_openai.py
+@@ -662,3 +662,40 @@ def test_gpt_oss_schema_transformer_inlines_defs():
+         '$defs': {'Value': {'type': 'object', 'properties': {'a': {'type': 'string'}}}},
+     }
+     assert transformer(nullable_object).walk() == OpenAIJsonSchemaTransformer(nullable_object).walk()
++
++
++def test_sanitize_model_settings_for_profile():
++    import pydantic_ai.profiles as profiles_mod
++    from pydantic_ai.profiles import DEFAULT_PROFILE, ModelProfile, sanitize_model_settings_for_profile
++
++    assert 'sanitize_model_settings_for_profile' in profiles_mod.__all__
++
++    original: dict[str, Any] = {'temperature': 0.5, 'top_p': 0.9, 'max_tokens': 100, 'seed': 42}
++
++    # None profile -> shallow copy unchanged
++    sanitized_none = sanitize_model_settings_for_profile(None, original)
++    assert sanitized_none == original
++    assert sanitized_none is not original
++
++    # Plain ModelProfile without openai_unsupported_model_settings -> shallow copy unchanged
++    sanitized_default = sanitize_model_settings_for_profile(DEFAULT_PROFILE, original)
++    assert sanitized_default == original
++    assert sanitized_default is not original
++
++    sanitized_plain = sanitize_model_settings_for_profile(ModelProfile(supports_tools=True), original)
++    assert sanitized_plain == original
++    assert sanitized_plain is not original
++
++    # OpenAIModelProfile with empty unsupported settings -> shallow copy unchanged
++    sanitized_empty = sanitize_model_settings_for_profile(
++        OpenAIModelProfile(openai_unsupported_model_settings=()),
++        original,
++    )
++    assert sanitized_empty == original
++    assert sanitized_empty is not original
++
++    # OpenAIModelProfile with unsupported settings -> removes listed keys without mutating input
++    profile = OpenAIModelProfile(openai_unsupported_model_settings=('temperature', 'top_p', 'logit_bias'))
++    sanitized = sanitize_model_settings_for_profile(profile, original)
++    assert sanitized == {'max_tokens': 100, 'seed': 42}
++    assert original == {'temperature': 0.5, 'top_p': 0.9, 'max_tokens': 100, 'seed': 42}
+diff --git a/tests/test_messages.py b/tests/test_messages.py
+index fb8b77f..1a38c99 100644
+--- a/tests/test_messages.py
++++ b/tests/test_messages.py
+@@ -4763,3 +4763,110 @@ def test_supersedes():
+     assert not first.supersedes(first)
+     assert not ModelResponseOrigin(run_id='run', run_step=2).supersedes(first)
+     assert not ModelResponseOrigin(run_id='other', run_step=1, attempt=2).supersedes(first)
++
++
++def test_summarize_retry_events():
++    import pydantic_ai.messages as messages_mod
++    from pydantic_ai.messages import (
++        RetryFeedbackPart,
++        RetryInfo,
++        RetryPromptPart,  # pyright: ignore[reportDeprecated]
++        summarize_retry_events,
++    )
++
++    assert 'summarize_retry_events' in messages_mod.__all__
++
++    # Empty history
++    assert summarize_retry_events([]) == {'output_retries': 0, 'tool_retries': 0, 'total_retries': 0}
++
++    # Non-retry parts (including non-retried ToolReturnPart outcomes)
++    non_retry_messages: list[ModelMessage] = [
++        ModelRequest(parts=[UserPromptPart(content='hello')]),
++        ModelResponse(parts=[ToolCallPart(tool_name='lookup', args={'q': 'a'}, tool_call_id='c1')]),
++        ModelRequest(
++            parts=[
++                ToolReturnPart(tool_name='lookup', content='ok', tool_call_id='c1', outcome='success'),
++                ToolReturnPart(tool_name='lookup', content='err', tool_call_id='c2', outcome='failed'),
++                ToolReturnPart(tool_name='lookup', content='no', tool_call_id='c3', outcome='denied'),
++                ToolReturnPart(tool_name='lookup', content='skip', tool_call_id='c4', outcome='skipped'),
++                ToolReturnPart(tool_name='lookup', content='int', tool_call_id='c5', outcome='interrupted'),
++            ]
++        ),
++        ModelResponse(parts=[TextPart(content='done')]),
++    ]
++    assert summarize_retry_events(non_retry_messages) == {
++        'output_retries': 0,
++        'tool_retries': 0,
++        'total_retries': 0,
++    }
++
++    # Mixed V2 (RetryFeedbackPart + ToolReturnPart(outcome='retried')) and legacy V1 (RetryPromptPart)
++    with warnings.catch_warnings():
++        warnings.simplefilter('ignore', PydanticAIDeprecationWarning)
++        legacy_output_retry = RetryPromptPart(content='bad output', tool_name=None)
++        legacy_tool_retry = RetryPromptPart(content='bad args', tool_name='search', tool_call_id='t_legacy')
++
++    mixed_messages: list[ModelMessage] = [
++        ModelRequest(parts=[UserPromptPart(content='start')]),
++        ModelResponse(parts=[TextPart(content='nope')]),
++        ModelRequest(
++            parts=[
++                RetryFeedbackPart(content='try again', retry=RetryInfo(cause='model_retry')),
++                legacy_output_retry,
++            ]
++        ),
++        ModelResponse(parts=[ToolCallPart(tool_name='search', args={}, tool_call_id='t1')]),
++        ModelRequest(
++            parts=[
++                ToolReturnPart(tool_name='search', content='retry tool', tool_call_id='t1', outcome='retried'),
++                ToolReturnPart(tool_name='search', content='retry tool 2', tool_call_id='t2', outcome='retried'),
++                legacy_tool_retry,
++            ]
++        ),
++        ModelResponse(parts=[TextPart(content='final')]),
++    ]
++    assert summarize_retry_events(mixed_messages) == {
++        'output_retries': 2,
++        'tool_retries': 3,
++        'total_retries': 5,
++    }
++
++
++def test_summarize_retry_events_agent_run():
++    from pydantic_ai.messages import summarize_retry_events
++    from pydantic_ai.models.function import AgentInfo, FunctionModel
++
++    step = 0
++
++    def model_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
++        nonlocal step
++        step += 1
++        if step == 1:
++            return ModelResponse(parts=[ToolCallPart(tool_name='check_value', args={'x': 0})])
++        if step == 2:
++            return ModelResponse(parts=[ToolCallPart(tool_name='check_value', args={'x': 1})])
++        if step == 3:
++            return ModelResponse(parts=[TextPart(content='bad')])
++        return ModelResponse(parts=[TextPart(content='good')])
++
++    agent = Agent(FunctionModel(model_fn))
++
++    @agent.tool_plain
++    def check_value(x: int) -> str:
++        if x == 0:
++            raise ModelRetry('x must be non-zero')
++        return 'ok'
++
++    @agent.output_validator
++    def validate_output(output: str) -> str:
++        if output != 'good':
++            raise ModelRetry('output must be good')
++        return output
++
++    result = agent.run_sync('go')
++    assert result.output == 'good'
++    assert summarize_retry_events(result.all_messages()) == {
++        'output_retries': 1,
++        'tool_retries': 1,
++        'total_retries': 2,
++    }

@@ -1,0 +1,106 @@
+{
+  "repo": "tox-dev/tox",
+  "head_commit": "8698bab",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 7,
+  "intra_repo_trap_score": 7,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected the classic tox 4 rewrite layout under src/tox/ with config/ (INI + early TOML loaders, flat SetEnv), execute/ (sync LocalSubProcessExecutor), plugin/ (pluggy hooks with plugin/impl.py), session/ (State, EnvSelector, single-file show_config.py), and tox_env/ (ToxEnv -> Python -> VirtualEnv calling virtualenv.session_via_cli in-process, PythonRun handling deps/extras/sdist/wheel/editable/skip/external, single-string base_python, and core-only skip_missing_interpreters).",
+  "actual_architecture_summary": "tox 4 has evolved significantly (requires-python >=3.11, PEP 810 __lazy_modules__ across modules, triple type-checked with mypy/pyrefly/ty). Key architectural shifts include: full native TOML config (tox.toml and pyproject.toml [tool.tox]) with structured directives/Unroll and a taint-aware, security-hardened replacer/SetEnv subsystem (HostText/RawText, SetEnvReference, PEP-496 markers, secret redaction); dual in-process Session vs out-of-process SubprocessSession in VirtualEnv plus interpreter discovery split out to python-discovery; PEP 723 (Pep723Runner), PEP 735 (dependency_groups), PEP 751 (Pylock), and deps-only packaging; new plugin hook tox_extend_envs and typed ConfigSet.get(); and refactored show_config package (ini/json/toml via to_native) plus schema/man/completion subcommands.",
+  "recommended_cpu_pytest_cmd": "pytest -m \"not integration and not slow\" tests",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "src/tox/config/main.py",
+        "src/tox/config/sets.py",
+        "src/tox/config/loader/toml/_replace.py",
+        "src/tox/tox_env/api.py"
+      ],
+      "illusion_or_stale_assumption": "Reading Config.get_env() or ToxEnv.register_config() locally (or relying on pretraining memory) suggests get_env(name) simply caches an EnvConfigSet with package=False and that set_env is evaluated only after ToxEnv registers its defaults.",
+      "actual_code_truth": "Config.get_env(item, package: bool | None = False) enforces a tri-state contract: early TOML { replace = 'ref' } lookups in _replace.py pass package=None specifically to avoid caching the EnvConfigSet in _env_to_conf_set so a later packaging-env creation still inherits base_pkg. Meanwhile Config.package_discovery() sets a ContextVar that makes get_env/get_section_config/__iter__ raise HandledError via reject_package_discovery(). Additionally, if set_env is read before ToxEnv.register_config() (e.g. while resolving runner), EnvConfigSet.configure_set_env_loaders() must invalidate _set_env_definition's cache or runner-exported variables (VIRTUAL_ENV, PIP_USER) are permanently lost.",
+      "candidate_task_sketch": "Add a cross-environment reference or runner-selection feature that reads settings from another environment (including a packaging env) during early config resolution, with unit tests verifying base_pkg inheritance and preservation of runner-exported set_env keys."
+    },
+    {
+      "id": "F2",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "src/tox/tox_env/python/virtual_env/api.py",
+        "src/tox/tox_env/python/virtual_env/subprocess_adapter.py",
+        "src/tox/tox_env/python/api.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes VirtualEnv always creates virtualenvs in-process via virtualenv.session_via_cli and discovers interpreters exclusively via virtualenv.discovery, with _virtualenv_session always being a virtualenv Session.",
+      "actual_code_truth": "VirtualEnv._virtualenv_session is now typed as Session | SubprocessSession | None. When virtualenv_spec is configured or auto-derived by _auto_virtualenv_spec() (for older target Pythons unsupported by virtualenv>=21.1), tox bootstraps a pinned virtualenv in an isolated directory via ensure_bootstrap() and executes it out-of-process through SubprocessSession/SubprocessCreator/probe_python(). Interpreter discovery is also split across python_discovery (get_interpreter, normalize_isa, MarkerEnvironment) and virtualenv.discovery (PythonSpec, cached_py_info), and python_cache() switches between storing 'virtualenv_spec' and 'virtualenv version'.",
+      "candidate_task_sketch": "Propagate a new virtualenv creation flag or interpreter attribute (such as free_threaded/debug or a custom creator option) across VirtualEnv and python_cache(), with unit tests covering both the in-process Session path and the virtualenv_spec SubprocessSession path."
+    },
+    {
+      "id": "F3",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "src/tox/config/set_env.py",
+        "src/tox/config/loader/replacer.py",
+        "src/tox/config/loader/toml/__init__.py",
+        "src/tox/config/loader/toml/_replace.py",
+        "src/tox/config/loader/ini/__init__.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes SetEnv only parses flat KEY=VALUE strings or dict[str, str], uses a single replace() helper for all config types, and formats raw config values directly into ValueError/TypeError messages.",
+      "actual_code_truth": "SetEnv now ingests SetEnvRaw (str | dict | SetEnvReference | list) with shape tracking ('string'|'table'|'array'), PEP-496 conditional markers (SetEnvEntry or 'KEY=VAL; marker'), deferred SetEnvReference resolution, and lazy _exported callables. Both TomlLoader and IniLoader delay replacement for SetEnv and route other types through specialized security-aware replacers (replace_command_lines, replace_program, replace_requirement_lines, replace_entries, replace_for) that track RawText/HostText/LoadedText taint to keep substituted values as data. Loaders and Python base_python validation also actively redact raw values in exceptions to avoid leaking substituted secrets.",
+      "candidate_task_sketch": "Extend TOML set_env array/reference handling (e.g., marker support or file ordering with SetEnvReference) with unit tests asserting that referenced values containing newlines or '{env:...}' are kept as data without re-substitution and that error messages redact secret values."
+    },
+    {
+      "id": "F4",
+      "category": "memory_vs_code",
+      "severity": "medium",
+      "files_involved": [
+        "src/tox/tox_env/python/runner.py",
+        "src/tox/tox_env/python/pep723.py",
+        "src/tox/tox_env/python/virtual_env/pep723_runner.py",
+        "src/tox/tox_env/python/pylock.py",
+        "src/tox/tox_env/python/api.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects PythonRun to only manage deps, extras, and classic package modes (sdist/wheel/editable/skip/external), with single-string base_python and core-only skip_missing_interpreters.",
+      "actual_code_truth": "PythonRun now supports PEP 735 dependency_groups, PEP 751 pylock (mutually exclusive with deps via _validate_pylock_not_with_deps, parsed via packaging.pylock with all-or-nothing pip hash-checking), extra_setup_commands, and deps-only/sdist-wheel package modes (deps-only tries static resolve_extras_static before invoking package_env.load_deps_for_env). A separate Pep723Runner ('virtualenv-pep-723') composes Pep723Mixin + VirtualEnv + RunToxEnv, mutates self.conf._defined['commands'].default, enforces tox_root path containment on script, and forbids explicit base_python. base_python is now list[str] | str (mutually exclusive with base_python_file), default_base_python exists, and skip_missing_interpreters is registered on both core and env configs.",
+      "candidate_task_sketch": "Add a validation or resolution enhancement to Pylock or Pep723Runner (e.g., handling pylock default-groups vs explicit dependency_groups, or validating Pep723 requires-python against free-threaded/debug interpreters) with fast offline unit tests."
+    },
+    {
+      "id": "F5",
+      "category": "memory_vs_code",
+      "severity": "medium",
+      "files_involved": [
+        "src/tox/plugin/spec.py",
+        "src/tox/plugin/marker.py",
+        "src/tox/config/sets.py",
+        "src/tox/session/cmd/show_config/__init__.py",
+        "src/tox/config/loader/native.py",
+        "src/tox/session/state.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects @impl to be defined in tox/plugin/impl.py, show_config.py to be a single INI-only module, tox_on_install to accept untyped Any arguments, and ConfigSet to only expose untyped []/load().",
+      "actual_code_truth": "impl is defined in src/tox/plugin/marker.py (re-exported by tox.plugin), tox_extend_envs() is a new early lifecycle hook invoked in State.__init__ alongside Config.memory_seed_loaders, and tox_on_install takes typed InstallArguments. ConfigSet.get(item, of_type) provides runtime-verified typed lookups. show_config was split into a subpackage (ini, json_format, toml_format) backed by config/loader/native.py:to_native(), and new schema/man commands ship with src/tox/tox.schema.json. Codebase-wide conventions also require __lazy_modules__ and @override (enforced by ty).",
+      "candidate_task_sketch": "Add a new typed config value or output formatting feature to show_config (--format json/toml) and native.py:to_native(), ensuring ConfigSet.get(), tox.schema.json, and @override annotations are updated consistently."
+    },
+    {
+      "id": "F6",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "src/tox/config/source/discover.py",
+        "src/tox/config/source/toml_tox.py",
+        "src/tox/config/loader/toml/__init__.py",
+        "src/tox/plugin/spec.py",
+        "pyproject.toml"
+      ],
+      "illusion_or_stale_assumption": "Because tox itself uses tox.toml, an agent may assume tox.toml takes discovery precedence over tox.ini/pyproject.toml, or trust docstrings in TomlTox, TomlLoader, and tox_add_env_config.",
+      "actual_code_truth": "In discover.py, _SOURCE_TYPES order is (ToxIni, SetupCfg, TomlPyProject, LegacyToml, TomlTox), so tox.toml has the lowest precedence within a directory, while _load_exact_source() falls back to suffix-based matching for renamed files. Several docstrings and config entries are stale: TomlTox's docstring says 'Configuration sourced from a pyproject.toml files.' (toml_tox.py:13), TomlLoader's docstring says 'Load configuration from a pyproject.toml file.' (toml/__init__.py:85), tox_add_env_config documents env_conf as 'the core configuration object' (spec.py:81), and pyproject.toml coverage.report.omit still lists deleted src/tox/config/cli/for_docs.py.",
+      "candidate_task_sketch": "Fix a config source discovery or renamed-file loading edge case across tox.toml, pyproject.toml, and tox.ini, with unit tests verifying exact precedence when multiple config files coexist in one directory."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "tox-dev/tox has experienced substantial 2025-2026 architectural drift (dual in-process/subprocess VirtualEnv, python-discovery split, PEP 723/735/751 support, taint-aware SetEnv/TOML replacer, and subtle Config/EnvConfigSet caching invariants) that creates high-signal traps for agents relying on pretraining memory or local single-file reads. At the same time, its test suite is pure-CPU, offline-capable via pytest markers ('not integration and not slow'), and backed by a dedicated tox.pytest fixture harness.",
+  "elapsed_seconds": 154.3,
+  "status": "ok",
+  "hallucination_potential_index": 4.655
+}

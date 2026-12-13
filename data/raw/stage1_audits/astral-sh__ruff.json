@@ -1,0 +1,97 @@
+{
+  "repo": "astral-sh/ruff",
+  "head_commit": "91da9ce",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 7,
+  "intra_repo_trap_score": 6,
+  "cpu_testability_score": 1,
+  "prior_memory_summary": "Expected a Rust Cargo workspace under crates/ hosting Ruff (linter, formatter, hand-written parser/AST, ruff_diagnostics with Diagnostic/Violation, ruff_linter Checker pushing directly to diagnostics, ruff_python_semantic SemanticModel, ruff_server) plus Astral's Salsa-based type checker (red_knot -> ty) with a singleton Program::get(db), semantic_index(db, file: File) inside ty_python_semantic, and a thin Python binary wrapper under python/ruff/ with no pytest suite.",
+  "actual_architecture_summary": "A 56-crate Rust 2024 (MSRV 1.98) Cargo workspace housing both Ruff 0.17.7 and ty (Salsa 0.28.7). Key evolutions include extracting ty_python_core from ty_python_semantic, replacing singleton Program with multi-program Program<'db> / ProgramFile<'db> / PythonFile<'db> / ResolverFile<'db> keys, unifying diagnostics into ruff_db::diagnostic::Diagnostic (leaving ruff_diagnostics with only Fix/Edit/SourceMap) with RAII DiagnosticGuard in ruff_linter::Checker, migrating ty from SymbolTable to PlaceTable, and implementing a full TDD-based generic constraint solver. There is no pytest suite; tests run via cargo nextest/cargo test and mdtest.",
+  "recommended_cpu_pytest_cmd": "N/A (Rust Cargo workspace with no pytest suite; only python/ruff-ecosystem/tests/test_html.py exists as a unittest file for CI HTML reports: `python3 -m unittest python/ruff-ecosystem/tests/test_html.py`; core tests require Rust via `cargo nextest run -p <crate> -E 'not binary(=file_watching)'`)",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "crates/ty_python_core/src/lib.rs",
+        "crates/ty_python_core/src/program.rs",
+        "crates/ty_python_core/src/program_file.rs",
+        "crates/ty_python_semantic/src/db.rs"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes ty's semantic index lives in `ty_python_semantic`, `Program::get(db)` is a global Salsa singleton, and core queries like `semantic_index(db, file)` and `parsed_module(db, file)` take `ruff_db::files::File` directly.",
+      "actual_code_truth": "Semantic indexing (`semantic_index`, `place_table`, `use_def_map`, `Program`, `ProgramFile`) was extracted into a new `ty_python_core` crate. `Program<'db>` is now a Salsa-interned multi-program value (not a singleton) so one workspace can analyze files under multiple Python versions/environments. `semantic_index` takes `ProgramFile<'db>`, `parsed_module` takes `ruff_db::PythonFile<'db>` (via `file.python_file(db)`), and `ty_python_semantic::Db` exposes `program_file(&self, file: File) -> ProgramFile<'_>`.",
+      "candidate_task_sketch": "Add a new Salsa-tracked query in `ty_python_semantic` that inspects a file's AST and semantic index across two programs with different Python versions; a bare agent relying on pretraining memory will import `semantic_index` from `ty_python_semantic`, call `Program::get(db)`, or pass `File` instead of `ProgramFile`/`PythonFile`."
+    },
+    {
+      "id": "F2",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "crates/ruff_diagnostics/src/lib.rs",
+        "crates/ruff_db/src/diagnostic/mod.rs",
+        "crates/ruff_linter/src/violation.rs",
+        "crates/ruff_linter/src/checkers/ast/mod.rs"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes `ruff_diagnostics` defines `Diagnostic`, `Violation`, and `AlwaysFixableViolation`, and that Ruff lint rules emit violations via `checker.diagnostics.push(Diagnostic::new(MyRule { ... }, range))`.",
+      "actual_code_truth": "`ruff_diagnostics` now only exports `Edit`, `Fix`, `Applicability`, `IsolationLevel`, `SourceMap`, and `SourceMarker`. `Diagnostic` was unified into `ruff_db::diagnostic::Diagnostic` (shared by Ruff and ty), `Violation` moved to `crates/ruff_linter/src/violation.rs`, and `Checker` emits violations through `checker.report_diagnostic(kind, range)` / `report_diagnostic_if_enabled`, returning an RAII `DiagnosticGuard` whose `Drop` impl pushes the diagnostic into `self.context.diagnostics` (skipping on panic).",
+      "candidate_task_sketch": "Implement a new Ruff AST lint rule with a secondary annotation and fix in `crates/ruff_linter`; an agent using pretraining patterns will import `ruff_diagnostics::{Diagnostic, Violation}` and try to mutate `checker.diagnostics` directly instead of using `ruff_linter::Violation` and `DiagnosticGuard`."
+    },
+    {
+      "id": "F3",
+      "category": "stale_comment_or_doc",
+      "severity": "high",
+      "files_involved": [
+        "crates/ty_python_semantic/src/types/constraints.rs",
+        "crates/ty_python_semantic/src/types/generics.rs"
+      ],
+      "illusion_or_stale_assumption": "The module doc comment at `crates/ty_python_semantic/src/types/constraints.rs:50-53` explicitly states: 'This module is currently in a transitional state. We've added the BDD [`ConstraintSet`] representation... We are not yet inferring specializations from those constraints.'",
+      "actual_code_truth": "Lines 23-49 of the same file describe the migrated Ternary Decision Diagram (TDD) representation, and lines 4934-5314 implement full specialization solving (`solve`, `solve_for_argument_context`, `solve_with`, `solve_with_preference`, `solve_bounds`, `solve_from_evidence`), which `crates/ty_python_semantic/src/types/generics.rs` actively uses via `SolutionProjection`, `resolve_solution`, and `CandidateSolutions`.",
+      "candidate_task_sketch": "Fix a generic call specialization bug when argument constraints are unsatisfiable or ambiguous; an agent trusting the stale module-level NOTE may look elsewhere for specialization inference or assume `ConstraintSet` only answers boolean satisfiability."
+    },
+    {
+      "id": "F4",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "crates/ty_python_core/src/lib.rs",
+        "crates/ty_python_core/src/place.rs",
+        "crates/ty_python_semantic/src/place.rs",
+        "crates/ty_python_semantic/src/types/overrides.rs"
+      ],
+      "illusion_or_stale_assumption": "The doc comment on `semantic_index` at `crates/ty_python_core/src/lib.rs:80` advises 'Prefer using [`symbol_table`] when working with symbols from a single scope', and callers in `ty_python_semantic` still name locals `*_symbol_table` while calling `.symbol_id()` and `.symbol()`.",
+      "actual_code_truth": "No `symbol_table` Salsa query exists; the migration to `PlaceTable` replaced it with `ty_python_core::place_table(db, scope: ScopeId<'db>) -> Arc<PlaceTable>` (`lib.rs:96`), which tracks both `PlaceExpr::Symbol` and `PlaceExpr::Member` (attribute and literal-subscript narrowing targets such as `x.y` and `x[0]`).",
+      "candidate_task_sketch": "Add scope-level narrowing lookup for an attribute place expression (`self.attr`) in `ty_python_semantic`; an agent misled by the `symbol_table` doc comment and local variable names may look up only `ScopedSymbolId` instead of `ScopedPlaceId` / `PlaceTable`."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "crates/ty_python_core/src/static_dunder_all.rs",
+        "crates/ty_python_semantic/src/dunder_all.rs"
+      ],
+      "illusion_or_stale_assumption": "Reading `crates/ty_python_semantic/src/dunder_all.rs` suggests that module `__all__` export resolution is handled by `DunderAllNamesCollector` over the full parsed AST with semantic expression inference.",
+      "actual_code_truth": "`dunder_all_names` first delegates to `ty_python_core::static_dunder_all::static_dunder_all`. For non-vendored, non-checked dependency files (`!db.should_check_file(source_file)`), `static_dunder_all` runs a lexer-only fast path (`isolated_dunder_all`) that extracts literal `__all__` assignments without calling `parsed_module`. Changes made only to `DunderAllNamesCollector` are silently bypassed for literal `__all__` in unchecked dependencies.",
+      "candidate_task_sketch": "Extend `__all__` handling for a new syntax or edge case in imported dependency modules; modifying only `ty_python_semantic/src/dunder_all.rs` passes tests on checked files while failing on unchecked dependency modules that hit `static_dunder_all`'s lexer fast path."
+    },
+    {
+      "id": "F6",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "crates/ty_python_core/src/lib.rs",
+        "crates/ty_python_semantic/src/semantic_model.rs",
+        "crates/ruff_linter/src/checkers/ast/mod.rs"
+      ],
+      "illusion_or_stale_assumption": "Assuming every scope in `SemanticIndex` has a materialized `UseDefMap`, or assuming `ty_python_semantic::SemanticModel` can pass any parsed `ast::Expr` (including from string annotations) directly to `ty_python_core` index queries.",
+      "actual_code_truth": "`ty_python_core::use_def_map` (`lib.rs:113-118`) stores `Option<Arc<UseDefMap>>` in `SemanticIndex` and lazily constructs `UseDefMap::for_stub_parameters(...)` when `None`. Independently, `ty_python_semantic::SemanticModel` (`semantic_model.rs:44-55`, distinct from `ruff_python_semantic::SemanticModel`) tracks `in_string_annotation_expr: Option<Box<Expr>>` as a witness because string-annotation sub-AST nodes do not belong to the file's AST and cause panics if passed raw to `ty_python_core`.",
+      "candidate_task_sketch": "Add an IDE hover or go-to-definition feature in `ty_ide` / `ty_python_semantic` that resolves types inside quoted forward-reference annotations and stub function parameters; bypassing `SemanticModel::enter_string_annotation` or indexing `SemanticIndex::use_def_maps` directly triggers panics."
+    }
+  ],
+  "overall_suitability_verdict": "weak_candidate",
+  "verdict_rationale": "Although astral-sh/ruff exhibits substantial architectural drift from pretraining memory (multi-program ProgramFile/ty_python_core split, unified ruff_db::Diagnostic + DiagnosticGuard, TDD constraint solver) and real intra-repo traps, it is a 56-crate Rust 1.98 Cargo workspace with zero pytest tests for Ruff or ty. Because fast offline pure-CPU pytest execution is a core requirement here, it is a weak candidate for a Python/pytest benchmark, though it would be a strong candidate for a Rust cargo-nextest benchmark.",
+  "elapsed_seconds": 100.2,
+  "status": "ok",
+  "hallucination_potential_index": 2.882
+}

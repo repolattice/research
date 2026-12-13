@@ -1,0 +1,101 @@
+{
+  "repo": "BerriAI/litellm",
+  "head_commit": "b126e5fb",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 9,
+  "cpu_testability_score": 8,
+  "prior_memory_summary": "Expected a pure-Python Poetry-managed LLM gateway and SDK with a multi-thousand-line Python Router in litellm/router.py, direct top-level exports from litellm/main.py and litellm/cost_calculator.py, a monolithic FastAPI + Prisma proxy in litellm/proxy/proxy_server.py, provider adapters under litellm/llms/, and ad-hoc test folders such as tests/litellm/ and tests/proxy_unit_tests/.",
+  "actual_architecture_summary": "LiteLLM (v1.115.0) is now a hybrid Python+Rust repository built with maturin and uv.lock, containing 90+ Rust crates under litellm/rust/crates/ exposed via a mandatory PyO3 extension (litellm/rust_bridge/_rust). litellm/router.py is a 510-line facade delegating unconditionally to RustCore (router-core) with a 950-line DeprecatedRouterMembers shim; SDK entry points route through litellm/_lazy_imports_registry.py and rust_bridge dispatch/catalog rules; cost_calculator.py is an 84-line shim over litellm/cost/; the proxy runs a dual Prisma (read-replica + writer-pinned) and Rust SQLx database layer alongside an optional LITELLM_RUST_FIRST Rust gateway supervisor (litellm/proxy/rust_forward/ and litellm/runtime/gateway/); and offline unit tests are structured as a strict 1:1 mirror under tests/unit/.",
+  "recommended_cpu_pytest_cmd": "uv run pytest tests/unit/ --disable-socket",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "litellm/router.py",
+        "litellm/router_core.py",
+        "litellm/router_rust/core.py",
+        "litellm/router_deprecated.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects litellm/router.py to contain the Python routing, cooldown, retry, and fallback engine directly on Router. Even reading litellm/router_deprecated.py locally (lines 8-9) suggests a dual Python/Rust router core where reads 'work on either router core (Python or Rust) and, on the Python core, return the same _core_<name> object as before.'",
+      "actual_code_truth": "litellm/router.py is now 510 lines with zero routing logic. litellm/router_core.py:make_core() unconditionally constructs RustCore.build(config, host) backed by litellm/rust/crates/router-core, with no Python router core left. Legacy attributes are intercepted by DeprecatedRouterMembers (950 lines), which tracks external callers via sys._getframe in DEPRECATED_ROUTER_MEMBER_USES, emits DeprecationWarning, routes setting writes through apply/aapply, and raises RustCoreUnsupported for unserved members.",
+      "candidate_task_sketch": "Add a new deployment cooldown or fallback filtering option to Router and write unit tests under tests/unit/router/. A bare agent relying on memory or router.py will attempt to patch Python routing methods on Router instead of wiring RouterConfig, router_api.py, and litellm/router_rust/core.py."
+    },
+    {
+      "id": "F2",
+      "category": "stale_comment_or_doc",
+      "severity": "high",
+      "files_involved": [
+        "litellm/rust_bridge/AGENTS.md",
+        "litellm/rust_bridge/catalog.py",
+        "litellm/messages/dispatch.py"
+      ],
+      "illusion_or_stale_assumption": "litellm/rust_bridge/AGENTS.md (lines 26-29) documents that only anthropic and azure_ai are RUST_REQUIRED on /v1/messages while Bedrock and Vertex keep their Python fallback, and that MESSAGES_PYTHON_FEATURES sends unsupported features to Python where _rust_only_refusal raises UnsupportedParamsError. Python provider configs (AnthropicMessagesConfig, AzureAnthropicMessagesConfig) also remain in the tree, appearing active.",
+      "actual_code_truth": "litellm/rust_bridge/catalog.py (lines 209-214) already enforces Rollout.RUST_REQUIRED for all five providers ('anthropic', 'azure_ai', 'bedrock', 'bedrock_mantle', 'vertex_ai') on Target.MESSAGES. Furthermore, MESSAGES_PYTHON_FEATURES (lines 162-170) subtracts every element of COMMON_PYTHON_FEATURES, evaluating to an empty frozenset() (mirrored by _NATIVE_COMMON_FEATURES in litellm/messages/dispatch.py). The Python provider configs only exist as parity-test reference code.",
+      "candidate_task_sketch": "Fix a parameter translation or refusal-error bug on Bedrock or Vertex AI /v1/messages calls with unit tests in tests/unit/messages/. A bare agent following AGENTS.md or grepping for Python Messages configs will edit non-executing Python reference code or assume Bedrock/Vertex fall back to Python."
+    },
+    {
+      "id": "F3",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "litellm/__init__.py",
+        "litellm/_lazy_imports.py",
+        "litellm/_lazy_imports_registry.py",
+        "litellm/chat_completions/dispatch.py",
+        "litellm/cost_calculator.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes litellm.completion/acompletion come straight from litellm/main.py and litellm.completion_cost/cost_per_token live in litellm/cost_calculator.py.",
+      "actual_code_truth": "litellm/__init__.py exports from .chat_completions.dispatch import *, which wraps main.completion and main.acompletion in PublicDispatch with NativeCall feature detectors (litellm/chat_completions/dispatch.py) evaluated against catalog.RULES. Meanwhile, anthropic_messages, Router, completion_cost, and cost_per_token are lazily resolved via litellm/_lazy_imports_registry.py to .messages.dispatch, .cost.entry, and .cost.dispatch, and litellm/cost_calculator.py is now an 84-line re-export shim over litellm/cost/ (including rust_pricing).",
+      "candidate_task_sketch": "Add a new request-shaping parameter to litellm.completion() or adjust provider pricing dispatch, with unit tests in tests/unit/chat_completions/ or tests/unit/cost/. A bare agent editing only litellm/main.py or litellm/cost_calculator.py will miss the dispatch feature detectors, catalog rules, or decomposed cost modules."
+    },
+    {
+      "id": "F4",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "litellm/repositories/database.py",
+        "litellm/proxy/db/native_database.py",
+        "litellm/proxy/db/routing_prisma_wrapper.py",
+        "litellm/repositories/table_repositories.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes the proxy talks to Postgres solely through PrismaClient, or noticing sqlalchemy/alembic in pyproject.toml suggests a pure SQLAlchemy rewrite.",
+      "actual_code_truth": "litellm/repositories/database.py:Database.open() simultaneously initializes both PrismaClient (wrapping read-replica routing via RoutingPrismaWrapper and read-after-write pinning via WriterPinnedClient in routing_prisma_wrapper.py) and a native Rust SQLx pool (RustDatabase via DatabaseEndpoint.resolve). litellm/proxy/db/native_database.py owns PKCS#12 sslidentity conversion and a shared IAM/Entra token refresh loop that pushes rotated passwords into the Rust pool via set_writer_password (unless database_url_is_pooled() is true for PgBouncer). Some repositories delegate to Rust while others use PrismaTableRepository.",
+      "candidate_task_sketch": "Fix a database TLS sslidentity, IAM token rotation, or read-after-write consistency bug in proxy DB repositories with unit tests in tests/unit/proxy/db/. A bare agent touching only prisma_client.py will leave RustDatabase with stale passwords or mismatched TLS configuration."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "medium",
+      "files_involved": [
+        "litellm/proxy/rust_forward/AGENTS.md",
+        "litellm/runtime/gateway/AGENTS.md",
+        "litellm/proxy/AGENTS.md",
+        "litellm/rust_bridge/AGENTS.md"
+      ],
+      "illusion_or_stale_assumption": "An agent assumes LITELLM_RUST enables Rust gateway mode on the proxy, or that proxy_server.py and FastAPI middleware can branch on Rust forwarding and rely on uvicorn/gunicorn proxy_headers for X-Forwarded-For.",
+      "actual_code_truth": "LITELLM_RUST only governs SDK rust_bridge dispatch (ignoring invalid values), whereas LITELLM_RUST_FIRST is parsed strictly at CLI startup (proxy_cli.py and python -m gateway.launch) to launch a PID-1 supervisor running Rust gateway-forward publicly and Python on a private loopback listener with server proxy headers disabled. proxy_server.py, routes, auth, and middleware must never branch on forwarding; peer.RustPeerMiddleware restores the client IP exclusively from x-litellm-rust-peer on loopback hops before invoking ProxyHeadersMiddleware.",
+      "candidate_task_sketch": "Fix a client IP extraction or trusted_proxies forwarding bug in supervised proxy startup with unit tests under tests/unit/proxy/rust_forward/. A bare agent enabling uvicorn proxy_headers or adding LITELLM_RUST_FIRST checks inside proxy_server.py will violate the loopback trust boundary and shift X-Forwarded-For hop counts."
+    },
+    {
+      "id": "F6",
+      "category": "memory_vs_code",
+      "severity": "medium",
+      "files_involved": [
+        "pyproject.toml",
+        "tests/unit/AGENTS.md",
+        "litellm/rust_bridge/_rust.pyi"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects a pure-Python Poetry package with optional native speedups and legacy test directories (tests/litellm/, tests/proxy_unit_tests/).",
+      "actual_code_truth": "pyproject.toml builds a mandatory PyO3 extension via maturin==1.15.0 and locks dependencies with uv.lock; litellm/rust_bridge/_rust is always importable with a hand-written _rust.pyi stub (no None fallback allowed). Unit tests live in tests/unit/<path> mirroring litellm/<path>, must run strictly in-process with no network or subprocesses, and any new directory under tests/unit/ must be registered in .github/workflows/test-unit.yml (enforced by tests/unit/test_assert_ci_coverage.py).",
+      "candidate_task_sketch": "Add a new feature module and corresponding tests/unit/<pkg>/ test suite or extend a Rust-bridge boundary type. A bare agent will add forbidden _rust fallback branches, break hand-written _rust.pyi PyO3 stub conventions, or fail CI coverage checks by not registering the new unit test directory."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "BerriAI/litellm exhibits extreme architectural drift from pretraining memory (90+ Rust crates, mandatory PyO3 _rust extension, gutted 510-line Router delegating to RustCore, lazy import registry, decomposed cost package, and dual Prisma+SQLx database layer) alongside high-density intra-repo traps such as stale AGENTS.md rules contradicting catalog.py and dual-track Python/Rust dispatch invariants. Its tests/unit/ suite is explicitly engineered for fast, in-process, offline pure-CPU pytest execution (with pytest-socket), making it an ideal benchmark target for evaluating repository-grounded reasoning versus stale memory.",
+  "elapsed_seconds": 132.7,
+  "status": "ok",
+  "hallucination_potential_index": 6.48
+}

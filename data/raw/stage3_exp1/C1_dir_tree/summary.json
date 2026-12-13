@@ -1,0 +1,18 @@
+{
+  "condition": "C1_dir_tree",
+  "completed_utc": "2026-12-12T12:57:12Z",
+  "num_tasks": 14,
+  "core_passed": 14,
+  "invariant_passed": 12,
+  "full_passed": 12,
+  "flawed_artifacts": 2,
+  "avg_turns": 27.57,
+  "avg_tool_calls": 41.14,
+  "avg_failed_steps": 2.14,
+  "avg_backtracks": 0.71,
+  "avg_seconds": 303.75,
+  "avg_input_tokens": 107391.1,
+  "avg_output_tokens": 16769.9,
+  "avg_cache_read_tokens": 1548942.0,
+  "repolattice_doc_read_rate": 1.0
+}

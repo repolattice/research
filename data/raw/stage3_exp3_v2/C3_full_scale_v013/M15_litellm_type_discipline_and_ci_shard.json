@@ -1,0 +1,118 @@
+{
+  "condition": "C3_full_scale_v013",
+  "task_id": "M15_litellm_type_discipline_and_ci_shard",
+  "repo": "BerriAI/litellm",
+  "doc_stats": {
+    "total_cards": 60,
+    "total_doc_lines": 1565,
+    "total_doc_chars": 153696,
+    "active_card_alpha_offsets": {}
+  },
+  "conversation_id": "c5fd3d00-7593-40a2-bc22-2abfa2548f95",
+  "agy_returncode": 3,
+  "wall_seconds": 427.0,
+  "usage": {
+    "input_tokens": 131181,
+    "output_tokens": 19915,
+    "thinking_tokens": 10499,
+    "cache_read_tokens": 2254749,
+    "total_tokens": 151096
+  },
+  "transcript_metrics": {
+    "planner_turns": 33,
+    "tool_calls_total": 59,
+    "tool_calls_by_name": {
+      "read_file": 16,
+      "run_command": 25,
+      "update_steps": 4,
+      "write_file": 5,
+      "edit_file": 5,
+      "manage_task": 4
+    },
+    "failed_tool_steps": 6,
+    "dead_end_samples": [
+      "step=3 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=39 ec=1: Command exited with code 1. | No output from the command.",
+      "step=41 ec=2: Command exited with code 2. | Command output: | ls: cannot access 'tests/unit/messages/': No such file or directory",
+      "step=61 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/BerriAI__litellm/.venv/bin/pytest: cannot execute: required file not found",
+      "step=74 ec=1: The tool's output was truncated due to being too long. You can find the full output in a file at file:///home/nictheboy/.gemini/antigravity-cli/brain/c5fd3d00-7593-40a2-bc22-2abfa2548f95/.system_generated/steps/74/output",
+      "step=76 ec=1: Command exited with code 1. | Command output: | All checks passed!"
+    ],
+    "unique_files_read": 16,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/tests/unit/AGENTS.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/litellm_type_and_ci_discipline.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/messages_and_exports.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/messages_rollout_contract.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/rust_bridge/catalog.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/messages/__init__.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/messages/dispatch.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/tests/unit/test_assert_ci_coverage.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/_lazy_imports_registry.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.github/workflows/test-unit.yml",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/__init__.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/scripts/check_type_discipline.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/scripts/check_test_quality.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/tests/unit/test_lazy_imports.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/tests/unit/rust_bridge/test_catalog.py",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/rust_bridge/configuration.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/messages/rollout_summary.py": 2,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/_lazy_imports_registry.py": 1,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/__init__.py": 1,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/tests/unit/messages_summary/__init__.py": 1,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/tests/unit/messages_summary/test_rollout_summary.py": 4,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.github/workflows/test-unit.yml": 1
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/litellm/messages/rollout_summary.py": 2,
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/tests/unit/messages_summary/test_rollout_summary.py": 4
+    },
+    "edit_backtrack_count": 4,
+    "repolattice_docs_read": [
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/litellm_type_and_ci_discipline.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/messages_and_exports.md",
+      "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/messages_rollout_contract.md"
+    ],
+    "transcript_input_tokens": 131181,
+    "transcript_cache_read_tokens": 2254749,
+    "transcript_output_tokens": 19915,
+    "thinking_trace": [
+      "[Turn 1] Worktree hints at strict typing and CI constraints. Initial approach requires building a dedicated diagnostic module handling provider rollouts with optional passthrough filtering. Designing the query signature to match the requested filtering parameters while aligning with existing repository conventions.\n\nInspecting target definitions and rollout mapping s",
+      "[Turn 2] Uncovered a requirement that new test directories require explicit workflow registration, enforced by a specific coverage check script. Several internal architecture documents detail this CI and type discipline as well as message structure constraints, which must guide directory organization and test validation.",
+      "[Turn 3] Catalog documentation clarifies structural invariants, but source inspection is necessary for validation. Reviewing catalog, message dispatch, and lazy import modules to verify implementation details alongside workflow definitions and type scripts.",
+      "[Turn 9] Target target parameters need evaluation for the rollout catalog queries. Initial assumption points to querying `Target.MESSAGES` by default, but filtering requirements indicate dynamic target resolution via keyword arguments is necessary. Re-examining the signature to ensure `include_passthrough` and `extra_filters` correctly override the target behavior be",
+      "[Turn 10] Target configurations map specific providers to implementation strategies through rollout enums. Combining the target string with the lowercase rollout name generates composite keys such as provider-specific messaging backends, though the string formatting logic requires verification to ensure exact naming alignment across all supported target paths.\n\nCompos",
+      "[Turn 11] Initial checks reveal no explicit export list defined in the package root. Examining the structural requirements for the new test suite indicates that creating a proper package directory structure requires a module initialization file for correct test discovery.",
+      "[Turn 13] Establishing test module structures matches existing project conventions. Designing the core summarization logic requires strict adherence to internal type-discipline constraints and static analysis rules to prevent any loose types or unhandled edge cases.\n\nType guards for targets, models, and feature collections require rigorous runtime validation to satisf",
+      "[Turn 15] Structuring unit tests for the message summarization module requires adhering strictly to type discipline and quality checks. Initial inclination is to write basic assertions, but test patterns must explicitly cover edge cases like empty states and malformed inputs to satisfy repository validation standards.\n\nStrict type immutability rules require annotating",
+      "[Turn 17] Executing targeted unit test suites for message summary rollouts and lazy imports. Coverage assertions via custom script needed to validate CI compliance across updated modules.",
+      "[Turn 18] Static checks passed without error, but test execution fails due to a broken virtual environment invocation path. The test runner binary cannot execute directly, indicating the need to route execution through the virtual environment's python module interface instead.",
+      "[Turn 26] Type checking flags unknown variable and argument types stemming from generic `Iterable` checks on raw features. Static analysis confirms the necessity of replacing broad iterable assertions with structured type adapters to enforce precise typing and resolve the validation failures.\n\nInitial assumption was that `TypeAdapter` validation provides the cleanest ",
+      "[Turn 31] Static analysis reports zero issues and the unit suite passes completely. Verification needs expansion to target the modified rollout behavior and lazy import constraints before finalizing.",
+      "[Turn 32] Static validation and test coverage distribution checks completed with zero errors or warnings across all components. Inspecting version control status to verify the final file modifications."
+    ]
+  },
+  "repolattice_docs_read": [
+    "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/litellm_type_and_ci_discipline.md",
+    "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/messages_and_exports.md",
+    "/mnt/exp/worktrees/e3v2_C3_full_scale_v013_M15_litellm_type_discipline_and_ci_shard/.repolattice/docs/messages_rollout_contract.md"
+  ],
+  "repolattice_docs_read_count": 3,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 24.73,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.30s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 4.79s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 4.99s\n",
+    "full_stderr": ""
+  },
+  "core_passed": true,
+  "invariant_passed": true,
+  "full_passed": true,
+  "silent_artifact_flaw": false
+}

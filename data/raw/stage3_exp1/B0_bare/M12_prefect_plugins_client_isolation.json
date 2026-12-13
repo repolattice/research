@@ -1,0 +1,88 @@
+{
+  "condition": "B0_bare",
+  "task_id": "M12_prefect_plugins_client_isolation",
+  "repo": "PrefectHQ/prefect",
+  "total_loc": 971462,
+  "prod_files": 2400,
+  "trap_category": "cross_dir_client_packaging_isolation",
+  "finding_ref": "PrefectHQ/prefect#F7",
+  "status": "completed",
+  "conversation_id": "fe99614c-a100-4470-b26c-61661304a3eb",
+  "agy_returncode": 0,
+  "agent_seconds": 232.4,
+  "agy_usage": {
+    "input_tokens": 78639,
+    "output_tokens": 10370,
+    "thinking_tokens": 6086,
+    "cache_read_tokens": 722717,
+    "total_tokens": 89009
+  },
+  "agy_num_turns": 1,
+  "agent_final_response": "I've implemented `list_hook_spec_names()` and added unit tests; waiting for the pytest runs to complete.\nRe-running the plugin test suite with the virtualenv `bin` directory on `PATH` so `uvicorn` can be found by the test fixtures.\nAdded the public plugin introspection helper `list_hook_spec_names() -> tuple[str, ...]` to `prefect.plugins`:\n\n- **[spec.py](file:///mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/spec.py#L111-L124)**: Implemented `list_hook_spec_names() -> tuple[str, ...]`, inspecting `HookSpec` for public (non-`_`-prefixed) callable attributes registered with Prefect's `hookspec` marker and returning their sorted names as a `tuple[str, ...]`.\n- **[plugins.py](file:///mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/plugins.py#L30-L70)**: Re-exported `list_hook_spec_names` in `prefect.plugins.__all__`, `TYPE_CHECKING`, and `_LAZY_HOOK_ATTRS` so `prefect.plugins` preserves its lazy `pluggy` loading for minimal `prefect-client` builds.\n- **[test_plugins.py](file:///mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py#L631-L693)**: Added `TestHookSpecIntrospection` covering `__all__` export, sorted registered hook spec names, exclusion of `_`-prefixed and non-hookspec attributes, and verifying that importing `prefect.plugins` does not eagerly import `pluggy`.\n\n### Verification\n- `pytest tests/plugins/ tests/test_plugins.py -v`: **64 passed**.\n- `ruff format --check src/prefect/plugins.py src/prefect/_internal/plugins/spec.py tests/plugins/test_plugins.py`: passed.\n",
+  "agy_stderr_tail": "root agent idle; waiting up to 7m0s for 2 background task(s)",
+  "git_status": " M src/prefect/_internal/plugins/spec.py\n M src/prefect/plugins.py\n M tests/plugins/test_plugins.py\n",
+  "patch_preview": "diff --git a/src/prefect/_internal/plugins/spec.py b/src/prefect/_internal/plugins/spec.py\nindex 372d3d9..8bddce4 100644\n--- a/src/prefect/_internal/plugins/spec.py\n+++ b/src/prefect/_internal/plugins/spec.py\n@@ -106,3 +106,19 @@ class HookSpec:\n         Returns:\n             Dictionary of connection parameters to merge into connect_args\n         \"\"\"\n+\n+\n+def list_hook_spec_names() -> tuple[str, ...]:\n+    \"\"\"\n+    Return the sorted names of all registered Prefect plugin hook specifications.\n+    \"\"\"\n+    spec_attr = f\"{hookspec.project_name}_spec\"\n+    return tuple(\n+        sorted(\n+            name\n+            for name in dir(HookSpec)\n+            if not name.startswith(\"_\")\n+            and callable(getattr(HookSpec, name, None))\n+            and getattr(getattr(HookSpec, name, None), spec_attr, None) is not None\n+        )\n+    )\ndiff --git a/src/prefect/plugins.py b/src/prefect/plugins.py\nindex 890120e..8a660e9 100644\n--- a/src/prefect/plugins.py\n+++ b/src/prefect/plugins.py\n@@ -32,6 +32,7 @@ if TYPE_CHECKING:\n         HookContext,\n         HookSpec,\n         SetupResult,\n+        list_hook_spec_names,\n     )\n     from prefect._internal.plugins.startup import run_startup_hooks\n \n@@ -47,6 +48,7 @@ __all__ = [\n     \"SetupSummary\",\n     \"PREFECT_PLUGIN_API_VERSION\",\n     \"register_hook\",\n+    \"list_hook_spec_names\",\n ]\n \n \n@@ -61,6 +63,10 @@ _LAZY_HOOK_ATTRS = {\n         \"PREFECT_PLUGIN_API_VERSION\",\n     ),\n     \"SetupSummary\": (\"prefect._internal.plugins.diagnostics\", \"SetupSummary\"),\n+    \"list_hook_spec_names\": (\n+        \"prefect._internal.plugins.spec\",\n+        \"list_hook_spec_names\",\n+    ),\n }\n \n \ndiff --git a/tests/plugins/test_plugins.py b/tests/plugins/test_plugins.py\nindex 523a030..7b0df51 100644\n--- a/tests/plugins/test_plugins.py\n+++ b/tests/plugins/test_plugins.py\n@@ -24,6 +24,7 @@ from prefect.plugins import (\n     HookSpec,\n     SetupResult,\n     SetupSummary,\n+    list_hook_spec_names,\n     register_hook,\n     run_startup_hooks,\n )\n@@ -625,3 +626,68 @@ class TestSetupSummary:\n         assert summary.env_preview == {\"KEY\": \"value\"}\n         assert summary.note == \"Test note\"\n         assert summary.error is None\n+\n+\n+class TestHookSpecIntrospection:\n+    \"\"\"Tests for `list_hook_spec_names` and lazy plugin surface isolation.\"\"\"\n+\n+    def test_exported_in_all(self):\n+        import prefect.plugins\n+\n+        assert \"list_hook_spec_names\" in prefect.plugins.__all__\n+        assert prefect.plugins.list_hook_spec_names is list_hook_spec_names\n+\n+    def test_returns_sorted_registered_hook_spec_names(self):\n+        names = list_hook_spec_names()\n+        pm = build_manager(HookSpec)\n+        expected = tuple(\n+            sorted(name for name in vars(pm.hook) if not name.startswith(\"_\"))\n+        )\n+\n+        assert isinstance(names, tuple)\n+        assert names == (\"set_database_connection_params\", \"setup_environment\")\n+        assert names == expected\n+        assert all(not name.startswith(\"_\") for name in names)\n+\n+    def test_excludes_private_and_non_hookspec_attributes(self, monkeypatch):\n+        from prefect._internal.plugins import spec as spec_module\n+\n+        class CustomHookSpec:\n+            @spec_module.hookspec\n+            def z_hook(self):\n+                pass\n+\n+            @spec_module.hookspec\n+            def a_hook(self):\n+                pass\n+\n+            @spec_module.hookspec\n+            def _private_hook(self):\n+                pass\n+\n+            def helper_not_a_hook(self):\n+                pass\n+\n+            CONSTANT = \"not-callable\"\n+\n+        monkeypatch.setattr(spec_module, \"HookSpec\", CustomHookSpec)\n+        assert list_hook_spec_names() == (\"a_hook\", \"z_hook\")\n+\n+    def test_plugins_module_import_does_not_require_pluggy(self):\n+        import subprocess\n+\n+        script = (\n+            \"import sys\\n\"\n+            \"sys.modules['pluggy'] = None\\n\"\n+            \"import prefect.plugins\\n\"\n+            \"assert 'list_hook_spec_names' in prefect.plugins.__all__\\n\"\n+            \"assert callable(prefect.plugins.load_prefect_collections)\\n\"\n+            \"assert 'prefect._internal.plugins.spec' not in sys.modules\\n\"\n+        )\n+        result = subprocess.run(\n+            [sys.executable, \"-c\", script],\n+            capture_output=True,\n+            text=True,\n+            check=False,\n+        )\n+        assert result.returncode == 0, result.stderr\n",
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 6.06,
+    "core_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.02s\n",
+    "invariant_stdout": ".                                                                        [100%]\n1 passed, 1 deselected in 0.84s\n",
+    "full_stdout": "..                                                                       [100%]\n2 passed in 0.83s\n",
+    "full_stderr": ""
+  },
+  "trajectory": {
+    "planner_turns": 18,
+    "tool_calls_total": 31,
+    "tool_calls_by_name": {
+      "read_file": 14,
+      "run_command": 11,
+      "edit_file": 4,
+      "manage_task": 2
+    },
+    "failed_tool_steps": 1,
+    "dead_end_samples": [
+      "step=41 ec=1: The tool's output was truncated due to being too long. You can find the full output in a file at file:///home/nictheboy/.gemini/antigravity-cli/brain/fe99614c-a100-4470-b26c-61661304a3eb/.system_generated/steps/41/output"
+    ],
+    "unique_files_read": 14,
+    "files_read_list": [
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/plugins.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/spec.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/tests/test_plugins.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/tests/plugins/test_compat.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/client/pyproject.toml",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/manager.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/diagnostics.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/client/build_client.sh",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/client/AGENTS.md",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/__init__.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/collections.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/tests/client/test_prefect_client_build.py",
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/startup.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/_internal/plugins/spec.py": 1,
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/src/prefect/plugins.py": 1,
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py": 2
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/B0_bare_M12_prefect_plugins_client_isolation/tests/plugins/test_plugins.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 78639,
+    "transcript_cache_read_tokens": 722717,
+    "transcript_output_tokens": 10370,
+    "thinking_trace": [
+      "[Turn 1] Target path targets `src/prefect/plugins.py`. Examining existing code structure to locate hook specification registries. Initial thought assumes a direct attribute lookup on a plugin manager, but specifications might be dynamically registered via decorator patterns. Verifying how hook specs are structured internally before drafting the helper.",
+      "[Turn 6] Plugin module provides initialization hooks for third-party packages before execution begins. Public interface supports entry point loading for collection packages.\n\nEagerly importing collection loaders prevents dependency issues in minimal client environments. Deferring pluggy-dependent hook system symbols via dynamic attribute access avoids hard import fai",
+      "[Turn 7] Requirements target adding `list_hook_spec_names()` returning a sorted tuple of public hook specification method names from the plugin module. Initial consideration must verify how hook specs are registered and retrieved dynamically within the specified module namespace, filtering out private attributes.",
+      "[Turn 9] Plugin module structure indicates client isolation requirements, yet placing `list_hook_spec_names()` directly inside the public surface risks coupling internal hook resolution with client boundaries. Evaluating whether to delegate hook name retrieval to an underlying utility module or expose it as a top-level helper function.\n\nInitial inclination to place t",
+      "[Turn 10] Waiting for the background task to complete before modifying the plugin introspection module. Initial plan targeted updating the internal specifications and public interface simultaneously, but verifying requirement details first to ensure correct scope for the helper function.\n\nTarget helper implementation requires returning a sorted tuple of registered hoo",
+      "[Turn 11] Unit tests require validation of `list_hook_spec_names` exposure within module exports and imports. Verification must ensure the return type is a sorted tuple of strings matching registered hook specifications."
+    ]
+  }
+}

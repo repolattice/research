@@ -1,0 +1,18 @@
+{
+  "condition": "C3_multi_view",
+  "completed_utc": "2026-12-12T12:40:22Z",
+  "num_tasks": 14,
+  "core_passed": 14,
+  "invariant_passed": 14,
+  "full_passed": 14,
+  "flawed_artifacts": 0,
+  "avg_turns": 25.71,
+  "avg_tool_calls": 38.64,
+  "avg_failed_steps": 2.07,
+  "avg_backtracks": 0.5,
+  "avg_seconds": 306.1,
+  "avg_input_tokens": 103988.6,
+  "avg_output_tokens": 14957.2,
+  "avg_cache_read_tokens": 1341424.1,
+  "repolattice_doc_read_rate": 1.0
+}

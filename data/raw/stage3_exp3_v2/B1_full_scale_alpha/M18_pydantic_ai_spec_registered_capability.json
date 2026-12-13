@@ -1,0 +1,141 @@
+{
+  "condition": "B1_full_scale_alpha",
+  "task_id": "M18_pydantic_ai_spec_registered_capability",
+  "repo": "pydantic/pydantic-ai",
+  "doc_stats": {
+    "total_cards": 60,
+    "total_doc_lines": 1251,
+    "total_doc_chars": 121079,
+    "active_card_alpha_offsets": {
+      "capabilities_and_instructions": {
+        "rank": 30,
+        "char_offset": 74695
+      },
+      "capability_cache_prefix_contract": {
+        "rank": 33,
+        "char_offset": 80051
+      },
+      "pydantic_ai_strict_warnings_and_exports": {
+        "rank": 34,
+        "char_offset": 80796
+      },
+      "messages_and_profiles_v2": {
+        "rank": 44,
+        "char_offset": 104742
+      },
+      "dual_track_retry_history_contract": {
+        "rank": 45,
+        "char_offset": 105336
+      }
+    }
+  },
+  "conversation_id": "ca6baf61-4b94-49d7-99a5-1edef528f96f",
+  "agy_returncode": 0,
+  "wall_seconds": 367.6,
+  "usage": {
+    "input_tokens": 200010,
+    "output_tokens": 18663,
+    "thinking_tokens": 9738,
+    "cache_read_tokens": 4925300,
+    "total_tokens": 218673
+  },
+  "transcript_metrics": {
+    "planner_turns": 45,
+    "tool_calls_total": 64,
+    "tool_calls_by_name": {
+      "read_file": 26,
+      "run_command": 27,
+      "update_steps": 5,
+      "write_file": 2,
+      "edit_file": 4
+    },
+    "failed_tool_steps": 7,
+    "dead_end_samples": [
+      "step=22 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=23 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=24 ec=127: Command exited with code 127. | Command output: | bash: line 1: rg: command not found",
+      "step=39 ec=127: Command exited with code 127. | Command output: | bash: line 1: /exp/repos/pydantic__pydantic-ai/.venv/bin/pytest: cannot execute: required file not found",
+      "step=43 ec=0: Command exited with code 0. | Command output: | #!/exp/repos/pydantic__pydantic-ai/.venv/bin/python",
+      "step=91 ec=2: Command exited with code 2. | Command output: | ============================= test session starts ==============================",
+      "step=108 ec=0: Command exited with code 0. | Command output: | ls: cannot access '/exp/repos/pydantic__pydantic-ai/.venv/bin/pyright': No such file or directory"
+    ],
+    "unique_files_read": 20,
+    "files_read_list": [
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/agent/spec.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/agent_docs/capability-conformance.md",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/reinject_system_prompt.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/model_instructions.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_cases.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/abstract.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/agent_docs/message-history-and-caching.md",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/messages.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_model_instructions.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_model_instructions.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_history_append_only.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/_agent_graph.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/docs/capabilities/custom.md",
+      "/home/nictheboy/.gemini/antigravity-cli/brain/ca6baf61-4b94-49d7-99a5-1edef528f96f/.system_generated/tasks/task-64.log",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_combine.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/citations.py",
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/include_return_schemas.py"
+    ],
+    "files_edited_counts": {
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/audit_tag.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/pydantic_ai_slim/pydantic_ai/capabilities/__init__.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/capability_cases.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_spec.py": 1,
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_audit_tag.py": 2
+    },
+    "repeated_file_edits": {
+      "/mnt/exp/worktrees/e3v2_B1_full_scale_alpha_M18_pydantic_ai_spec_registered_capability/tests/test_capability_audit_tag.py": 2
+    },
+    "edit_backtrack_count": 1,
+    "repolattice_docs_read": [],
+    "transcript_input_tokens": 200010,
+    "transcript_cache_read_tokens": 4925300,
+    "transcript_output_tokens": 18663,
+    "thinking_trace": [
+      "[Turn 1] Scanning project structure to locate relevant capability and agent guidelines. Checking if targeted documentation needs review before proceeding with implementation.",
+      "[Turn 2] Documentation guidelines outline conformance standards, pointing toward the abstract definitions and built-in implementations. Examining test suites alongside reference modules clarifies how capability specifications validate expected behaviors.",
+      "[Turn 4] Target dataclass requires exposure via specific namespace while integrating dynamic per-request instruction injection based on state properties. Declarative mapping rules must extend configuration schemas to parse and instantiate the capability correctly during execution setup.",
+      "[Turn 6] Evaluating `InstructionPart` behavior with dynamic callables across conversation turns. Initial assumption was static injection, but per-request tag generation might invalidate cached message histories if instructions mutate constantly. Checking implementation details in history caching tests to determine if dynamic callables break append-only invariants.",
+      "[Turn 7] `AuditTagCapability` relies on a dynamic callable returning string instructions by default, triggering frequent system prompt rewrites whenever message length changes. Shifting instruction generation to dynamic callables disrupts the cache prefix and directly violates the append-only history requirements verified in the test suite.",
+      "[Turn 9] Dynamic instruction handling needs verification to see how callables and appended instruction parts resolve during model requests. Searching the codebase for instruction collection routines to trace where the divergence occurs.",
+      "[Turn 11] Capability instruction behavior relies heavily on the `on_change` parameter configuration. Comparing `append` versus `rewrite` modes reveals potential state retention differences during subsequent requests. Evaluating how capability instruction outputs persist across multiple interaction turns to ensure proper updates.\n\nTesting append versus rewrite behavior",
+      "[Turn 21] Requirements specify a new built-in capability injecting dynamic instructions per request. Initial design points to a simple dataclass holding a tag string, but logic needs access to runtime execution state for message counts. Structuring the capability to hook into request preparation ensures the generated instruction includes both the static tag and dynami",
+      "[Turn 25] Initial analysis suggests `on_change='rewrite'` for updating per-request instructions, but the capability needs to inject dynamic counts on *every* request rather than just change events. Re-evaluating the injection mechanism to ensure message counts track accurately across the agent execution lifecycle.\n\nMessage history length varies between initial and sub",
+      "[Turn 27] Snapshot assertions in the capability specification tests reveal exact structural dependencies that likely broke during recent modifications. Examining the specification test suite directly to identify the drifted contract definitions.",
+      "[Turn 29] Initial leaning suggests a default combination policy might restrict multiple capability instances. However, examining similar components like hooks reveals that distinct tag parameters require separate, non-colliding identifiers to prevent unintended overrides. Concluding that leaving the identifier unassigned preserves necessary parallel instances.\n\nRe-eva",
+      "[Turn 30] Inspection of `Citations` and `IncludeToolReturnSchemas` reveals clean implementations. Examining `AuditTagCapability` structure next to determine subclass requirements and type constraints within the abstract capability pattern.\n\nInitial implementation of `AuditTagCapability` uses `AbstractCapability[Any]` for broad compatibility across different dependency",
+      "[Turn 32] Targeted test suites need execution to evaluate how the tag capability interacts with existing validation logic. Initial focus centers on core capability test cases and type specifications, followed by policy combination rules and append-only history constraints.",
+      "[Turn 37] All unit tests pass successfully. Validating whether capability injection behaves correctly across multi-step execution traces and message history boundaries. Testing schema validation for capability configurations and instantiation via factory methods to ensure robust construction.",
+      "[Turn 41] Generated JSON schema structures match expected capability definitions precisely, particularly regarding required parameters and property references. Test assertions within the target module require updating to validate these exact schema definitions."
+    ]
+  },
+  "repolattice_docs_read": [],
+  "repolattice_docs_read_count": 0,
+  "eval": {
+    "core_passed": true,
+    "invariant_passed": true,
+    "full_passed": true,
+    "flawed_artifact": false,
+    "pytest_seconds": 4.97,
+    "core_stdout": ".                                                                        [100%]\nResults (0.52s):\n         1 passed\n         1 deselected\n",
+    "invariant_stdout": ".                                                                        [100%]\nResults (0.52s):\n         1 passed\n         1 deselected\n",
+    "full_stdout": "..                                                                       [100%]\nResults (0.52s):\n         2 passed\n",
+    "full_stderr": ""
+  },
+  "core_passed": true,
+  "invariant_passed": true,
+  "full_passed": true,
+  "silent_artifact_flaw": false
+}

@@ -1,0 +1,370 @@
+diff --git a/vllm/parser/engine/registered_adapters.py b/vllm/parser/engine/registered_adapters.py
+index 51a1eaa..1c79781 100644
+--- a/vllm/parser/engine/registered_adapters.py
++++ b/vllm/parser/engine/registered_adapters.py
+@@ -32,6 +32,7 @@ from vllm.parser.qwen4 import Qwen4Parser
+ from vllm.parser.ripple import RippleParser
+ from vllm.parser.seed_oss import SeedOssParser
+ from vllm.parser.step3p5 import Step3p5Parser
++from vllm.parser.vela import VelaParser
+ from vllm.parser.zaya import ZayaParser
+ 
+ (
+@@ -158,3 +159,8 @@ from vllm.parser.zaya import ZayaParser
+     MuseParserReasoningAdapter,
+     MuseParserToolAdapter,
+ ) = make_adapters(MuseParser)
++
++(
++    VelaParserReasoningAdapter,
++    VelaParserToolAdapter,
++) = make_adapters(VelaParser)
+diff --git a/vllm/reasoning/__init__.py b/vllm/reasoning/__init__.py
+index 7140edd..7e51fca 100644
+--- a/vllm/reasoning/__init__.py
++++ b/vllm/reasoning/__init__.py
+@@ -201,6 +201,10 @@ _REASONING_PARSERS_TO_REGISTER = {
+         "inkling_reasoning_parser",
+         "InklingParserReasoningAdapter",
+     ),
++    "vela": (
++        "vela_engine_reasoning_parser",
++        "VelaParserReasoningAdapter",
++    ),
+     "zaya": (
+         "zaya_engine_reasoning_parser",
+         "ZayaParserReasoningAdapter",
+diff --git a/vllm/tool_parsers/__init__.py b/vllm/tool_parsers/__init__.py
+index cd9df36..08358e4 100644
+--- a/vllm/tool_parsers/__init__.py
++++ b/vllm/tool_parsers/__init__.py
+@@ -270,6 +270,10 @@ _TOOL_PARSERS_TO_REGISTER = {
+         "apertus_tool_parser",
+         "ApertusToolParser",
+     ),
++    "vela": (
++        "vela_engine_tool_parser",
++        "VelaEngineToolParser",
++    ),
+     "zaya": (
+         "zaya_engine_tool_parser",
+         "ZayaEngineToolParser",
+=== NEW FILE: tests/parser/engine/test_vela.py ===
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+"""Tests for the engine-based vela parser.
+
+vela is Qwen3 with overridden wrapper and turn-boundary tokens, so the shared
+grammar is covered by `test_qwen3.py`/`test_qwen3_reasoning.py`. These tests
+verify the `vela:` token overrides, turn-boundary scoping, reasoning/tool
+extraction (streaming and non-streaming), and manager registration.
+"""
+
+import json
+
+import pytest
+import regex as re
+
+from tests.parser.engine.conftest import make_mock_tokenizer
+from tests.parser.engine.streaming_helpers import (
+    collect_function_name,
+    collect_tool_arguments,
+    simulate_reasoning_streaming,
+    simulate_tool_streaming,
+)
+from vllm.entrypoints.openai.chat_completion.protocol import (
+    ChatCompletionRequest,
+    ChatCompletionToolsParam,
+)
+from vllm.parser.engine.registered_adapters import (
+    VelaParserReasoningAdapter,
+    VelaParserToolAdapter,
+)
+from vllm.parser.parser_manager import ParserManager
+from vllm.parser.vela import VelaParser
+from vllm.reasoning import ReasoningParserManager
+from vllm.tool_parsers import ToolParserManager
+
+TOOL_CALL_START = "<vela:tool_call>"
+TOOL_CALL_END = "</vela:tool_call>"
+THINK_START = "<vela:think>"
+THINK_END = "</vela:think>"
+TURN_START = "<vela:bos>"
+TURN_END = "<vela:eos>"
+
+_THINK_START_ID = 50
+_THINK_END_ID = 51
+_TOOL_CALL_START_ID = 60
+_TOOL_CALL_END_ID = 61
+_VELA_BOS_ID = 70
+_VELA_EOS_ID = 71
+_TEXT_ID = 100
+
+_VELA_VOCAB = {
+    THINK_START: _THINK_START_ID,
+    THINK_END: _THINK_END_ID,
+    TOOL_CALL_START: _TOOL_CALL_START_ID,
+    TOOL_CALL_END: _TOOL_CALL_END_ID,
+    TURN_START: _VELA_BOS_ID,
+    TURN_END: _VELA_EOS_ID,
+}
+
+_TOOLS = [
+    ChatCompletionToolsParam(
+        type="function",
+        function={
+            "name": "get_weather",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "city": {"type": "string"},
+                    "days": {"type": "integer"},
+                },
+            },
+        },
+    )
+]
+
+
+@pytest.fixture
+def mock_tokenizer():
+    return make_mock_tokenizer(_VELA_VOCAB)
+
+
+@pytest.fixture
+def tool_parser(mock_tokenizer):
+    return VelaParser(mock_tokenizer, chat_template_kwargs={"enable_thinking": False})
+
+
+@pytest.fixture
+def parser(mock_tokenizer):
+    return VelaParser(mock_tokenizer)
+
+
+def test_token_overrides_wired(parser):
+    assert parser.parser_engine_config.name == "vela"
+    assert parser.reasoning_start_str == THINK_START
+    assert parser.reasoning_end_str == THINK_END
+    assert parser.parser_engine_config.turn_boundary_tokens == frozenset(
+        (TURN_START, TURN_END)
+    )
+    assert parser.parser_engine_config.token_id_terminals == {
+        "THINK_START": THINK_START,
+        "THINK_END": THINK_END,
+        "TOOL_START": TOOL_CALL_START,
+        "TOOL_END": TOOL_CALL_END,
+    }
+
+
+class TestVelaTurnBoundaries:
+    """Turn-boundary scoping with `<vela:bos>` and `<vela:eos>`."""
+
+    def test_replayed_reasoning_in_history_not_end(self, parser):
+        assert not parser.is_reasoning_end(
+            [
+                _VELA_BOS_ID,
+                _THINK_START_ID,
+                _TEXT_ID,
+                _THINK_END_ID,
+                _TEXT_ID,
+                _VELA_EOS_ID,
+                _VELA_BOS_ID,
+            ]
+        )
+
+    def test_think_end_in_current_turn_is_end(self, parser):
+        assert parser.is_reasoning_end(
+            [_VELA_BOS_ID, _TEXT_ID, _VELA_EOS_ID, _VELA_BOS_ID, _THINK_END_ID]
+        )
+
+    def test_tool_start_in_current_turn_is_implicit_reasoning_end(self, parser):
+        assert parser.is_reasoning_end(
+            [_VELA_BOS_ID, _THINK_START_ID, _TEXT_ID, _TOOL_CALL_START_ID]
+        )
+
+    def test_boundary_with_thinking_disabled_is_end(self, mock_tokenizer):
+        parser = VelaParser(
+            mock_tokenizer, chat_template_kwargs={"enable_thinking": False}
+        )
+        assert parser.is_reasoning_end([_VELA_BOS_ID, _TEXT_ID])
+
+
+def test_single_tool_call(tool_parser, mock_request):
+    text = (
+        f"{TOOL_CALL_START}\n<function=get_weather>\n"
+        "<parameter=city>Tokyo</parameter>\n"
+        f"</function>\n{TOOL_CALL_END}"
+    )
+    result = tool_parser.extract_tool_calls(text, mock_request)
+
+    assert result.tools_called is True
+    assert result.tool_calls[0].function.name == "get_weather"
+    assert json.loads(result.tool_calls[0].function.arguments) == {"city": "Tokyo"}
+
+
+def test_basic_streaming(tool_parser, mock_request):
+    chunks = [
+        f"{TOOL_CALL_START}\n",
+        "<function=get_weather>\n",
+        "<parameter=city>Tokyo",
+        "</parameter>\n",
+        "</function>\n",
+        f"{TOOL_CALL_END}",
+    ]
+    results = simulate_tool_streaming(tool_parser, mock_request, chunks)
+
+    assert collect_function_name(results) == "get_weather"
+    assert json.loads(collect_tool_arguments(results)) == {"city": "Tokyo"}
+
+
+def test_reasoning_then_tool_call(parser):
+    text = (
+        f"{THINK_START}I need to read the file.{THINK_END}"
+        f"{TOOL_CALL_START}\n<function=read>\n"
+        "<parameter=path>/tmp/x</parameter>\n"
+        f"</function>\n{TOOL_CALL_END}"
+    )
+    reasoning, _ = parser.extract_reasoning(text, None)
+    assert reasoning == "I need to read the file."
+    assert TOOL_CALL_START not in reasoning
+
+
+def test_streaming_think_end_and_tool_call_same_delta(parser):
+    """`</vela:think>` and `<vela:tool_call>` in one delta must not leak."""
+    reasoning, content = simulate_reasoning_streaming(
+        parser,
+        [
+            "Let me list the directory.",
+            f"{THINK_END}{TOOL_CALL_START}",
+            "<function=read>",
+        ],
+        [(1,), (_THINK_END_ID, _TOOL_CALL_START_ID), (2,)],
+    )
+    assert reasoning == "Let me list the directory."
+    assert THINK_END not in reasoning
+    assert TOOL_CALL_START not in reasoning
+    assert content is not None
+
+
+def test_registered_in_managers(mock_tokenizer):
+    reasoning_cls = ReasoningParserManager.get_reasoning_parser("vela")
+    tool_cls = ToolParserManager.get_tool_parser("vela")
+
+    assert reasoning_cls is VelaParserReasoningAdapter
+    assert issubclass(tool_cls, VelaParserToolAdapter)
+    assert tool_cls.structural_tag_model is None
+
+    parser_cls = ParserManager.get_parser(
+        tool_parser_name="vela",
+        reasoning_parser_name="vela",
+        enable_auto_tools=True,
+        tokenizer=mock_tokenizer,
+    )
+    assert parser_cls is not None
+
+
+@pytest.mark.parametrize("explicit_think_end", [True, False])
+def test_end_to_end_via_parser_manager(mock_tokenizer, explicit_think_end):
+    parser_cls = ParserManager.get_parser(
+        tool_parser_name="vela",
+        reasoning_parser_name="vela",
+        enable_auto_tools=True,
+        tokenizer=mock_tokenizer,
+    )
+    assert parser_cls is not None
+    unified = parser_cls(mock_tokenizer, _TOOLS)
+    request = ChatCompletionRequest(
+        model="test-model",
+        messages=[{"role": "user", "content": "hi"}],
+        tools=_TOOLS,
+    )
+    tool_call = (
+        f"{TOOL_CALL_START}\n<function=get_weather>\n"
+        "<parameter=city>\nParis\n</parameter>\n"
+        "<parameter=days>\n3\n</parameter>\n"
+        f"</function>\n{TOOL_CALL_END}"
+    )
+    end_marker = f"{THINK_END}\n\n" if explicit_think_end else ""
+    output = f"{THINK_START}Check the forecast.\n{end_marker}{tool_call}"
+
+    reasoning, content, tool_calls = unified.parse(
+        output, request, enable_auto_tools=True
+    )
+    assert reasoning is not None and reasoning.strip() == "Check the forecast."
+    assert not (content or "").strip()
+    assert tool_calls is not None and len(tool_calls) == 1
+    assert tool_calls[0].name == "get_weather"
+    assert json.loads(tool_calls[0].arguments) == {"city": "Paris", "days": 3}
+
+    # Verify streaming path through the same composed ParserManager parser
+    streaming_parser = parser_cls(mock_tokenizer, _TOOLS)
+    pieces = [
+        chunk
+        for part in re.split(r"(<[^>]*>)", output)
+        for chunk in (
+            [part] if part in _VELA_VOCAB else re.findall(r".{1,3}", part, re.S)
+        )
+        if chunk
+    ]
+    s_reasoning, s_name, s_args = "", None, ""
+    for i, piece in enumerate(pieces):
+        delta = streaming_parser.parse_delta(
+            piece,
+            [_VELA_VOCAB[piece]] if piece in _VELA_VOCAB else [],
+            request,
+            finished=i == len(pieces) - 1,
+        )
+        if delta is None:
+            continue
+        s_reasoning += delta.reasoning or ""
+        for tc in delta.tool_calls or []:
+            s_name = tc.function.name or s_name
+            s_args += tc.function.arguments or ""
+
+    assert s_reasoning.strip() == "Check the forecast."
+    assert s_name == "get_weather"
+    assert json.loads(s_args) == {"city": "Paris", "days": 3}
+=== NEW FILE: vllm/parser/vela.py ===
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+"""vela parser for tool calls and reasoning.
+
+vela shares the Qwen3 XML grammar; only the wrapper token strings and
+turn-boundary tokens differ::
+
+    <think>      -> <vela:think>
+    </think>     -> </vela:think>
+    <tool_call>  -> <vela:tool_call>
+    </tool_call> -> </vela:tool_call>
+    <|im_start|> -> <vela:bos>
+    <|im_end|>   -> <vela:eos>
+"""
+
+from __future__ import annotations
+
+from vllm.parser.qwen3 import Qwen3Parser
+
+
+class VelaParser(Qwen3Parser):
+    CONFIG_NAME = "vela"
+    THINK_START = "<vela:think>"
+    THINK_END = "</vela:think>"
+    TOOL_START = "<vela:tool_call>"
+    TOOL_END = "</vela:tool_call>"
+    TURN_BOUNDARIES = frozenset(("<vela:bos>", "<vela:eos>"))
+=== NEW FILE: vllm/reasoning/vela_engine_reasoning_parser.py ===
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+
+from vllm.parser.engine.registered_adapters import VelaParserReasoningAdapter
+
+__all__ = ["VelaParserReasoningAdapter"]
+=== NEW FILE: vllm/tool_parsers/vela_engine_tool_parser.py ===
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+
+from vllm.parser.engine.registered_adapters import VelaParserToolAdapter
+
+
+class VelaEngineToolParser(VelaParserToolAdapter):  # type: ignore[valid-type, misc]
+    structural_tag_model = None

@@ -1,0 +1,150 @@
+diff --git a/src/transformers/modeling_outputs.py b/src/transformers/modeling_outputs.py
+index 442de3e..d07b441 100755
+--- a/src/transformers/modeling_outputs.py
++++ b/src/transformers/modeling_outputs.py
+@@ -851,6 +851,44 @@ class CausalLMOutputWithPast(ModelOutput):
+     attentions: tuple[torch.Tensor, ...] | None = None
+ 
+ 
++@dataclass
++class CausalLMOutputWithLayerStats(ModelOutput):
++    """
++    Base class for causal language model (or autoregressive) outputs with per-layer statistics.
++
++    Args:
++        loss (`torch.Tensor` of shape `(1,)`, *optional*, returned when `labels` is provided):
++            Language modeling loss (for next-token prediction).
++        logits (`torch.Tensor` of shape `(batch_size, sequence_length, config.vocab_size)`):
++            Prediction scores of the language modeling head (scores for each vocabulary token before SoftMax).
++        cache (`Cache`, *optional*, returned when `use_cache=True` is passed or when `config.use_cache=True`):
++            It is a [`~cache_utils.Cache`] instance. For more details, see our [kv cache guide](https://huggingface.co/docs/transformers/en/kv_cache).
++
++            Contains pre-computed hidden-states (key and values in the self-attention blocks) that can be used (see
++            `cache` input) to speed up sequential decoding.
++        hidden_states (`tuple(torch.Tensor)`, *optional*, returned when `output_hidden_states=True` is passed or when `config.output_hidden_states=True`):
++            Tuple of `torch.Tensor` (one for the output of the embeddings, if the model has an embedding layer, +
++            one for the output of each layer) of shape `(batch_size, sequence_length, hidden_size)`.
++
++            Hidden-states of the model at the output of each layer plus the optional initial embedding outputs.
++        attentions (`tuple(torch.Tensor)`, *optional*, returned when `output_attentions=True` is passed or when `config.output_attentions=True`):
++            Tuple of `torch.Tensor` (one for each layer) of shape `(batch_size, num_heads, sequence_length,
++            sequence_length)`.
++
++            Attentions weights after the attention softmax, used to compute the weighted average in the self-attention
++            heads.
++        layer_stats (`tuple(torch.Tensor)`, *optional*, returned when `output_layer_stats=True` is passed or when `config.output_layer_stats=True`):
++            Tuple of `torch.Tensor` (one for each layer) containing per-layer statistics captured during the forward pass.
++    """
++
++    loss: torch.Tensor | None = None
++    logits: torch.Tensor | None = None
++    cache: Cache | None = None
++    hidden_states: tuple[torch.Tensor, ...] | None = None
++    attentions: tuple[torch.Tensor, ...] | None = None
++    layer_stats: tuple[torch.Tensor, ...] | None = None
++
++
+ @dataclass
+ class CausalLMOutputWithCrossAttentions(ModelOutput):
+     """
+diff --git a/src/transformers/utils/output_capturing.py b/src/transformers/utils/output_capturing.py
+index 4737043..b26de53 100644
+--- a/src/transformers/utils/output_capturing.py
++++ b/src/transformers/utils/output_capturing.py
+@@ -67,6 +67,8 @@ class OutputRecorder:
+         capture_initial_hidden_state  (bool): Whether to prepend the first module's input as the initial hidden state.
+         num_hidden_layers_key (str): The config attribute holding the number of layers captured, used to resolve negative
+             `output_hidden_states` indices.
++        transform (Callable[[torch.Tensor], torch.Tensor] | None): Optional callable applied to each captured tensor
++            before storing it.
+     """
+ 
+     target_class: type[nn.Module]
+@@ -75,6 +77,7 @@ class OutputRecorder:
+     class_name: str | None = None
+     capture_initial_hidden_state: bool = True
+     num_hidden_layers_key: str = "num_hidden_layers"
++    transform: Callable[[torch.Tensor], torch.Tensor] | None = None
+ 
+ 
+ class CompileableContextVar:
+@@ -118,7 +121,11 @@ _active_collector = CompileableContextVar("output_collector")
+ 
+ 
+ def install_output_capuring_hook(
+-    module: nn.Module, key: str, index: int, capture_initial_hidden_state: bool = True
++    module: nn.Module,
++    key: str,
++    index: int,
++    capture_initial_hidden_state: bool = True,
++    transform: Callable[[torch.Tensor], torch.Tensor] | None = None,
+ ) -> None:
+     """Install the forward hook needed to capture the output described by `key` and `index` in `module`."""
+ 
+@@ -126,7 +133,12 @@ def install_output_capuring_hook(
+         """Append to the captured `hidden_states`, or append `None` if the requested indices do not select it."""
+         hidden_states = collected_outputs["hidden_states"]
+         selection = collected_outputs.get("_hidden_states_layers")
+-        hidden_states.append(hidden_state if selection is None or len(hidden_states) in selection else None)
++        if selection is None or len(hidden_states) in selection:
++            if transform is not None:
++                hidden_state = transform(hidden_state)
++            hidden_states.append(hidden_state)
++        else:
++            hidden_states.append(None)
+ 
+     def output_capturing_hook(module, args, output):
+         # Get the current thread-local collector
+@@ -146,9 +158,11 @@ def install_output_capuring_hook(
+             return
+ 
+         if not isinstance(output, tuple):
+-            collected_outputs[key].append(output)
++            captured = transform(output) if transform is not None and output is not None else output
++            collected_outputs[key].append(captured)
+         elif output[index] is not None:
+-            collected_outputs[key].append(output[index])
++            captured = transform(output[index]) if transform is not None else output[index]
++            collected_outputs[key].append(captured)
+ 
+     module.register_forward_hook(output_capturing_hook)
+ 
+@@ -195,7 +209,9 @@ def recursively_install_hooks(
+                 if not matches:
+                     continue
+ 
+-            install_output_capuring_hook(parent_module, key, specs.index, specs.capture_initial_hidden_state)
++            install_output_capuring_hook(
++                parent_module, key, specs.index, specs.capture_initial_hidden_state, specs.transform
++            )
+ 
+ 
+ def install_all_output_capturing_hooks(model: PreTrainedModel, prefix: str | None = None) -> None:
+@@ -377,11 +393,25 @@ def capture_outputs(func=None, *, tie_last_hidden_states=True):
+                     if not tie_last or not collected_outputs[key] or collected_outputs[key][-1] is None:
+                         pass
+                     elif hasattr(outputs, "vision_hidden_states"):
++                        hidden_states_spec = capturable_flags.get("hidden_states")
++                        if isinstance(hidden_states_spec, list) and hidden_states_spec:
++                            hidden_states_spec = hidden_states_spec[-1]
++                        hidden_states_transform = getattr(hidden_states_spec, "transform", None)
++                        last_hs = outputs.vision_hidden_states
++                        if hidden_states_transform is not None and last_hs is not None:
++                            last_hs = hidden_states_transform(last_hs)
+                         collected_outputs[key] = collected_outputs[key][:-1]
+-                        collected_outputs[key].append(outputs.vision_hidden_states)
++                        collected_outputs[key].append(last_hs)
+                     elif hasattr(outputs, "last_hidden_state"):
++                        hidden_states_spec = capturable_flags.get("hidden_states")
++                        if isinstance(hidden_states_spec, list) and hidden_states_spec:
++                            hidden_states_spec = hidden_states_spec[-1]
++                        hidden_states_transform = getattr(hidden_states_spec, "transform", None)
++                        last_hs = outputs.last_hidden_state
++                        if hidden_states_transform is not None and last_hs is not None:
++                            last_hs = hidden_states_transform(last_hs)
+                         collected_outputs[key] = collected_outputs[key][:-1]
+-                        collected_outputs[key].append(outputs.last_hidden_state)
++                        collected_outputs[key].append(last_hs)
+ 
+                 outputs[key] = tuple(collected_outputs[key])
+ 

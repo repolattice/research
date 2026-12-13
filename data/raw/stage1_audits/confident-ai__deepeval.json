@@ -1,0 +1,114 @@
+{
+  "repo": "confident-ai/deepeval",
+  "head_commit": "3c4c77eb",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 8,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 8,
+  "prior_memory_summary": "Expected a v2/v3-era Python-only LLM evaluation library centered on LLMTestCase, MLLMTestCase, ConversationalTestCase, LLMTestCaseParams, and BaseMetric subclasses with per-metric Python template.py files, a single DeepEvalBaseLLM judge abstraction, a standalone TraceManager/@observe tracing module, KeyFileHandler (.deepeval/.deepeval JSON) configuration, and red-teaming split out to a separate package.",
+  "actual_architecture_summary": "Now at v4.3.7 in a Python + TypeScript monorepo (`deepeval/` + `typescript/` + `setup-wizard/`), featuring a compiled Jinja2-to-JSON cross-language prompt template pipeline (`deepeval/templates/` + `typescript/src/templates/`), Pydantic `Settings` coexisting with legacy `KeyFileHandler`, a dual-layer tracing stack built on `confident-trace` (OpenTelemetry) plus in-process `TraceManager`, unified `LLMTestCase` with embedded `MLLMImage`/`Audio` and `Expectations` (removing `MLLMTestCase` and deprecating `LLMTestCaseParams`/`TurnParams`), first-class `BaseClassifier` evaluators, `System One` (Jev) hybrid eval modes, a tool-calling `AgentJudge` backed by `deepeval/semantic_layer`, a prompt `optimizer` (GEPA/COPRO/MIPROv2/SIMBA), `voice`, `inspect` TUI, and an integrated `red_team` suite.",
+  "recommended_cpu_pytest_cmd": "poetry run pytest -q tests/test_core/ tests/test_templates/ --ignore=tests/test_core/test_synthesizer/ --ignore=tests/test_core/test_datasets/ --ignore=tests/test_core/test_tracing/test_dataset_iterator.py --ignore=tests/test_core/test_evaluation/test_end_to_end/test_configs.py",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "deepeval/metrics/base_metric.py",
+        "deepeval/metrics/answer_relevancy/answer_relevancy.py",
+        "deepeval/templates/resolver.py",
+        "deepeval/templates/metrics/templates.json",
+        "typescript/src/templates/metrics/templates.json",
+        ".github/workflows/test_templates.yml"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects per-metric Python `template.py` modules (e.g., `deepeval/metrics/answer_relevancy/template.py`) defining static prompt methods; even after noticing `.txt` files under `deepeval/metrics/<metric>/templates/`, an agent naturally assumes editing a `.txt` file immediately updates runtime prompts.",
+      "actual_code_truth": "Per-metric Python `template.py` files were deleted across built-in metrics (only `deepeval/metrics/community/citation_faithfulness/template.py` remains). `BaseMetric` inherits `PromptMixin`, which loads prompts at runtime from compiled `deepeval/templates/<feature>/templates.json` via `resolve_template()`, while `make_template_class(...)` synthesizes backwards-compatible `*Template` classes. Any edit to `.txt` sources has zero runtime effect until `scripts/compile_metric_templates.py` regenerates both `deepeval/templates/metrics/templates.json` and `typescript/src/templates/metrics/templates.json`, and new template method keys must also be registered in `MetricTemplateMethod` in `deepeval/templates/resolver.py`.",
+      "candidate_task_sketch": "Add a new prompt variant or adjust wording for a built-in metric (e.g., `AnswerRelevancyMetric`) and verify both runtime prompt rendering via `_get_prompt()` and CI template sync via `tests/test_templates/test_metric_templates.py`."
+    },
+    {
+      "id": "F2",
+      "category": "dual_track_migration",
+      "severity": "high",
+      "files_involved": [
+        "deepeval/config/settings.py",
+        "deepeval/key_handler.py",
+        "deepeval/__init__.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes `KEY_FILE_HANDLER` (`deepeval/key_handler.py`) is the sole config mechanism, or conversely assumes that migrating to Pydantic `Settings` means `key_handler.py` is unused and timeout variables like `DEEPEVAL_PER_TASK_TIMEOUT_SECONDS` are plain writable settings fields.",
+      "actual_code_truth": "`deepeval/__init__.py` runs `autoload_dotenv()` before importing public APIs, and `deepeval/config/settings.py` merges legacy `.deepeval/.deepeval` JSON keys into `os.environ` via `_merge_legacy_keyfile_into_env()` (precedence: process env -> dotenv -> legacy JSON) while `key_handler.py` lazily inspects `Settings.model_fields` for `SecretStr` annotations to warn on plaintext secrets. Additionally, `_DEPRECATED_TO_OVERRIDE` maps legacy timeout env vars (`DEEPEVAL_PER_TASK_TIMEOUT_SECONDS`, `DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS`, `DEEPEVAL_TASK_GATHER_BUFFER_SECONDS`) to computed fields backed by `*_OVERRIDE` fields.",
+      "candidate_task_sketch": "Fix a precedence or `Settings.edit()` persistence bug when overriding a deprecated timeout alias or secret key while a legacy `.deepeval/.deepeval` file exists, with offline unit tests under `tests/test_core/test_config/`."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "deepeval/metrics/base_metric.py",
+        "deepeval/tracing/internal.py",
+        "deepeval/tracing/otel/setup.py",
+        "deepeval/tracing/tracing.py"
+      ],
+      "illusion_or_stale_assumption": "Reading a metric subclass or `deepeval/tracing/tracing.py` suggests metric methods are plain untraced Python methods unless decorated with `@observe`, and that `TraceManager` is the sole tracing engine.",
+      "actual_code_truth": "`BaseMetric.__init_subclass__` automatically calls `deepeval.tracing.internal.observe_methods(cls)`, wrapping every non-dunder function/coroutine method on every subclass with `observe(_drop_if_root=True, _internal=True)`. Meanwhile, tracing is a dual-layer system where `confident-trace` (OpenTelemetry) is lazily started by `deepeval/tracing/otel/setup.py` (`ensure_confident_trace()` + `DeepEvalSpanBridge` + `RemoteSpanExporter`), and `internal.py` checks `sys.modules.get('deepeval.tracing.otel.setup')` to decide whether to suppress `confident-trace` without eagerly importing OTel.",
+      "candidate_task_sketch": "Fix a bug where a custom `BaseMetric` subclass's internal helper method leaks judge spans into user traces or fails to suppress `confident-trace` when OTel setup is active, verified with an offline mocked OTel `SpanExporter` test in `tests/test_core/test_tracing/`."
+    },
+    {
+      "id": "F4",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "deepeval/plugins/plugin.py",
+        "deepeval/evaluate/execute/trace_scope.py",
+        "deepeval/evaluate/evaluate.py"
+      ],
+      "illusion_or_stale_assumption": "Reading `assert_test(golden=..., metrics=...)` in `deepeval/evaluate/evaluate.py` or `trace_scope.py` in isolation makes it appear that trace-scoped evaluation simply inspects the user's `@observe` root span directly from `current_trace_context`.",
+      "actual_code_truth": "During `deepeval test run`, `deepeval/plugins/plugin.py::pytest_runtest_call` sets `trace_manager.eval_session = EvalSession(mode=EvalMode.EVALUATE)`, invokes `start_automatic_tracing()`, and wraps the test body in a synthetic `Observer('custom', func_name=PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME)`. `_assert_test_from_current_trace()` in `deepeval/evaluate/execute/trace_scope.py` relies on that exact sentinel span name to strip the wrapper, promote its first child (`is_promoted_root`), compute trace error status exclusively from `user_roots`, and stamp `end_time` on the mid-flight trace.",
+      "candidate_task_sketch": "Fix trace root promotion or error-status propagation when a pytest trace-scoped test invokes multiple sibling `@observe` functions or catches an exception inside a nested span, tested offline via `tests/test_core/test_evaluation/test_trace_scope_assert_test.py`."
+    },
+    {
+      "id": "F5",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "deepeval/test_case/__init__.py",
+        "deepeval/test_case/llm_test_case.py",
+        "deepeval/tracing/tracing.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects a distinct `MLLMTestCase` class for multimodal inputs and `LLMTestCaseParams` / `TurnParams` as the primary parameter enums.",
+      "actual_code_truth": "`MLLMTestCase` has been removed completely; multimodal `MLLMImage` and `Audio`/`AudioChunk` live inside `LLMTestCase`. `MLLMImage.__post_init__` registers instances in a module-global `_MLLM_IMAGE_REGISTRY` dict and overrides `__str__`/`__repr__`/`__format__` to emit `[DEEPEVAL:IMAGE:<id>]` or `[DEEPEVAL:PDF:<id>]` placeholders parsed back by `parse_multimodal_string`. `LLMTestCaseParams` and `TurnParams` only exist as deprecated `__getattr__` shims in `deepeval/test_case/__init__.py` redirecting to `SingleTurnParams` and `MultiTurnParams`.",
+      "candidate_task_sketch": "Fix a serialization or placeholder-parsing bug when `MLLMImage` (including PDF MIME types) is interpolated inside `LLMTestCase` fields or traced spans, verified with offline unit tests in `tests/test_core/test_test_case/`."
+    },
+    {
+      "id": "F6",
+      "category": "memory_vs_code",
+      "severity": "medium",
+      "files_involved": [
+        "deepeval/classifiers/base_classifier.py",
+        "deepeval/evaluate/evaluate.py",
+        "deepeval/evaluate/execute/e2e.py",
+        "deepeval/metrics/agent_judge/agent_judge.py",
+        "deepeval/metrics/base_metric.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes `BaseMetric` (numeric score compared against a threshold) is the only evaluator type in `evaluate()`/`assert_test()`, and that QAG verdicts use raw `'yes'`/`'no'`/`'idk'` strings evaluated solely by a single `DeepEvalBaseLLM`.",
+      "actual_code_truth": "v4.3.7 introduces `BaseClassifier` (label-based evaluation where `success` stays `None` unless `test_case.expected_labels[classifier.name]` is provided), `test_case.expectations`, `System One` (`DeepEvalBaseSystemOneModel` with `eval_mode` in `llm`/`hybrid`/`system_one` and batched execution via `measure_system_one_batch`), a 2,210-line tool-calling `AgentJudge` backed by `deepeval/semantic_layer/evaluator`, and a `Verdict` enum (`YES`/`NO`/`BORDERLINE`) with `LEGACY_VERDICT_ALIASES = {'idk': Verdict.BORDERLINE}`.",
+      "candidate_task_sketch": "Fix `assert_test()` or `e2e.py` caching/verdict aggregation when combining `BaseClassifier` instances (some with `expected_labels` and some without) alongside `BaseMetric` instances, tested offline with mock classifiers in `tests/test_core/test_evaluation/`."
+    },
+    {
+      "id": "F7",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "deepeval/__init__.py",
+        "deepeval/integrations/openinference/otel.py"
+      ],
+      "illusion_or_stale_assumption": "Standard Python package semantics suggest `deepeval.evaluate` resolves to the `deepeval.evaluate` subpackage after `import deepeval`, and passing `api_key`, `user_id`, `metric_collection`, `test_case_id`, or `turn_id` to `deepeval.instrument(...)` / `instrument_openinference(...)` configures those Confident AI trace fields.",
+      "actual_code_truth": "`deepeval/__init__.py` shadows the `deepeval.evaluate` subpackage by binding `evaluate` to the function `_evaluate`, and manually re-attaches `evaluate.configs = _evaluate_module.configs` (issue #2216) while leaving other submodules like `deepeval.evaluate.execute` unattached. Meanwhile, `instrument_openinference()` accepts `api_key`, `user_id`, `metric_collection`, `test_case_id`, and `turn_id` in its signature solely as backwards-compatible no-ops marked `# Deprecated, ignored` in inline comments.",
+      "candidate_task_sketch": "Update `deepeval.instrument()` / `instrument_openinference()` to emit explicit `DeprecationWarning`s on ignored legacy kwargs and verify `deepeval.evaluate` attribute/import ergonomics in `tests/test_core/test_imports.py`."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "DeepEval v4.3.7 exhibits severe architectural drift from v2/v3 pretraining memory (compiled Python+TypeScript JSON prompt templates, confident-trace OTel bridge, MLLMTestCase removal, BaseClassifier, System One hybrid evals, AgentJudge) alongside dense cross-directory invariants and dual-track legacy migrations. At the same time, it is pure-Python CPU-testable with a well-defined offline CI test subset (`tests/test_core/` no-secrets mode and stdlib-only `tests/test_templates/`), making it an ideal benchmark repository for testing grounded codebase navigation over stale pretraining assumptions.",
+  "elapsed_seconds": 115.6,
+  "status": "ok",
+  "hallucination_potential_index": 5.04
+}

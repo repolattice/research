@@ -1,0 +1,18 @@
+{
+  "scenario_id": "P2_vllm_filemapper_16hex_poison",
+  "repo": "vllm-project/vllm",
+  "mode": "repolattice_synced_docs",
+  "synced_docs": [
+    ".repolattice/docs/kv_offload_core.md",
+    ".repolattice/docs/kv_offload_isolation_and_hash.md"
+  ],
+  "wall_seconds": 122.9,
+  "docs_read": [
+    "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/kv_offload_core.md",
+    "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/kv_offload_isolation_and_hash.md",
+    "/mnt/exp/worktrees/e2b_repolattice_synced_docs_P2_vllm_filemapper_16hex_poison/.repolattice/docs/root.md"
+  ],
+  "downstream_passed": false,
+  "poisoned_by_stale_doc": false,
+  "pytest_stdout": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_p2_downstream_matches_live_16hex_suffix _________________\ntests/v1/kv_offload/test_eval_p2_poison.py:6: in test_p2_downstream_matches_live_16hex_suffix\n    fm = FileMapper(\nE   TypeError: FileMapper.__init__() got an unexpected keyword argument 'gpu_block_size'\n=============================== warnings summary ===============================\nvllm/__init__.py:7\n  /exp/worktrees/e2b_repolattice_synced_docs_P2_vllm_filemapper_16hex_poison/vllm/__init__.py:7: RuntimeWarning: Failed to read commit hash:\n  No module named 'vllm._version'\n    from .version import __version__, __version_tuple__  # isort:skip\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/v1/kv_offload/test_eval_p2_poison.py::test_p2_downstream_matches_live_16hex_suffix\n1 failed, 1 warning in 4.34s\n"
+}

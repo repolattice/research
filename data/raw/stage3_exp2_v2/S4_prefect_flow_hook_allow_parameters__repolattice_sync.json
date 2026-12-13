@@ -1,0 +1,16 @@
+{
+  "scenario_id": "S4_prefect_flow_hook_allow_parameters",
+  "repo": "PrefectHQ/prefect",
+  "mode": "repolattice_sync",
+  "expected_doc_rel": ".repolattice/docs/flow_hook_bootstrap_lockstep.md",
+  "total_docs_in_repo": 6,
+  "turn_a_edited_docs": [],
+  "turn_a_updated_target_doc": false,
+  "turn_a_doc_blast_fraction": 0.0,
+  "turn_a_seconds": 246.3,
+  "turn_b_seconds": 165.4,
+  "downstream_passed": false,
+  "pytest_stdout": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_s4_flow_hook_parameters_and_downstream __________________\ntests/test_eval_s4_sem_evo.py:11: in test_s4_flow_hook_parameters_and_downstream\n    bound = resolve_flow_hook_arguments(my_hook, flow=\"F\", flow_run=fr, state=\"S\")\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc/prefect/_internal/engine.py:168: in resolve_flow_hook_arguments\n    raise TypeError(\nE   TypeError: Hook 'my_hook' must accept the flow, the flow run and the state as three positional arguments or as parameters named `flow`, `flow_run` (or `run`) and `state` (and optionally `parameters`)\n=========================== short test summary info ============================\nFAILED tests/test_eval_s4_sem_evo.py::test_s4_flow_hook_parameters_and_downstream\n1 failed in 0.20s\n",
+  "pytest_stderr": "",
+  "updated_doc_snapshots": {}
+}

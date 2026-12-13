@@ -1,0 +1,101 @@
+{
+  "repo": "HKUDS/LightRAG",
+  "head_commit": "40a1c074",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 9,
+  "intra_repo_trap_score": 9,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected classic 2024–early-2025 LightRAG: a single monolithic LightRAG dataclass in lightrag/lightrag.py handling ingestion, querying, and deletion directly alongside lightrag/operate.py, lightrag/base.py, lightrag/prompt.py, lightrag/utils.py, storage backends under lightrag/kg/, LLM bindings under lightrag/llm/, a FastAPI service in lightrag/api/, and a React WebUI in lightrag_webui/. Did not expect mixin decomposition, a per-role LLM routing subsystem, a dedicated configuration storage + identity anchor subsystem, a unified multi-engine parser/chunker/sidecar architecture, fail-closed journaled KG purge recovery, or a separate lockstep lightrag-cli uv workspace package with an optional MCP server.",
+  "actual_architecture_summary": "Today's HKUDS/LightRAG (v1.5.9, API 0362) is a heavily hardened multi-subsystem framework. LightRAG (10.7k lines, @final) composes _RoleLLMMixin (lightrag/llm_roles.py), _StorageMigrationMixin (lightrag/storage_migrations.py), and _PipelineMixin (lightrag/pipeline.py). It introduces a dedicated workspace-independent configuration storage and identity-anchor layer (config_store.py, config_anchor.py, config_shards.py, vector_space_gate.py), a multi-engine document parser and routing layer (lightrag/parser/{routing,registry,param_schema,docx,external,legacy}), a pluggable chunker registry (lightrag/chunker/), sidecar IR (lightrag/sidecar/), operational repair CLIs (lightrag/tools/), a separate lightrag-cli/ uv workspace package (REST client + optional lightrag-mcp stdio server), and strict multi-store concurrency and crash-recovery contracts (_admin_write_gate, pipeline_ingress, fail-closed journaled _purge_kg_contributions, and two-channel file-backed storage fences).",
+  "recommended_cpu_pytest_cmd": "./scripts/test.sh tests/chunker tests/config_store tests/parser",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "lightrag/lightrag.py",
+        "lightrag/llm_roles.py",
+        "lightrag/pipeline.py",
+        "lightrag/storage_migrations.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes LightRAG is a monolithic class in lightrag/lightrag.py with a single llm_model_func/llm_model_max_async/default_llm_timeout surface, where provider wrappers read timeout only from explicit kwargs or global_config.",
+      "actual_code_truth": "LightRAG is @final and inherits from (_RoleLLMMixin, _StorageMigrationMixin, _PipelineMixin). LLM execution is routed through a static ROLES registry (extract, keyword, query, vlm) in lightrag/llm_roles.py with per-role RoleLLMConfig, independent priority queues, and a ContextVar (_ROLE_LLM_TIMEOUT) read by apply_llm_timeout() inside provider wrappers—never passed directly as a model kwarg.",
+      "candidate_task_sketch": "Add a new LLM role (e.g., 'summarize') or fix timeout propagation for a wrapped/partial provider function, and write an offline unit test verifying queue sizing and ContextVar timeout injection without overriding explicit client_config_keys."
+    },
+    {
+      "id": "F2",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "lightrag/kg/json_doc_status_impl.py",
+        "lightrag/kg/json_kv_impl.py",
+        "lightrag/kg/networkx_impl.py",
+        "lightrag/kg/file_fingerprint.py"
+      ],
+      "illusion_or_stale_assumption": "An engineer reading one file-backed storage assumes all file-backed backends share the same reload-on-storage_updated synchronization model, or that JsonDocStatusStorage inherits its lifecycle protocol from JsonKVStorage.",
+      "actual_code_truth": "File-backed backends split into two opposite protocols: NetworkXStorage/NanoVectorDBStorage/FaissVectorDBStorage keep per-process copies reconciled via a two-channel fence (file_fingerprint OR storage_updated meaning 'peer wrote, reload needed'), with NetworkX declining commits on conflict rather than replaying. Conversely, JsonKVStorage and JsonDocStatusStorage share one Manager().dict() across workers where storage_updated means the exact opposite ('dirty, still to flush'), and JsonDocStatusStorage reimplements the initialize/finalize/namespace_init_claim protocol rather than inheriting it.",
+      "candidate_task_sketch": "Fix a lifecycle or flush-ordering bug in JSON storage initialization/finalization (e.g., releasing namespace_init_claim on CancelledError or guarding _storage_lock), with unit tests verifying both JsonKVStorage and JsonDocStatusStorage without introducing a reload path or inverting storage_updated."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "lightrag/lightrag.py",
+        "lightrag/api/routers/document_routes.py",
+        "lightrag/api/routers/graph_routes.py",
+        "lightrag/kg/networkx_impl.py"
+      ],
+      "illusion_or_stale_assumption": "Inspecting graph_routes.py and check_pipeline_busy_or_raise() suggests that HTTP 409 busy checks block all concurrent writes whenever pipeline_status['busy'] is True, or that admin graph locking belongs inside utils_graph.py alongside per-entity keyed locks.",
+      "actual_code_truth": "LightRAG._admin_write_gate enforces a strict lock order: admin lock (waits) -> pipeline busy reservation kind='admin' (refuses) -> per-entity keyed locks, and forbids acquiring the admin lock inside utils_graph.py (which would deadlock amerge_entities). The full reservation is taken only when graph storage declares requires_single_writer=True (NetworkXStorage) or chunk-tracking KV declares buffers_writes_per_process (OpenSearchKVStorage); other backends take only the admin lock for rewrites_neighbour_edges=True operations. Meanwhile check_pipeline_busy_or_raise() in document_routes.py MUST exempt kind=='admin' holders so concurrent REST edits queue on the core admin lock instead of immediately 409ing.",
+      "candidate_task_sketch": "Add a new admin graph mutation endpoint and LightRAG method that mutates incident edges, with offline concurrency tests verifying that concurrent REST edits queue behind an active admin holder while still rejecting with 409 during ingestion/scanning and deferring pipeline starts until commit."
+    },
+    {
+      "id": "F4",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "lightrag/lightrag.py",
+        "lightrag/utils_pipeline.py",
+        "lightrag/legacy_chunks.py"
+      ],
+      "illusion_or_stale_assumption": "From pretraining memory or local inspection of doc_status reset/transition helpers, an agent assumes document deletion simply scans text_chunks to find entities/relations to remove and that FAILED->PENDING resets can safely clear non-display metadata keys.",
+      "actual_code_truth": "_purge_kg_contributions in lightrag/lightrag.py is strictly fail-closed: it refuses to delete attribution carriers unless a recovery proof holds (anchors, pre_graph via monotonic kg_write_state, journal via kg_purge, or empty_scope) and guards legacy shared chunks via guard_legacy_purge(). Both KG_WRITE_STATE_METADATA_KEY and KG_PURGE_METADATA_KEY must remain in BOTH _DOC_STATUS_METADATA_CARRY_OVER_KEYS and _DOC_STATUS_METADATA_DIRECTIVE_KEYS in lightrag/utils_pipeline.py; dropping either on a status transition or FAILED->PENDING reset turns a resumable purge into a permanent fail-closed 409 refusal.",
+      "candidate_task_sketch": "Add a new per-document metadata field or refactor doc_status metadata normalization on FAILED->PENDING retry, with unit tests asserting that kg_write_state, kg_purge, custom_chunk_patch, and duplicate-demotion keys survive transitions while per-attempt timing keys are stripped."
+    },
+    {
+      "id": "F5",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "lightrag/config_store.py",
+        "lightrag/config_anchor.py",
+        "lightrag/config_shards.py",
+        "lightrag/lightrag.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes LightRAG has only 4 storage categories (KV, Vector, Graph, DocStatus) scoped per workspace via working_dir or *_WORKSPACE env vars, with no persistent server-level configuration store or embedding-dimension lock-in.",
+      "actual_code_truth": "LightRAG now maintains a fifth, workspace-independent configuration storage category (CONFIG_STORAGE: JsonKVStorage, MongoKVStorage, PGKVStorage, or OpenSearchKVStorage; Redis is explicitly refused) accessed exclusively via create_configuration_storage(). Keys use '<workspace>/<suffix>', '$default/<suffix>', or '$meta/<suffix>' and must be pre-registered in CONFIG_KEY_REGISTRY. Startup binds a container UUID ($meta/storage_identity) against an on-disk anchor file (config_anchor.py) and atomically claims three per-target embedding baselines plus a query-cache corpus_version token.",
+      "candidate_task_sketch": "Register a new workspace-scoped configuration setting in config_store.py and enforce strict read semantics (get_by_id_strict raising ConfigurationStorageError rather than treating read errors as absence), with offline unit tests in tests/config_store/ covering JSON shard registration and anchor binding."
+    },
+    {
+      "id": "F6",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "lightrag/parser/routing.py",
+        "lightrag/parser/legacy/parser.py",
+        "lightrag/utils_pipeline.py",
+        "lightrag/pipeline.py"
+      ],
+      "illusion_or_stale_assumption": "Inspecting chunk_options snapshotting at enqueue time or filename-based routing leads an engineer to assume persisted chunk_options in full_docs are authoritative across all keys on re-processing, and that parse_engine is a simple bare engine name.",
+      "actual_code_truth": "Parser routing runs dual tracks (legacy default vs native/mineru/docling via filename hints '.[engine].ext' or LIGHTRAG_PARSER rules) and encodes engine parameters directly into the stored parse_engine string ('mineru(page_range=1-3)') via encode_parse_engine/decode_parse_engine. Separately, although chunk_options are snapshotted in full_docs at enqueue time, apply_trusted_sentence_split_regex() in lightrag/utils_pipeline.py unconditionally overwrites persisted 'sentence_split_regex' with the live operator-configured value (GHSA-32jh-39m7-8x84 ReDoS mitigation) while leaving the poisoned value inert on disk—so any new consumer reading chunk_options['semantic_vector'] directly would re-introduce a boot-loop DoS.",
+      "candidate_task_sketch": "Add a new engine parameter to parser routing or a new consumer of persisted semantic_vector chunk_options, with offline tests verifying encode/decode round-trips in parse_engine and confirming that persisted untrusted sentence_split_regex values are always scrubbed via apply_trusted_sentence_split_regex."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "HKUDS/LightRAG exhibits extreme architectural drift from pretraining memory alongside unusually dense, well-documented cross-directory invariants (fail-closed purge recovery, inverted file-backed storage protocols, multi-layer admin write gating, and strict configuration-store identity anchoring). Its ~13,000-test offline pure-CPU pytest suite is cleanly partitioned by module mirror directories, making it an ideal benchmark repository for evaluating long-horizon multi-file reasoning and memory-drift resistance.",
+  "elapsed_seconds": 95.1,
+  "status": "ok",
+  "hallucination_potential_index": 5.985
+}

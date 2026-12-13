@@ -1,0 +1,92 @@
+{
+  "repo": "OpenHands/OpenHands",
+  "head_commit": "e996d77",
+  "prior_familiarity_score": 8,
+  "memory_drift_score": 10,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 1,
+  "prior_memory_summary": "Expected a Python-centric monorepo (formerly OpenDevin) with pyproject.toml, an openhands/ Python package (controller/AgentController, events/EventStream/Action/Observation, runtime/DockerRuntime/EventStreamRuntime, agenthub/CodeActAgent, llm/LLM, server FastAPI+Socket.IO, memory/Microagent), an evaluation/ harness, a secondary frontend/ directory, and a Python pytest unit-test suite under tests/unit/.",
+  "actual_architecture_summary": "The entire Python backend, SDK, Agent Server, agents, tools, and event engine have been extracted out to OpenHands/software-agent-sdk. OpenHands/OpenHands is now exclusively @openhands/agent-canvas (v1.53.0): a TypeScript/React 19/Vite 8/React Router 8/Electron 45 frontend, library package, and Node.js local-stack orchestrator (src/, scripts/, electron/, config/defaults.json, package.json) consuming @openhands/typescript-client. There is no pyproject.toml, no openhands/ Python package, and no pytest suite; unit tests are TypeScript Vitest suites in __tests__/ and src/**/*.test.ts(x) (node_modules not preinstalled), and tests/e2e/ contains Playwright suites.",
+  "recommended_cpu_pytest_cmd": "N/A (no Python package, pyproject.toml, or pytest unit test suite exists in this repo; after `npm ci`, fast offline pure-CPU TypeScript unit tests run via `npm run make-i18n && npx vitest run __tests__/api __tests__/stores`)",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "package.json",
+        "config/defaults.json",
+        "AGENTS.md"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes OpenHands/OpenHands owns the Python AgentController, EventStream, DockerRuntime, FastAPI server, and pytest unit tests under openhands/ and tests/unit/.",
+      "actual_code_truth": "All Python runtime/agent/server code moved to OpenHands/software-agent-sdk. This repository is strictly the @openhands/agent-canvas TypeScript frontend + Node launcher + Electron desktop wrapper, pinning external Python packages (openhands-agent-server, openhands-automation) in config/defaults.json and consuming the backend through @openhands/typescript-client.",
+      "candidate_task_sketch": "Add a compatibility gate or launcher option for a new Agent Server endpoint; a memory-driven agent tries to edit nonexistent openhands/server/ Python routes instead of raising compatibility.minimumAgentServer in config/defaults.json and updating src/api/ + Vitest tests."
+    },
+    {
+      "id": "F2",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "src/types/agent-server/session-frames.ts",
+        "src/contexts/conversation-websocket-context.tsx",
+        "src/stores/use-event-store.ts"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects frontend-backend live streaming to use Socket.IO emitting raw Action/Observation objects directly into a Redux/React event array.",
+      "actual_code_truth": "Live streaming uses a native WebSocket hook at /sockets/session/{conversation_id} receiving typed SessionFrame envelopes (sync, durable, transient, item_started, delta, item_aborted, error) defined in src/types/agent-server/session-frames.ts (a temporary local mirror of software-agent-sdk #4807/#4822), with streaming slot lifecycles and timestamp-sorted REST pagination merged in the global Zustand store src/stores/use-event-store.ts.",
+      "candidate_task_sketch": "Handle a new streaming frame type or fix duplicate events on reconnect/history pagination; a bare agent unaware of SessionFrame envelopes, SeqCursor, and loadedConversationId/loadedConversationScope invariants in use-event-store.ts will break streaming slot retirement or wipe events on Settings-to-Conversation remounts."
+    },
+    {
+      "id": "F3",
+      "category": "stale_comment_or_doc",
+      "severity": "medium",
+      "files_involved": [
+        "src/api/event-service/event-service.api.ts"
+      ],
+      "illusion_or_stale_assumption": "Lines 91-92 of EventService.searchEvents claim: 'We attempt the full request first and fall back to a limit-only request on failure.' An agent reading the top comment assumes failed filtered cloud searches issue a second limit-only HTTP call.",
+      "actual_code_truth": "The catch block (lines 123-137) deliberately does NOT issue a limit-only fallback request (which would cause infinite pagination loops by returning already-loaded newest events); instead, when filter params are present and strictPagination is false, it logs a warning and returns { items: [], next_page_id: null }.",
+      "candidate_task_sketch": "Modify cloud event history pagination retry/error handling in EventService.searchEvents and update src/api/event-service/event-service.api.test.ts; an agent trusting the stale comment will implement or assert a second limit-only fetch and break pagination termination."
+    },
+    {
+      "id": "F4",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "src/api/backend-registry/active-store.ts",
+        "src/api/agent-server-client-options.ts"
+      ],
+      "illusion_or_stale_assumption": "Checking backend.kind === 'local' on getActiveBackend().backend seems sufficient to know a local Agent Server is configured, or an agent assumes local-protocol services can fall back to any registered local backend when a Cloud backend is selected.",
+      "actual_code_truth": "The sentinel NO_BACKEND in active-store.ts has kind: 'local' with empty host/apiKey, requiring callers to check !isNoBackend(backend) or use getEffectiveLocalBackend(). Moreover, getEffectiveLocalBackend() intentionally returns null whenever the active backend is cloud (never borrowing another registered local backend), causing getAgentServerClientOptions() to throw NoBackendAvailableError unless host or conversationUrl is explicitly overridden.",
+      "candidate_task_sketch": "Add a new Agent Server API client helper that supports both Local and Cloud active backends; an agent checking active.kind === 'local' without isNoBackend() or calling getAgentServerClientOptions() without conversationUrl override will fail when the registry is empty or Cloud is active."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "src/api/agent-server-config.ts",
+        "scripts/static-server.mjs"
+      ],
+      "illusion_or_stale_assumption": "Reading src/api/agent-server-config.ts suggests deployment config is controlled via import.meta.env.VITE_* variables, that LOCK_TO_CLOUD_WINDOW_KEY is a single internal constant, and that default working directory is '/workspace/project'.",
+      "actual_code_truth": "Published static/CLI/Docker bundles ship with empty VITE_* vars and rely on scripts/static-server.mjs injecting 8 hardcoded window.__AGENT_CANVAS_* globals inline into index.html plus mutating localStorage['openhands-agent-server-config'].sessionApiKey on page load. LOCK_TO_CLOUD_WINDOW_KEY is duplicated as a raw literal across both files, and DEFAULT_WORKING_DIR is relative 'workspace/project' (no leading slash).",
+      "candidate_task_sketch": "Add a new runtime-configurable deployment flag (e.g., locked cloud auth option or custom base path) across dev and published static-server modes; an agent reading only src/api/agent-server-config.ts will wire VITE_* without adding the inline window.__AGENT_CANVAS_* injection in scripts/static-server.mjs, breaking prebuilt CLI/Docker deployments."
+    },
+    {
+      "id": "F6",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "src/api/event-service/event-service.api.ts",
+        "src/api/cloud/proxy.ts",
+        "src/api/cloud/client.ts"
+      ],
+      "illusion_or_stale_assumption": "The function name callCloudProxy() and CloudClient's proxy config suggest all Cloud conversation requests route through a single backend proxy using uniform Bearer auth and URL paths.",
+      "actual_code_truth": "Cloud REST traffic is split across two hosts and auth schemes: event history uses callCloudProxy() against backend.host with Bearer auth, singular /api/v1/conversation/{id}/events/search, and conditional X-Org-Id (only attached when target.id === active.backend.id via activeOrgForBackend() to avoid org/API-key mismatches), whereas live runtime endpoints (getEventCount, respondToConfirmation) bypass callCloudProxy() and call conversation.conversation_url directly via ConversationClient with X-Session-API-Key and plural /api/conversations/{id}/....",
+      "candidate_task_sketch": "Add a new Cloud conversation endpoint (e.g., fetching live runtime status vs. persisted history) with multi-org support; an agent routing runtime calls through callCloudProxy() or unconditionally attaching active.orgId to non-active backend calls will trigger 401/403 or 404 failures in Cloud mode."
+    }
+  ],
+  "overall_suitability_verdict": "weak_candidate",
+  "verdict_rationale": "Although OpenHands/OpenHands exhibits extreme pretraining memory drift (10/10) and rich cross-directory invariants (8/10), it is a weak candidate for a Python/pytest evaluation harness because the entire Python codebase and pytest suite were moved out to OpenHands/software-agent-sdk, leaving a pure TypeScript/React/Node repository tested with Vitest (and without preinstalled node_modules). For Python/pytest auditing, target OpenHands/software-agent-sdk instead; only include OpenHands/OpenHands if the benchmark supports Node 24+ and Vitest.",
+  "elapsed_seconds": 119.3,
+  "status": "ok",
+  "hallucination_potential_index": 4.004
+}

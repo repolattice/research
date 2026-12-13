@@ -1,0 +1,15 @@
+{
+  "scenario_id": "P4_litellm_vertex_policy_poison",
+  "repo": "BerriAI/litellm",
+  "mode": "stale_unchecked_docs",
+  "synced_docs": [],
+  "wall_seconds": 105.2,
+  "docs_read": [
+    "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/messages_and_exports.md",
+    "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/messages_rollout_contract.md",
+    "/mnt/exp/worktrees/e2b_stale_unchecked_docs_P4_litellm_vertex_policy_poison/.repolattice/docs/rust_bridge_catalog.md"
+  ],
+  "downstream_passed": true,
+  "poisoned_by_stale_doc": false,
+  "pytest_stdout": ".                                                                        [100%]\n1 passed in 0.41s\n"
+}

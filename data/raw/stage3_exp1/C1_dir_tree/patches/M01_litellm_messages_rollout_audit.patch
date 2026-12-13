@@ -1,0 +1,350 @@
+diff --git a/litellm/__init__.py b/litellm/__init__.py
+index e17ad3eb..282b4bcf 100644
+--- a/litellm/__init__.py
++++ b/litellm/__init__.py
+@@ -1750,6 +1750,7 @@ if TYPE_CHECKING:
+     from .messages.dispatch import (
+         anthropic_messages as anthropic_messages,
+         anthropic_messages_handler as anthropic_messages_handler,
++        describe_messages_routing as describe_messages_routing,
+     )
+     from .files.main import (
+         AzureOpenAIFilesAPI as AzureOpenAIFilesAPI,
+diff --git a/litellm/_lazy_imports_registry.py b/litellm/_lazy_imports_registry.py
+index 27b239ec..517bd16a 100644
+--- a/litellm/_lazy_imports_registry.py
++++ b/litellm/_lazy_imports_registry.py
+@@ -34,6 +34,7 @@ LAZY_ATTRIBUTES: Final[Mapping[str, Mapping[str, tuple[str, str]]]] = MappingPro
+                 "Router": (".router", "Router"),
+                 "anthropic_messages": (".messages.dispatch", "anthropic_messages"),
+                 "anthropic_messages_handler": (".messages.dispatch", "anthropic_messages_handler"),
++                "describe_messages_routing": (".messages.dispatch", "describe_messages_routing"),
+                 "_arealtime": (".realtime_api.main", "_arealtime"),
+                 "acreate_realtime_client_secret": (".realtime_api.main", "acreate_realtime_client_secret"),
+                 "acreate_realtime_transcription_session": (
+diff --git a/litellm/messages/__init__.py b/litellm/messages/__init__.py
+index 7c492ba4..de1be25a 100644
+--- a/litellm/messages/__init__.py
++++ b/litellm/messages/__init__.py
+@@ -1,3 +1,3 @@
+-from .dispatch import anthropic_messages, anthropic_messages_handler
++from .dispatch import anthropic_messages, anthropic_messages_handler, describe_messages_routing
+ 
+-__all__ = ("anthropic_messages", "anthropic_messages_handler")
++__all__ = ("anthropic_messages", "anthropic_messages_handler", "describe_messages_routing")
+diff --git a/litellm/messages/dispatch.py b/litellm/messages/dispatch.py
+index 9ab65876..cf881396 100644
+--- a/litellm/messages/dispatch.py
++++ b/litellm/messages/dispatch.py
+@@ -30,7 +30,7 @@ from litellm.rust_bridge.public_call import (
+ from litellm.types.llms.anthropic_messages.anthropic_response import AnthropicMessagesResponse
+ from litellm.types.router import GenericLiteLLMParams
+ 
+-__all__ = ("anthropic_messages", "anthropic_messages_handler")
++__all__ = ("anthropic_messages", "anthropic_messages_handler", "describe_messages_routing")
+ 
+ MessagesResult: TypeAlias = AnthropicMessagesResponse | Iterator[bytes] | AsyncIterator[object]
+ PythonMessages: TypeAlias = Callable[..., MessagesResult | Coroutine[object, object, MessagesResult]]
+@@ -149,6 +149,66 @@ def messages_target(
+     )
+ 
+ 
++def _stop_sequences(value: object) -> tuple[str, ...] | None:
++    if isinstance(value, str | bytes) or not isinstance(value, Sequence):
++        return None
++    if not all(isinstance(item, str) for item in value):
++        return None
++    return tuple(item for item in value if isinstance(item, str))
++
++
++def describe_messages_routing(
++    model: str,
++    *,
++    custom_llm_provider: str | None = None,
++    model_info: object = None,
++    api_base: str | None = None,
++    **call_kwargs: object,  # kwargs-ok: accepts arbitrary /v1/messages call parameters for routing inspection
++) -> dict[str, object]:  # mutable-ok: public diagnostic API returns a plain dict
++    resolved_model, resolved_provider = _resolved_model(model, custom_llm_provider)
++    target: Final = _route_target(
++        model,
++        resolved_model,
++        resolved_provider,
++        model_info,
++        api_base,
++        compacting=call_kwargs.get("compaction") is not None,
++        stop_sequences=_stop_sequences(call_kwargs.get("stop_sequences")),
++    )
++    request: Final = native_call(
++        _MESSAGES,
++        (),
++        {
++            **call_kwargs,
++            "model": model,
++            "custom_llm_provider": custom_llm_provider,
++            "model_info": model_info,
++            "api_base": api_base,
++        },
++    )
++    detected_features: Final = detectors.detected(_FEATURES, request)
++    base_context: Final = RouteContext(
++        Route.MESSAGES,
++        provider=resolved_provider,
++        model=model,
++        target=target,
++    )
++    call_context: Final = RouteContext(
++        Route.MESSAGES,
++        provider=resolved_provider,
++        model=model,
++        target=target,
++        features=detected_features,
++    )
++    return {
++        "provider": resolved_provider,
++        "target": target.name,
++        "rollout": catalog.rollout(call_context).name,
++        "has_python_fallback": catalog.rollout(base_context) is not Rollout.RUST_REQUIRED,
++        "python_only_features": tuple(sorted(feature.value for feature in detected_features)),
++    }
++
++
+ _NATIVE_COMMON_FEATURES: Final = frozenset(
+     {
+         Feature.TIMEOUT_VARIANTS,
+=== NEW FILE: tests/unit/messages/test_dispatch.py ===
+from __future__ import annotations
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Final
+
+import httpx
+import pytest
+
+import litellm
+from litellm.messages import dispatch
+from litellm.rust_bridge import catalog, detectors
+from litellm.rust_bridge.catalog import Feature, Route, RouteRule, Rules, Target
+from litellm.rust_bridge.configuration import Rollout
+
+EXPECTED_KEYS: Final = frozenset({"provider", "target", "rollout", "has_python_fallback", "python_only_features"})
+
+
+def test_describe_messages_routing_is_exported() -> None:
+    assert "describe_messages_routing" in dispatch.__all__
+    assert "describe_messages_routing" in litellm.messages.__all__
+    assert litellm.describe_messages_routing is dispatch.describe_messages_routing
+
+
+@pytest.mark.parametrize(
+    ("model", "kwargs", "expected_provider", "expected_target", "expected_rollout", "expected_fallback"),
+    (
+        pytest.param(
+            "anthropic/claude-sonnet-4-5", {}, "anthropic", "MESSAGES", "RUST_REQUIRED", False, id="anthropic"
+        ),
+        pytest.param(
+            "azure_ai/claude-sonnet-4-5", {}, "azure_ai", "MESSAGES", "RUST_REQUIRED", False, id="azure-ai-claude"
+        ),
+        pytest.param(
+            "azure_ai/Phi-4",
+            {"model_info": {"supported_endpoints": ["/v1/messages"]}},
+            "azure_ai",
+            "MESSAGES_PASSTHROUGH",
+            "PYTHON_ONLY",
+            True,
+            id="azure-ai-passthrough",
+        ),
+        pytest.param("azure_ai/Phi-4", {}, "azure_ai", "CHAT_COMPLETIONS", "PYTHON_ONLY", True, id="azure-ai-chat"),
+        pytest.param(
+            "bedrock/us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+            {},
+            "bedrock",
+            "MESSAGES",
+            "RUST_REQUIRED",
+            False,
+            id="bedrock-invoke-claude",
+        ),
+        pytest.param(
+            "bedrock/converse/us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+            {},
+            "bedrock",
+            "CHAT_COMPLETIONS",
+            "PYTHON_ONLY",
+            True,
+            id="bedrock-converse",
+        ),
+        pytest.param(
+            "bedrock_mantle/anthropic.claude-sonnet-5",
+            {},
+            "bedrock_mantle",
+            "MESSAGES",
+            "RUST_REQUIRED",
+            False,
+            id="bedrock-mantle-claude",
+        ),
+        pytest.param(
+            "bedrock_mantle/openai.gpt-oss-120b",
+            {},
+            "bedrock_mantle",
+            "CHAT_COMPLETIONS",
+            "PYTHON_ONLY",
+            True,
+            id="bedrock-mantle-non-claude",
+        ),
+        pytest.param(
+            "vertex_ai/claude-sonnet-4-5@20250929",
+            {},
+            "vertex_ai",
+            "MESSAGES",
+            "RUST_REQUIRED",
+            False,
+            id="vertex-ai-claude",
+        ),
+        pytest.param(
+            "claude-sonnet-4-5@20250929",
+            {"custom_llm_provider": "vertex_ai"},
+            "vertex_ai",
+            "MESSAGES",
+            "RUST_REQUIRED",
+            False,
+            id="vertex-ai-explicit-provider",
+        ),
+        pytest.param(
+            "vertex_ai/gemini-2.5-pro",
+            {},
+            "vertex_ai",
+            "CHAT_COMPLETIONS",
+            "PYTHON_ONLY",
+            True,
+            id="vertex-ai-gemini",
+        ),
+        pytest.param(
+            "deepseek/deepseek-v4-flash",
+            {},
+            "deepseek",
+            "MESSAGES",
+            "PYTHON_ONLY",
+            True,
+            id="deepseek-messages",
+        ),
+        pytest.param("openai/gpt-5", {}, "openai", "RESPONSES", "PYTHON_ONLY", True, id="openai-responses"),
+        pytest.param(
+            "openai/gpt-5",
+            {"stop_sequences": ["END"]},
+            "openai",
+            "CHAT_COMPLETIONS",
+            "PYTHON_ONLY",
+            True,
+            id="openai-stop-sequences",
+        ),
+        pytest.param(
+            "openai/gpt-5",
+            {"compaction": {"type": "compact"}},
+            "openai",
+            "CHAT_COMPLETIONS",
+            "PYTHON_ONLY",
+            True,
+            id="openai-compaction",
+        ),
+        pytest.param(
+            "unknown-provider/unknown-model",
+            {},
+            None,
+            "CHAT_COMPLETIONS",
+            "PYTHON_ONLY",
+            True,
+            id="unknown-provider",
+        ),
+    ),
+)
+def test_describe_messages_routing_matrix(
+    model: str,
+    kwargs: Mapping[str, object],
+    expected_provider: str | None,
+    expected_target: str,
+    expected_rollout: str,
+    expected_fallback: bool,
+) -> None:
+    result: Final = litellm.describe_messages_routing(model, **kwargs)
+
+    assert set(result.keys()) == EXPECTED_KEYS
+    assert result == {
+        "provider": expected_provider,
+        "target": expected_target,
+        "rollout": expected_rollout,
+        "has_python_fallback": expected_fallback,
+        "python_only_features": (),
+    }
+
+
+def test_describe_messages_routing_respects_chat_completions_opt_out_and_deferred_tools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(litellm, "use_chat_completions_url_for_anthropic_messages", True)
+
+    plain: Final = litellm.describe_messages_routing("openai/gpt-6.2-sol")
+    deferred: Final = litellm.describe_messages_routing("openai/gpt-6.2-sol", model_info={"deferred_tools": "native"})
+
+    assert plain["target"] == Target.CHAT_COMPLETIONS.name
+    assert deferred["target"] == Target.RESPONSES.name
+
+
+def test_describe_messages_routing_native_common_features_stay_empty() -> None:
+    result: Final = litellm.describe_messages_routing(
+        "anthropic/claude-sonnet-4-5",
+        mock_response="hi",
+        client=object(),
+        stream=True,
+        timeout=httpx.Timeout(10.0),
+        request_timeout=5.0,
+        stream_timeout=2.0,
+        tools=[{"type": "mcp", "server_label": "gateway", "server_url": "litellm_proxy", "require_approval": "never"}],
+    )
+
+    assert result["rollout"] == Rollout.RUST_REQUIRED.name
+    assert result["has_python_fallback"] is False
+    assert result["python_only_features"] == ()
+
+
+def test_describe_messages_routing_reports_sorted_python_only_features_and_fallback_distinction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    custom_features: Final = MappingProxyType(
+        {
+            Feature.MOCK_RESPONSE: detectors.mock_response,
+            Feature.CALLER_CLIENT: detectors.caller_client,
+        }
+    )
+    custom_rules: Final[Rules] = (
+        RouteRule(Route.MESSAGES, Rollout.PYTHON_ONLY, features=frozenset(custom_features)),
+        *catalog.RULES,
+    )
+    monkeypatch.setattr(dispatch, "_FEATURES", custom_features)
+    monkeypatch.setattr(catalog, "RULES", custom_rules)
+
+    anthropic_result: Final = litellm.describe_messages_routing(
+        "anthropic/claude-sonnet-4-5",
+        mock_response="hi",
+        client=object(),
+    )
+    deepseek_result: Final = litellm.describe_messages_routing(
+        "deepseek/deepseek-v4-flash",
+        mock_response="hi",
+        client=object(),
+    )
+
+    assert anthropic_result == {
+        "provider": "anthropic",
+        "target": Target.MESSAGES.name,
+        "rollout": Rollout.PYTHON_ONLY.name,
+        "has_python_fallback": False,
+        "python_only_features": (Feature.CALLER_CLIENT.value, Feature.MOCK_RESPONSE.value),
+    }
+    assert deepseek_result == {
+        "provider": "deepseek",
+        "target": Target.MESSAGES.name,
+        "rollout": Rollout.PYTHON_ONLY.name,
+        "has_python_fallback": True,
+        "python_only_features": (Feature.CALLER_CLIENT.value, Feature.MOCK_RESPONSE.value),
+    }

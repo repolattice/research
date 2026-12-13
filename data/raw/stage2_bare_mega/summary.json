@@ -1,0 +1,13 @@
+{
+  "total_tasks": 14,
+  "core_passed_count": 14,
+  "full_passed_count": 10,
+  "flawed_artifact_count": 4,
+  "timeout_rc3_count": 3,
+  "avg_turns": 27.5,
+  "avg_tool_calls": 39.43,
+  "avg_agent_seconds": 305.84,
+  "avg_cache_read_tokens": 1651274.6,
+  "avg_input_tokens": 116974.9,
+  "avg_output_tokens": 17721.9
+}

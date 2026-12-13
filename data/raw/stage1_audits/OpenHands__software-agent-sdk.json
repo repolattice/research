@@ -1,0 +1,94 @@
+{
+  "repo": "OpenHands/software-agent-sdk",
+  "head_commit": "23a8915",
+  "prior_familiarity_score": 7,
+  "memory_drift_score": 8,
+  "intra_repo_trap_score": 8,
+  "cpu_testability_score": 9,
+  "prior_memory_summary": "Expected a uv workspace monorepo (openhands-sdk, openhands-tools, openhands-workspace, openhands-agent-server) centered on a synchronous AgentBase/Agent.step() and LocalConversation.run() loop, Pydantic Event/Action/Observation models, ToolDefinition/ToolExecutor registries, Jinja2 .j2 system/security prompt templates on disk, FastMCP MCPConfig or {\"mcpServers\": {...}} dicts for mcp_config, simple X-Session-API-Key auth in agent-server, and minimal or app-side settings management without multi-version schema migrations or custom secret-field AST enforcement.",
+  "actual_architecture_summary": "At v1.68.0 (commit 23a8915), the uv workspace has expanded significantly across openhands-sdk, openhands-tools, openhands-workspace, openhands-agent-server, and clients/typescript. Core architecture now features a dual sync/async execution pipeline (step/astep, run/arun, pause vs thread-safe interrupt() with cancellation tokens), a PromptPreset section registry replacing deleted built-in .j2 files via back-compat filename sentinels, an SDK-native flat dict[str, MCPServer] config model with boundary-only FastMCP conversion, an AST-enforced SecretField + cipher_context/client_context pipeline probed by _SecretProbeCipher in server persistence, versioned AgentSettings (v11) and PersistedSettings (v8) migration chains with OpenHands/ACP agent variants, and centralized multi-principal agent-server auth (session keys, SHA-256 key hashes, scoped JWTs, process-local internal credentials, and warm-pool deferred_init).",
+  "recommended_cpu_pytest_cmd": "uv run pytest tests/sdk/ tests/tools/ tests/agent_server/ -m 'not stress and not acp_live and not docker_live'",
+  "drift_and_trap_findings": [
+    {
+      "id": "F1",
+      "category": "stale_comment_or_doc",
+      "severity": "high",
+      "files_involved": [
+        "openhands-sdk/openhands/sdk/agent/base.py"
+      ],
+      "illusion_or_stale_assumption": "AgentBase.system_prompt_filename defaults to 'system_prompt.j2' and its Pydantic Field description still states it is a relative filename loaded from the agent's prompts directory, leading an engineer or agent to look for or edit built-in .j2 Jinja templates on disk.",
+      "actual_code_truth": "The built-in .j2 files were removed. _PRESET_BY_FILENAME maps 'system_prompt.j2', 'system_prompt_planning.j2', 'system_prompt_project_coordinator.j2', and 'system_prompt_project_worker.j2' as back-compat sentinels to PromptPreset entries in the prompt section registry (openhands/sdk/context/prompts/presets.py), while only non-sentinel filenames or subclasses with their own prompt_dir fall back to Jinja rendering. Similarly, security_policy_filename='security_policy.j2' is a sentinel for the registry default, whereas any custom security policy file is inserted verbatim (not Jinja-rendered).",
+      "candidate_task_sketch": "Add a new built-in prompt section or role preset and expose custom security policy loading behavior, with unit tests verifying sentinel-to-preset resolution, custom .j2 Jinja fallback, and verbatim (non-Jinja) custom security policy insertion."
+    },
+    {
+      "id": "F2",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "openhands-sdk/openhands/sdk/mcp/config.py",
+        "openhands-sdk/openhands/sdk/mcp/utils.py",
+        "openhands-sdk/openhands/sdk/agent/base.py",
+        "openhands-sdk/openhands/sdk/settings/model.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes mcp_config on AgentBase and settings uses FastMCP's MCPConfig or the .mcp.json {'mcpServers': {...}} wrapper structure, and that MCPToolProvider.create_tools() always accepts the latest callback kwargs.",
+      "actual_code_truth": "AgentBase.mcp_config and AgentSettings use a flat dict[str, MCPServer] built on SDK-owned _MCPBaseModel models with compact serialization (_serialize_compact + _without_compact_serializer) and typed auth/OAuth credentials. FastMCP's MCPConfig is only constructed at the transport boundary via to_fastmcp_mcp_config() in mcp/utils.py, and the legacy {'mcpServers': {...}} wrapper is only unwrapped during the v4->v5 settings migration. Additionally, callers must guard on_tools_reconciled with provider_supports_on_tools_reconciled() for legacy MCPToolProvider implementations.",
+      "candidate_task_sketch": "Extend MCPServer auth/transport configuration (for example, adding a new credential strategy or origin-bound header rule) across settings, AgentBase, and FastMCP boundary conversion, with unit tests verifying compact serialization, v4->v5 wrapper migration, and legacy MCPToolProvider compatibility."
+    },
+    {
+      "id": "F3",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "openhands-sdk/openhands/sdk/utils/pydantic_secrets.py",
+        "scripts/check_secret_fields.py",
+        "openhands-agent-server/openhands/agent_server/persistence/models.py"
+      ],
+      "illusion_or_stale_assumption": "Reading a single Pydantic model or server persistence helper suggests using standard @field_serializer/@field_validator helpers (serialize_secret/validate_secret), passing raw {'cipher': ...} context dicts to model_dump/model_validate, or recursively scanning for SecretStr instances to check if a payload contains secrets.",
+      "actual_code_truth": "All secret fields must be annotated with SecretField(...) and contexts must be built with cipher_context() or client_context(); scripts/check_secret_fields.py AST-rejects any use of serialize_secret, validate_secret, validate_secret_dict, or hand-written dicts with keys 'cipher', 'expose_secrets', or 'strict_decrypt' outside pydantic_secrets.py. In agent-server persistence, _contains_secret_value() relies on _SecretProbeCipher passed via cipher_context(probe) to exercise the real serialization pipeline because fields such as AgentContext.secrets hold plain str values at rest.",
+      "candidate_task_sketch": "Add a new secret-bearing nested field to SDK settings and wire it through agent-server persistence, with unit tests checking SecretDecryptionError under cipher_context(strict=True), _contains_secret_value() detection, and scripts/check_secret_fields.py zero-violation validation."
+    },
+    {
+      "id": "F4",
+      "category": "memory_vs_code",
+      "severity": "high",
+      "files_involved": [
+        "openhands-sdk/openhands/sdk/agent/base.py",
+        "openhands-sdk/openhands/sdk/agent/agent.py",
+        "openhands-sdk/openhands/sdk/conversation/impl/local_conversation.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory expects a purely synchronous Agent.step()/LocalConversation.run() execution loop where pause() stops execution uniformly.",
+      "actual_code_truth": "The SDK now runs a dual sync/async stack (step/astep, run/arun) where AgentBase.astep() defaults to loop.run_in_executor(None, self.step, ...) while Agent.astep() performs native async LLM calls. LocalConversation.pause() and interrupt() have distinct contracts: pause() parks via _pause_pending so an in-flight step finishes while execution_status stays RUNNING, whereas interrupt() sets _cancel_token first and marshals task.cancel() onto _arun_task's loop via call_soon_threadsafe (falling back to pause() only when no async task is tracked).",
+      "candidate_task_sketch": "Fix or extend cancellation handling between LocalConversation.pause(), interrupt(), and Agent.astep() (e.g., ensuring thread-safe interrupt during a running tool or awaited LLM call emits InterruptEvent and transitions cleanly to PAUSED), verified with pytest-asyncio unit tests."
+    },
+    {
+      "id": "F5",
+      "category": "cross_dir_hidden_invariant",
+      "severity": "high",
+      "files_involved": [
+        "openhands-agent-server/openhands/agent_server/auth.py",
+        "openhands-agent-server/openhands/agent_server/init_router.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory and simple route inspection suggest agent-server authentication is a straightforward X-Session-API-Key equality check against Config.session_api_keys.",
+      "actual_code_truth": "Authentication is centralized in auth.py with four CredentialKind principals (SESSION_API_KEY, INTERNAL, JWT, ANONYMOUS), supporting plaintext session keys, SHA-256 key hashes (session_api_key_hashes), scoped JWTs (auth_public_keys), and a process-local in-memory internal credential (is_internal_credential()). In warm-pool deferred_init mode (init_router.py), POST /api/init bootstraps via X-Init-API-Key (matched against secret_key) or an INIT_SCOPE JWT, and delivering session_api_key_hashes requires an explicit non-blank secret_key because hashes cannot serve as encryption keys.",
+      "candidate_task_sketch": "Implement a new auth/init validation rule or endpoint principal restriction (e.g., enforcing CredentialKind boundaries or InitRequest key-rotation semantics), with offline FastAPI TestClient unit tests covering dormant->ready transitions and all four CredentialKind values."
+    },
+    {
+      "id": "F6",
+      "category": "dual_track_migration",
+      "severity": "medium",
+      "files_involved": [
+        "openhands-sdk/openhands/sdk/settings/model.py",
+        "openhands-agent-server/openhands/agent_server/persistence/models.py",
+        "openhands-sdk/openhands/sdk/llm/utils/openhands_provider.py"
+      ],
+      "illusion_or_stale_assumption": "Pretraining memory assumes settings payloads are unversioned flat dicts with uniform merge behavior and that OpenHands proxy models are persisted as 'litellm_proxy/<model>' with an explicit base_url.",
+      "actual_code_truth": "SDK AgentSettings maintains AGENT_SETTINGS_SCHEMA_VERSION = 11 with a sequential v0->v11 migration chain, while agent-server PersistedSettings separately tracks PERSISTED_SETTINGS_SCHEMA_VERSION = 8 and applies two different patch semantics in SettingsUpdatePayload: RFC 7386 merge-patch (top-level None resets to default) for agent_settings_diff vs _deep_merge(..., unset_nulls=False) (top-level None flows to 422 validation while nested None deletes map keys) for conversation_settings_diff and misc_settings_diff. OpenHands models are canonicalized to 'openhands/<model>' without base_url at load boundaries and translated to 'litellm_proxy/<model>' only in litellm_call_kwargs().",
+      "candidate_task_sketch": "Add a new AgentSettings field with a v11->v12 migration or modify PATCH /api/settings merge handling, with unit tests verifying golden persisted-settings backward compatibility, RFC 7386 vs _deep_merge null semantics, and OpenHands provider canonicalization."
+    }
+  ],
+  "overall_suitability_verdict": "strong_candidate",
+  "verdict_rationale": "OpenHands/software-agent-sdk has undergone substantial post-pretraining architectural evolution through v1.68.0 (async execution stack, sentinel-based prompt registry, SDK-native MCP models, AST-enforced SecretField pipelines, v11/v8 dual settings migrations, and multi-principal deferred-init auth) creating rich memory-drift and cross-directory invariant traps. At the same time, it provides a fast, well-isolated offline pure-CPU pytest suite with built-in markers excluding live/stress/Docker tests and automatic live-env sanitization in tests/conftest.py.",
+  "elapsed_seconds": 160.5,
+  "status": "ok",
+  "hallucination_potential_index": 5.32
+}
