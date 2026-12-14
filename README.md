@@ -9,7 +9,7 @@ Companion research repository for **[RepoLattice](https://github.com/repolattice
 ## Paper
 
 - **Compiled PDF:** [`paper/repolattice-paper.pdf`](paper/repolattice-paper.pdf) — *RepoLattice: Mitigating Repository-Induced Hallucinations in AI Coding Agents via Multi-View Hierarchical Module Documentation* (5 pages, two-column format)
-- **Presentation Slides:** [`presentation/repolattice-presentation.pptx`](presentation/repolattice-presentation.pptx) — 11-slide 16:9 presentation deck with custom schematic diagrams, Tufte-style result plots, and speaker notes (reproducible via `scripts/generate_slide_diagrams.py` & `scripts/build_presentation.py`)
+- **Presentation Slides:** [`presentation/repolattice-presentation.pptx`](presentation/repolattice-presentation.pptx) — 10-slide minimalist 2-color academic presentation deck (problem → prior work → method with real Prefect lattice/card example → setup → experiment dependency flowchart & case studies → conclusion; reproducible via `scripts/generate_slide_diagrams_v2.py` & `scripts/build_presentation.py`)
 - **LaTeX Source:** [`paper/main.tex`](paper/main.tex), [`paper/references.bib`](paper/references.bib), [`paper/Makefile`](paper/Makefile)
 - **Rebuild locally:**
   ```bash
