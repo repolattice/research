@@ -139,12 +139,13 @@ def make_prior_problems_2color() -> None:
 
     # Cutoff line
     ax.plot([0.38, 3.12], [3.18, 3.18], color=NAVY, lw=1.8, ls="--", zorder=5)
-    ax.text(1.75, 0.48, "真实大仓 60 子系统总长 120–155 KB", ha="center", va="center", fontsize=7.9, color=GRAY)
+    ax.text(1.75, 0.48, "等价写全 60 子系统（各 ~2 KB）即达 120–155 KB", ha="center", va="center", fontsize=7.6, color=GRAY)
 
     # Callouts right of the stacked bar
-    ax.text(3.22, 3.68, "1. O(N) 上下文膨胀\n    首轮塞满无关规则", ha="left", va="center", fontsize=8.5, color=INK, linespacing=1.3)
-    ax.text(3.22, 2.68, "2. ~24 KB 截断悬崖\n    尾部模块约束彻底消失", ha="left", va="center", fontsize=8.5, fontweight="bold", color=NAVY, linespacing=1.3)
-    ax.text(3.22, 1.55, "3. 单点 100% 写冲突\n    所有改动争抢同一文件\n    文档极易陈旧过期", ha="left", va="center", fontsize=8.5, color=INK, linespacing=1.3)
+    ax.text(3.20, 3.74, "容量二难：", ha="left", va="center", fontsize=8.8, fontweight="bold", color=NAVY)
+    ax.text(3.20, 3.22, "1. 写短了 (<24 KB)\n    装不下几十个子系统细粒度约束", ha="left", va="center", fontsize=8.2, color=INK, linespacing=1.28)
+    ax.text(3.20, 2.26, "2. 写全了 (120–155 KB)\n    撞上 ~24 KB 截断线，尾部全丢\n    且首轮塞满 O(N) 无关噪音", ha="left", va="center", fontsize=8.2, fontweight="bold", color=NAVY, linespacing=1.28)
+    ax.text(3.20, 1.18, "3. 单点 100% 写冲突\n    所有改动争抢同一文件，极易过期", ha="left", va="center", fontsize=8.2, color=INK, linespacing=1.28)
     arrow(ax, 3.16, 3.18, 2.95, 3.18, color=NAVY, lw=1.4)
 
     # Right panel top: Code Graph / Symbol Index
@@ -370,6 +371,116 @@ def make_vllm_structure_2color() -> None:
     print("Saved fig_vllm_structure_2color.png")
 
 
+def make_bootstrap_example_2color() -> None:
+    """Slide 6 visual: Concrete zero-token static bootstrap examples — raw repo evidence -> generated files."""
+    fig, ax = plt.subplots(figsize=(12.2, 5.45), facecolor=WHITE)
+    ax.set_facecolor(WHITE)
+    ax.set_xlim(0, 12.4)
+    ax.set_ylim(0, 5.85)
+    ax.axis("off")
+
+    # =========================================================================
+    # LEFT COLUMN: 4 Raw Repository Static Evidences (Real Examples)
+    # =========================================================================
+    ax.text(2.58, 5.62, "输入：仓内原始静态依据（纯 Python / AST，0 Token）", ha="center", va="center", fontsize=9.8, fontweight="bold", color=INK)
+
+    evidences = [
+        (
+            4.38,
+            1.02,
+            "1. 目录结构（git ls-files）",
+            "例（Prefect）：src/prefect/_internal/** (78 文件)\n"
+            "              src/prefect/runner/** (26 文件)",
+            False,
+        ),
+        (
+            3.16,
+            1.04,
+            "2. AST 导入图（单向零导入边界）",
+            "例（Pydantic-AI）：capabilities → agent 导入边 = 0\n"
+            "  （而 agent 依赖 capabilities → 严禁反向导入）",
+            False,
+        ),
+        (
+            1.92,
+            1.06,
+            "3. 跨目录函数 AST 相似度（参数 + 字面量）",
+            "例（Prefect）：_internal/engine.py::resolve_flow_hook_arguments\n"
+            "  <-> runner/_workspace_runtime_bootstrap.py::_flow_hook_arguments (0.73)",
+            True,
+        ),
+        (
+            0.22,
+            1.52,
+            "4. CI 门禁测试反向索引 + pyproject.toml",
+            "例（SGLang）：test_global_config_read_ratchet.py\n"
+            "              test_pre_publish_readers.py / test_server_args_docs_coverage.py\n"
+            "例（Pydantic-AI）：tests/test_history_append_only.py\n"
+            "配置规则：pyproject.toml 含 filterwarnings = ['error']",
+            True,
+        ),
+    ]
+
+    for y, h, title, body, hi in evidences:
+        ec = NAVY if hi else BORDER
+        box(ax, 0.12, y, 4.92, h, fc=WHITE, ec=ec, lw=1.25 if hi else 1.0, zorder=2)
+        box(ax, 0.12, y + h - 0.34, 4.92, 0.34, fc=SOFT_NAVY if hi else LIGHT_GRAY, ec=ec, lw=1.0, zorder=3)
+        ax.text(0.24, y + h - 0.17, title, ha="left", va="center", fontsize=8.4, fontweight="bold", color=NAVY if hi else INK, zorder=4)
+        ax.text(0.24, y + (h - 0.34) / 2, body, ha="left", va="center", fontsize=7.35, color=INK, linespacing=1.35, zorder=4)
+
+    # =========================================================================
+    # RIGHT COLUMN: Concrete Auto-Generated Files (.repolattice/)
+    # =========================================================================
+    ax.text(9.05, 5.62, "输出：自动生成的结构清单与卡片文件（1.5–4 秒，0 美元）", ha="center", va="center", fontsize=9.8, fontweight="bold", color=NAVY)
+
+    # Top Right Panel: Generated lattice.toml (actual schema output)
+    box(ax, 5.82, 3.55, 6.46, 1.85, fc=WHITE, ec=INK, lw=1.15, zorder=2)
+    box(ax, 5.82, 5.04, 6.46, 0.36, fc=LIGHT_GRAY, ec=INK, lw=1.0, zorder=3)
+    ax.text(5.96, 5.22, "生成文件 A：.repolattice/lattice.toml（自动划分多视图结构）", ha="left", va="center", fontsize=8.4, fontweight="bold", color=INK, zorder=4)
+    toml_txt = (
+        '[[modules]]                       # View 1: subsystem (from #1)\n'
+        'id = "sub_internal"  parent = "root"  view = "subsystem"\n'
+        'globs = ["src/prefect/_internal/**"]  doc = "docs/sub_internal.md"\n\n'
+        '[[modules]]                       # View 2: invariants (from #2-#4)\n'
+        'id = "static_invariants"  view = "invariants"  sync_on_write = true\n'
+        'globs = ["src/prefect/_internal/**", "src/prefect/runner/**"]\n'
+        'doc = "docs/static_invariants.md"'
+    )
+    ax.text(5.96, 4.28, toml_txt, ha="left", va="center", fontsize=7.35, family="DejaVu Sans Mono", color=INK, linespacing=1.28, zorder=4)
+
+    # Bottom Right Panel: Generated static_invariants.md (real verbatim lines from Exp 4!)
+    box(ax, 5.82, 0.22, 6.46, 3.12, fc=WHITE, ec=NAVY, lw=1.45, zorder=2)
+    box(ax, 5.82, 2.96, 6.46, 0.38, fc=NAVY, ec=NAVY, lw=1.0, zorder=3)
+    ax.text(5.96, 3.15, "生成文件 B：.repolattice/docs/static_invariants.md（真实生成内容摘录）", ha="left", va="center", fontsize=8.4, fontweight="bold", color=WHITE, zorder=4)
+
+    md_sections = [
+        (2.58, "## Static Import Layering Boundaries",
+         "pydantic_ai.capabilities has 0 top-level imports from pydantic_ai.agent — keep decoupled!"),
+        (1.94, "## Cross-Directory Lockstep Functions (Keep in Sync!)",
+         "src/prefect/_internal/engine.py::resolve_flow_hook_arguments\n"
+         "<-> src/prefect/runner/_workspace_runtime_bootstrap.py::_flow_hook_arguments (sim=0.73)"),
+        (0.92, "## Enforced CI Guardrail & Policy Test Files (Inspect & Run!)",
+         "test_global_config_read_ratchet.py: Runtime config reads use namespace accessors.\n"
+         "test_pre_publish_readers.py: Launch path runs before publish (no config bag).\n"
+         "tests/test_history_append_only.py: Every capability keeps requests append-only.\n"
+         "pyproject.toml treats warnings as errors (filterwarnings = ['error'])."),
+    ]
+    for sy, shdr, sbody in md_sections:
+        ax.text(5.96, sy + 0.18, shdr, ha="left", va="center", fontsize=7.6, fontweight="bold", color=NAVY, zorder=4)
+        ax.text(6.04, sy - (0.34 if sbody.count("\n") >= 3 else (0.16 if "\n" in sbody else 0.08)), sbody, ha="left", va="center", fontsize=7.15, color=INK, linespacing=1.30, zorder=4)
+
+    # Clean connecting arrows from Left Evidences -> Right Generated Files
+    arrow(ax, 5.06, 4.88, 5.79, 4.72, color=GRAY, lw=1.35)      # Dir -> lattice.toml
+    arrow(ax, 5.06, 3.68, 5.79, 2.68, color=NAVY, lw=1.35)      # Import graph -> Layering
+    arrow(ax, 5.06, 2.45, 5.79, 2.02, color=NAVY, lw=1.45)      # Lockstep -> Lockstep
+    arrow(ax, 5.06, 0.98, 5.79, 0.98, color=NAVY, lw=1.55)      # CI tests -> Guardrails
+
+    plt.tight_layout(pad=0.2)
+    fig.savefig(OUT_DIR / "fig_bootstrap_example_2color.png", dpi=260, bbox_inches="tight", facecolor=WHITE)
+    plt.close(fig)
+    print("Saved fig_bootstrap_example_2color.png")
+
+
 def make_setup_funnel_2color() -> None:
     """Slide 7 top visual: 4-step benchmark construction funnel."""
     fig, ax = plt.subplots(figsize=(12.0, 1.55), facecolor=WHITE)
@@ -500,7 +611,7 @@ def make_exp_pipeline_2color() -> None:
         1.38,
         "Exp 2 · 代码演进与写同步 (32 试验)",
         "多轮重构局部写同步 + 过期文档对照",
-        result="仅改 1–2 卡 (24% vs 单体 100%)\n过期文档延迟 +9.7%~+49.9%",
+        result="仅改 1–2 卡 (24% vs 单体 100%)\n过期文档使任务耗时 +9.7%~+49.9%",
         highlight=False,
     )
 
@@ -544,6 +655,7 @@ if __name__ == "__main__":
     make_prior_problems_2color()
     make_topology_2color()
     make_vllm_structure_2color()
+    make_bootstrap_example_2color()
     make_setup_funnel_2color()
     make_exp_pipeline_2color()
-    print("All 6 minimalist 2-color diagrams generated successfully.")
+    print("All 7 minimalist 2-color diagrams generated successfully.")

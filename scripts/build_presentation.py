@@ -326,73 +326,15 @@ def build() -> None:
     add_picture_fit(s5, DIAG_DIR / "fig_vllm_structure_2color.png", 0.48, 1.10, 12.37, 6.10)
 
     # =========================================================================
-    # SLIDE 6: 3. 我们的方法（三）：vLLM 真实模块卡片示例
+    # SLIDE 6: 3. 我们的方法（三）：零 Token 静态冷启动实例（依据 → 生成文件）
     # =========================================================================
     s6 = prs.slides.add_slide(blank)
     add_header(
         s6,
-        "3. 我们的方法（三）：vLLM 真实模块卡片内容示例",
-        "这一页直接展示 vLLM 仓库里的三张真实约束卡片，每张卡片都控制在几十行以内、只写最关键的架构边界和不可违反的契约：第一张守住 kv_offload 零导入和哈希兼容，第二张管 envs.py 的编译缓存键，第三张把 4 个目录的统一解析注册串起来。冷启动可用零 Token 静态分析几秒钟生成骨架。",
+        "3. 我们的方法（三）：零 Token 静态冷启动实例（依据 → 生成文件）",
+        "冷启动无需调用任何大模型：纯 Python 静态分析在 1.5 到 4 秒内扫描目录结构、AST 导入依赖图、跨目录函数相似度、CI 门禁测试文件与 pyproject.toml，直接自动生成多视图结构清单 lattice.toml 和跨切面不变量卡片 static_invariants.md。",
     )
-
-    vllm_cards = [
-        (
-            "kv_offload_isolation_and_hash.md",
-            "作用域：vllm/v1/kv_offload/**",
-            [
-                ("零内部导入：", "严禁导入 vllm.config、vllm.v1.core、simple_kv_offload 或 offloading_connector。"),
-                ("哈希向后兼容：", "FileMapper 哈希 self.fields 生成 12 位 SHA-256 路径；未设可选字段（None/空串）必须省略。"),
-                ("纯 CPU 校验：", "pytest --confcutdir=tests/v1/kv_offload -o addopts=\"\""),
-            ],
-        ),
-        (
-            "vllm_envs_compile_factors.md",
-            "作用域：vllm/envs.py",
-            [
-                ("默认全量哈希：", "envs.compile_factors() 默认将所有 VLLM_* 环境变量计入 torch.compile 缓存键。"),
-                ("非编译变量排除：", "新增 HTTP / 日志 / 监控类变量，必须加入文件底部的 ignored_factors。"),
-                ("静态类型声明：", "同步在文件顶部 if TYPE_CHECKING: 与 environment_variables 双处登记。"),
-            ],
-        ),
-        (
-            "parser_to_structured_output.md",
-            "作用域：parser/** · reasoning/** · tool_parsers/** · v1/structured_output/**",
-            [
-                ("统一基类：", "新 XML 格式继承 Qwen3Parser / ParserEngine，禁用旧 DelegatingParser。"),
-                ("4 处同步注册：", "parser/<name>.py → registered_adapters (make_adapters) → reasoning/ → tool_parsers/。"),
-                ("解码联动：", "自动填充 token_id_terminals，确保 EngineCore 正确判断 is_reasoning_end。"),
-            ],
-        ),
-    ]
-
-    for i, (fname, scope, bullets) in enumerate(vllm_cards):
-        cx = 0.60 + i * 4.13
-        cw = 3.87
-        # Outer flat white card frame
-        add_rect(s6, cx, 1.28, cw, 4.90, fc=C_WHITE, ec=C_NAVY, lw=1.2)
-        # Flat solid Navy top bar (filename)
-        add_rect(s6, cx, 1.28, cw, 0.58, fc=C_NAVY)
-        add_text(s6, cx + 0.12, 1.35, cw - 0.24, 0.44, fname, size=11.0, color=C_WHITE, bold=True, font=FONT_MONO, valign=MSO_ANCHOR.MIDDLE)
-        # Flat light gray scope strip (FONT_CN so CJK + paths both render cleanly!)
-        add_rect(s6, cx, 1.86, cw, 0.64, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=0.7)
-        add_text(s6, cx + 0.12, 1.92, cw - 0.24, 0.52, scope, size=10.4, color=C_NAVY, bold=True, font=FONT_CN, line_spacing=1.22, valign=MSO_ANCHOR.MIDDLE)
-        # Concise authentic card rules
-        add_bullets(s6, cx + 0.14, 2.66, cw - 0.28, 3.40, bullets, size=12.8, gap=14, line_spacing=1.36)
-
-    # Bottom 1-line note on zero-token bootstrap
-    add_rect(s6, 0.60, 6.42, 12.13, 0.62, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=0.9)
-    add_text(
-        s6,
-        0.80,
-        6.50,
-        11.73,
-        0.46,
-        "冷启动构造：纯 Python 静态分析（0 美元 / 数秒）自动抽取 CI 门禁、零导入边界与跨目录副本，生成初始卡片骨架。",
-        size=13.2,
-        color=C_INK,
-        align=PP_ALIGN.CENTER,
-        valign=MSO_ANCHOR.MIDDLE,
-    )
+    add_picture_fit(s6, DIAG_DIR / "fig_bootstrap_example_2color.png", 0.42, 1.10, 12.49, 6.12)
 
     # =========================================================================
     # SLIDE 7: 4. 实验设置 (FUNNEL DIAGRAM + COMPACT 7-REPO TABLE)
