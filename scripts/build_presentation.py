@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build a clean, minimalist 2-color (Black + Academic Navy on White) 10-slide presentation for RepoLattice."""
+"""Build an ultra-clean, minimalist 2-color (Black + Academic Navy on pure White),
+zero-gradient, zero-footer, diagram-first 10-slide presentation for RepoLattice."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -15,21 +16,18 @@ DIAG_DIR = REPO_ROOT / "figures" / "slides_v2"
 OUT_PPTX = REPO_ROOT / "presentation" / "repolattice-presentation.pptx"
 OUT_PPTX.parent.mkdir(parents=True, exist_ok=True)
 
-# Strict minimalist 2-color academic palette: Black/Gray + ONE Academic Navy on Pure White
+# Strict flat 2-color academic palette: Black/Gray + ONE Academic Navy on Pure White (zero gradients)
 C_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 C_INK = RGBColor(0x1A, 0x1A, 0x1A)
 C_GRAY = RGBColor(0x55, 0x55, 0x55)
-C_MUTED = RGBColor(0x88, 0x88, 0x88)
 C_NAVY = RGBColor(0x1B, 0x36, 0x5D)
-C_SOFT_NAVY = RGBColor(0xEE, 0xF3, 0xF8)
-C_LIGHT_GRAY = RGBColor(0xF6, 0xF7, 0xF9)
+C_LIGHT_GRAY = RGBColor(0xF5, 0xF6, 0xF8)
 C_BORDER = RGBColor(0xCC, 0xD3, 0xDA)
 
 FONT_CN = "Noto Sans CJK SC"
 FONT_MONO = "DejaVu Sans Mono"
 SLIDE_W = 13.333
 SLIDE_H = 7.5
-TOTAL_SLIDES = 10
 
 
 def set_white_bg(slide) -> None:
@@ -40,6 +38,7 @@ def set_white_bg(slide) -> None:
 
 def add_rect(slide, x, y, w, h, fc: RGBColor | None = None, ec: RGBColor | None = None, lw=0.9):
     shp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    shp.shadow.inherit = False
     if fc is not None:
         shp.fill.solid()
         shp.fill.fore_color.rgb = fc
@@ -96,9 +95,10 @@ def add_bullets(
     w,
     h,
     items: list[tuple[str, str]],
-    size=15,
-    gap=10,
-    line_spacing=1.32,
+    size=14,
+    gap=8,
+    line_spacing=1.30,
+    body_color=C_INK,
 ):
     tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
@@ -112,9 +112,9 @@ def add_bullets(
         p.space_after = Pt(gap)
         p.line_spacing = line_spacing
         r0 = p.add_run()
-        r0.text = "•  "
+        r0.text = "▪  "
         r0.font.name = FONT_CN
-        r0.font.size = Pt(size)
+        r0.font.size = Pt(size - 1)
         r0.font.bold = True
         r0.font.color.rgb = C_NAVY
         if lead:
@@ -128,7 +128,7 @@ def add_bullets(
         r2.text = body
         r2.font.name = FONT_CN
         r2.font.size = Pt(size)
-        r2.font.color.rgb = C_INK
+        r2.font.color.rgb = body_color
     return tb
 
 
@@ -147,17 +147,15 @@ def add_picture_fit(slide, img_path: Path, x, y, max_w, max_h, center=True):
     return slide.shapes.add_picture(str(img_path), Inches(px), Inches(py), width=Inches(w), height=Inches(h))
 
 
-def add_header_footer(slide, page_num: int, title: str, notes: str) -> None:
+def add_header(slide, title: str, notes: str) -> None:
+    """Clean top title + thin rule only. Strictly ZERO footer."""
     set_white_bg(slide)
-    add_text(slide, 0.65, 0.36, 12.0, 0.56, title, size=23, color=C_NAVY, bold=True, line_spacing=1.1)
-    add_rect(slide, 0.65, 0.98, 12.03, 0.02, fc=C_NAVY)
-    add_rect(slide, 0.65, 7.05, 12.03, 0.01, fc=C_BORDER)
-    add_text(slide, 0.65, 7.12, 8.0, 0.28, "RepoLattice  |  多视图层级模块文档缓解仓库诱发幻觉", size=9.5, color=C_MUTED)
-    add_text(slide, 11.4, 7.12, 1.28, 0.28, f"{page_num} / {TOTAL_SLIDES}", size=9.5, color=C_MUTED, align=PP_ALIGN.RIGHT)
+    add_text(slide, 0.60, 0.34, 12.13, 0.56, title, size=23, color=C_NAVY, bold=True, line_spacing=1.1)
+    add_rect(slide, 0.60, 0.94, 12.13, 0.02, fc=C_NAVY)
     slide.notes_slide.notes_text_frame.text = notes
 
 
-def style_table(tbl, headers: list[str], rows: list[tuple[str, ...]], col_widths: list[float], font_size=11.5, center_cols=()):
+def style_table(tbl, headers: list[str], rows: list[tuple[str, ...]], col_widths: list[float], font_size=12.0, center_cols=()):
     for ci, w in enumerate(col_widths):
         tbl.columns[ci].width = Inches(w)
     for ci, h in enumerate(headers):
@@ -182,7 +180,7 @@ def style_table(tbl, headers: list[str], rows: list[tuple[str, ...]], col_widths
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             p = cell.text_frame.paragraphs[0]
             p.alignment = PP_ALIGN.CENTER if ci in center_cols else PP_ALIGN.LEFT
-            p.line_spacing = 1.2
+            p.line_spacing = 1.18
             r = p.add_run()
             r.text = val
             r.font.name = FONT_CN
@@ -198,486 +196,346 @@ def build() -> None:
     blank = prs.slide_layouts[6]
 
     # =========================================================================
-    # SLIDE 1: PLAIN WHITE ACADEMIC COVER
+    # SLIDE 1: PLAIN WHITE COVER (ZERO GRADIENT, ZERO FOOTER)
     # =========================================================================
     s1 = prs.slides.add_slide(blank)
     set_white_bg(s1)
-    add_rect(s1, 0.85, 1.85, 11.6, 0.03, fc=C_NAVY)
+    add_rect(s1, 0.85, 2.05, 11.6, 0.03, fc=C_NAVY)
     add_text(
         s1,
         0.85,
-        2.15,
+        2.32,
         11.6,
         1.55,
-        "RepoLattice\n基于多视图层级模块文档缓解 AI Coding 中的仓库诱发幻觉",
-        size=30,
+        "RepoLattice\n基于多视图层级模块文档缓解仓库诱发幻觉",
+        size=32,
         color=C_NAVY,
         bold=True,
-        line_spacing=1.25,
+        line_spacing=1.28,
     )
     add_text(
         s1,
         0.85,
-        3.95,
+        4.10,
         11.6,
-        0.85,
+        0.80,
         "Mitigating Repository-Induced Hallucinations in AI Coding Agents\nvia Multi-View Hierarchical Module Documentation",
         size=15,
         color=C_GRAY,
         line_spacing=1.32,
     )
-    add_rect(s1, 0.85, 5.10, 11.6, 0.015, fc=C_BORDER)
+    add_rect(s1, 0.85, 5.15, 11.6, 0.015, fc=C_BORDER)
     add_text(
         s1,
         0.85,
-        5.35,
+        5.38,
         11.6,
-        1.20,
-        "工具包与插件：https://github.com/repolattice/repolattice  (PyPI: repolattice)\n论文与实验数据：https://github.com/repolattice/research\n汇报结构：问题背景 → 先前方案与问题 → 我们的方法 → 实验设置 → 实验结果与案例 → 总结",
-        size=12.5,
+        0.95,
+        "工具与插件：github.com/repolattice/repolattice  (PyPI: repolattice)\n论文与数据：github.com/repolattice/research",
+        size=13.0,
         color=C_GRAY,
-        line_spacing=1.55,
+        line_spacing=1.60,
     )
     s1.notes_slide.notes_text_frame.text = (
-        "大家好，今天汇报 RepoLattice：如何通过多视图层级模块文档缓解 AI Coding Agent 中的仓库诱发幻觉。"
-        "汇报按经典六段展开：问题背景、先前方案及其局限、我们的方法（结合真实仓库划分与卡片）、实验设置、实验结果与真实案例，最后总结。"
+        "大家好，今天汇报 RepoLattice：通过多视图层级模块文档缓解 AI Coding Agent 中的仓库诱发幻觉。"
+        "下面按问题背景、先前方法与问题、我们的方法（结合 vLLM 真实卡片结构与具体卡片）、实验设置、实验结果与案例、总结六部分介绍。"
     )
 
     # =========================================================================
-    # SLIDE 2: 1. 问题背景
+    # SLIDE 2: 1. 问题背景 (DIAGRAM-FIRST, ULTRA-LOW TEXT)
     # =========================================================================
     s2 = prs.slides.add_slide(blank)
-    add_header_footer(
+    add_header(
         s2,
-        2,
-        "1. 问题背景：AI Coding 中的「仓库诱发幻觉」",
-        "前沿代码模型已经很少犯语法和算法错误；在稳定老牌项目上表现很好，但在高频重构的百万行级开源仓库上，"
-        "幻觉主要来自仓库本身：局部视角盲区、仓内过期线索和预训练架构漂移。最隐蔽的后果是“隐性产物缺陷”。",
+        "1. 问题背景：大仓库中的「隐性产物缺陷」",
+        "前沿代码模型在稳定项目上已极少出现语法或算法错误，但在百万行级高频重构仓库上，局部视角、过期线索和预训练漂移会导致“功能测试全过、隐性架构/CI 契约被破坏”的隐性产物缺陷。",
     )
-    add_text(s2, 0.65, 1.25, 12.0, 0.45, "观察：前沿模型在稳定仓库上已极少出现语法/知识幻觉，但在高频重构的大仓库上仍频繁犯错。", size=16.5, color=C_INK, bold=True)
-
-    add_bullets(
-        s2,
-        0.65,
-        1.90,
-        12.0,
-        3.25,
-        [
-            ("局部视角盲区（Partial-View Myopia）：", "Agent 只能靠搜索切片看局部文件。在数百万行仓库里只读 4–5 个文件，即使人类工程师也极易漏掉远处的 CI 门禁、跨目录同步副本或包层级隔离规则。"),
-            ("仓内过期线索（Stale In-Repo Cues）：", "反复修改而更新不及时的注释、旧说明文档和兼容层，会在仓库一处暗示关于另一处早已失效的假设。"),
-            ("预训练架构漂移（Pre-Training Drift）：", "模型对知名开源项目（如 vLLM、SGLang、Transformers 等）带有旧版本记忆，与近期激进重构后的真实架构冲突。"),
-        ],
-        size=15.0,
-        gap=14,
-    )
-
-    add_rect(s2, 0.65, 5.30, 12.03, 1.38, fc=C_SOFT_NAVY, ec=C_NAVY, lw=1.0)
-    add_text(s2, 0.88, 5.45, 11.55, 0.36, "核心问题界定：隐性产物缺陷（Silent Artifact Flaws）", size=15.0, color=C_NAVY, bold=True)
     add_text(
         s2,
-        0.88,
-        5.86,
-        11.55,
-        0.74,
-        "传统评测只看功能测试是否通过。但在真实大仓库中，Agent 常常 100% 通过用户功能测试，却悄悄破坏隐藏的 CI 门禁、同步副本或缓存契约，甚至直接修改测试白名单来绕过报错。",
-        size=13.5,
-        color=C_INK,
-        line_spacing=1.32,
-    )
-
-    # =========================================================================
-    # SLIDE 3: 2. 先前解决方法及其问题
-    # =========================================================================
-    s3 = prs.slides.add_slide(blank)
-    add_header_footer(
-        s3,
-        3,
-        "2. 先前解决方法及其问题",
-        "此前主要有三类做法：单体根文档 AGENTS.md、静态代码调用图、以及用 LLM 一次性总结仓库。但它们在大仓库中各自存在明显瓶颈。",
-    )
-
-    tbl3 = s3.shapes.add_table(4, 3, Inches(0.65), Inches(1.30), Inches(12.03), Inches(3.85)).table
-    style_table(
-        tbl3,
-        ["先前方法", "核心做法", "在百万行级大仓库中的核心问题"],
-        [
-            (
-                "单体根文档\n(AGENTS.md / CLAUDE.md)",
-                "把整个仓库的规范、架构与避坑指南写入根目录单个文件，每轮对话全量注入。",
-                "1) 截断悬崖：覆盖数十个子系统后（120–155 KB），超过约 24 KB 平台根上限会被静默截断，尾部规则全部丢失；\n2) 首轮塞入 O(N) 无关上下文诱发 Context Rot；\n3) 所有修改争抢同一文件（100% 写冲突），极易过期。",
-            ),
-            (
-                "代码知识图 / 符号图\n(RepoGraph 等)",
-                "离线索引全仓库的函数调用图、导入依赖图，辅助定位相关代码行。",
-                "只包含语法层面的调用/导入边，无法表达规范性约束（如 CI 文档覆盖门禁、Prompt-Cache 仅追加契约），且不绑定写后同步。",
-            ),
-            (
-                "全仓 LLM 自动总结\n(DeepWiki / 生成式指南)",
-                "提前用 LLM 通读仓库生成高层摘要文档，直接喂给后续编码 Agent。",
-                "冷启动 Token 成本高；实证与既有研究（Gloaguen et al., 2026）均表明浅层 LLM 改写反而会模糊具体边界条件、降低可靠性。",
-            ),
-        ],
-        [2.65, 3.35, 6.03],
-        font_size=12.0,
-    )
-
-    add_text(
-        s3,
-        0.65,
-        5.50,
-        12.03,
-        1.20,
-        "我们需要的设计目标：\n"
-        "1. 信息按需精准加载，读取上下文随仓库规模保持 O(K) 恒定，不撞根上下文截断线；\n"
-        "2. 能同时表达目录模块与跨目录不变量，支持代码修改时局部同步，且不要求 Agent 学习额外 CLI 命令。",
-        size=14.0,
-        color=C_NAVY,
-        bold=False,
-        line_spacing=1.42,
-    )
-
-    # =========================================================================
-    # SLIDE 4: 3. 我们的方法 (1/3) — 五元组形式化定义
-    # =========================================================================
-    s4 = prs.slides.add_slide(blank)
-    add_header_footer(
-        s4,
-        4,
-        "3. 我们的方法（一）：RepoLattice 五元组形式化定义",
-        "这一页把 RepoLattice 的五元组 L=(F, V, M, D, C) 逐项讲清楚：文件集、视图集、模块集、精简卡片集与机器可校验结构约束，"
-        "以及由此直接导出的读集合 M(f) 和写同步集合 W(ΔF) 如何保证 O(K) 上下文复杂度。",
-    )
-
-    add_text(
-        s4,
-        0.65,
-        1.12,
-        12.03,
-        0.38,
-        "将代码仓库的模块化文档体系形式化定义为五元组  L = (F, V, M, D, C)：",
-        size=14.5,
+        0.60,
+        1.14,
+        12.13,
+        0.42,
+        "高频重构的百万行级仓库中，Agent 往往 100% 通过用户功能测试，却静默破坏隐藏架构与 CI 约束。",
+        size=15.5,
         color=C_INK,
         bold=True,
     )
+    add_picture_fit(s2, DIAG_DIR / "fig_problem_2color.png", 0.55, 1.68, 12.23, 5.45)
 
-    tbl4 = s4.shapes.add_table(6, 3, Inches(0.65), Inches(1.56), Inches(12.03), Inches(3.88)).table
-    style_table(
-        tbl4,
-        ["符号", "名称", "精确定义与作用"],
-        [
-            ("F", "源码文件集", "仓库中纳入文档治理的所有受跟踪源码文件（排除构建产物与第三方依赖目录）。"),
-            ("V", "正交视图集", "对同一仓库的不同划分维度集合，例如 V = { subsystem（子系统）, dataflow（数据流）, invariants（跨切面不变量）}。"),
-            ("M", "模块集", "每个模块定义为 m = ( v(m), p(m), S(m), d(m), σ(m) )：所属视图 v(m)∈V、同视图父模块 p(m)∈M∪{⊥}（满足 S(m)⊆S(p(m))）、glob 文件作用域 S(m)⊆F、对应卡片 d(m)∈D、写同步开关 σ(m)∈{true, false}。"),
-            ("D", "精简卡片集", "与模块一一对应的短说明文档，强制长度上限 |d(m)| ≤ L_max（默认 60 行），只记录架构契约、不变量与避坑边界。"),
-            ("C", "结构约束集", "机器可自动校验的 6 项约束：全覆盖 full_cov、目录对齐 dir_align、视图内不相交 disjoint、最大视图数 V_max、单文件最大归属度 K_max、单卡行数 L_max。"),
-        ],
-        [0.95, 1.85, 9.23],
-        font_size=11.5,
-        center_cols=(0,),
+    # =========================================================================
+    # SLIDE 3: 2. 先前解决方法及其问题 (DIAGRAM-FIRST, ULTRA-LOW TEXT)
+    # =========================================================================
+    s3 = prs.slides.add_slide(blank)
+    add_header(
+        s3,
+        "2. 先前解决方法及其问题",
+        "现有三类方案各有瓶颈：单体 AGENTS.md 在 60 子系统规模下撞上 ~24 KB 截断线导致尾部规则全部丢失且 100% 写冲突；静态代码图缺规范契约；全仓 LLM 总结成本高且浅层改写模糊边界。",
+    )
+    add_picture_fit(s3, DIAG_DIR / "fig_prior_problems_2color.png", 0.55, 1.15, 12.23, 5.20)
+    add_rect(s3, 0.60, 6.46, 12.13, 0.62, fc=C_LIGHT_GRAY, ec=C_NAVY, lw=1.0)
+    add_text(
+        s3,
+        0.82,
+        6.56,
+        11.70,
+        0.42,
+        "设计目标：按需加载 O(K) 短卡（不撞截断线） · 表达跨目录不变量 · 支持局部写同步",
+        size=14.2,
+        color=C_NAVY,
+        bold=True,
+        align=PP_ALIGN.CENTER,
+        valign=MSO_ANCHOR.MIDDLE,
     )
 
-    # Bottom derived read/write operators box
-    add_rect(s4, 0.65, 5.62, 12.03, 1.24, fc=C_SOFT_NAVY, ec=C_NAVY, lw=1.0)
-    add_text(s4, 0.86, 5.72, 11.6, 0.32, "由五元组直接导出的读/写作用域算子与复杂度保证：", size=12.8, color=C_NAVY, bold=True)
+    # =========================================================================
+    # SLIDE 4: 3. 我们的方法（一）：C1–C4 划分结构对比 (NO 5-TUPLE!)
+    # =========================================================================
+    s4 = prs.slides.add_slide(blank)
+    add_header(
+        s4,
+        "3. 我们的方法（一）：从单树到多视图的卡片划分谱系（C1–C4）",
+        "RepoLattice 把大仓库文档拆成按文件作用域绑定的短卡片（每卡不超过 60 行）。对比四种组织结构 C1 到 C4：单视图 C1/C2 无法同时安放目录模块和跨目录不变量，而多视图 C3 与受限重叠 DAG C4 打破了单划分天花板。",
+    )
+    add_picture_fit(s4, DIAG_DIR / "fig_topology_2color.png", 0.45, 1.38, 12.43, 4.70)
+
+    add_rect(s4, 0.60, 6.28, 12.13, 0.68, fc=C_LIGHT_GRAY, ec=C_NAVY, lw=1.0)
     add_text(
         s4,
-        0.86,
-        6.06,
-        11.6,
-        0.74,
-        "• 读集合：读取文件 f 时关联模块 M(f) = { m | f ∈ S(m) } ∪ Anc(·)；由 |M(f)| ≤ K_max 保证单次读取上下文严格 O(K_max · L_max)，与总模块数 |M| 无关。\n"
-        "• 写集合：修改文件集 ΔF 时需核查的模块 W(ΔF) = { m ∈ ∪_{f∈ΔF} M(f) | σ(m) = true }；宽泛总览卡设 σ=false，避免单点写冲突。",
-        size=11.4,
-        color=C_INK,
-        line_spacing=1.32,
+        0.82,
+        6.38,
+        11.70,
+        0.48,
+        "每张卡片 ≤ 60 行并绑定文件作用域：C1/C2 受单划分互斥限制，C3 多视图与 C4 受限重叠打破跨目录瓶颈。",
+        size=13.8,
+        color=C_NAVY,
+        bold=True,
+        align=PP_ALIGN.CENTER,
+        valign=MSO_ANCHOR.MIDDLE,
     )
 
     # =========================================================================
-    # SLIDE 5: 3. 我们的方法 (2/3) — 约束谱系 C1-C4 定义与各自真实仓库例子
+    # SLIDE 5: 3. 我们的方法（二）：真实仓库卡片结构（以 vLLM 为例）
     # =========================================================================
     s5 = prs.slides.add_slide(blank)
-    add_header_footer(
+    add_header(
         s5,
-        5,
-        "3. 我们的方法（二）：约束谱系 C1–C4 定义与各自实例",
-        "改变约束集 C 的松紧，就得到 C1 到 C4 四种划分形态。这一页逐一给出它们的精确参数定义，并结合 Prefect、Marimo、Pydantic-AI 三个真实仓库说明各自能表达什么、卡在哪里。",
+        "3. 我们的方法（二）：真实仓库卡片结构（以 vLLM 为例）",
+        "以 313 万行的 vllm-project/vllm 仓库为例，展示 RepoLattice C3 多视图在真实仓库里的卡片结构：上面是按目录覆盖全仓的 60 张子系统卡，中间是物理源码目录，下面是直接绑定跨目录约束的不变量与数据流卡片。改某文件时只按需读取关联的 2–4 张卡。",
     )
-
-    tbl5 = s5.shapes.add_table(5, 4, Inches(0.65), Inches(1.16), Inches(12.03), Inches(3.22)).table
-    style_table(
-        tbl5,
-        ["约束体制", "约束参数 C", "结构特征", "真实仓库中的具体划分示例与局限/优势"],
-        [
-            (
-                "C1\n物理目录树",
-                "dir_align=√  disjoint=√\nV_max=1  full_cov=√\nK_max=4",
-                "单视图，严格按物理文件夹层级嵌套划分。",
-                "例（Prefect）：src/prefect/_internal/ 与 runner/ 分为两个互斥目录模块；两处共享的同步副本约束无法归入任一叶卡（只能重复写或硬塞进根卡）。",
-            ),
-            (
-                "C2\n语义单树",
-                "dir_align=×  disjoint=√\nV_max=1  full_cov=√\nK_max=4",
-                "单视图，可跨目录按语义分组，但模块仍两两不相交。",
-                "例（Marimo）：可按语义聚合文档模型，但全库只能选一种主划分，_messaging 严禁导入 _core 的跨层红线仍无法同时挂到两个互斥分支。",
-            ),
-            (
-                "C3\n多视图\n(AND-OR)",
-                "dir_align=×  disjoint=√\nV_max=3  full_cov=√\nK_max=6",
-                "多正交视图叠加，每个视图内部保持不相交树。",
-                "例（Prefect）：视图 1 按子系统拆出 internal_engine 与 runner_runtime；视图 2（invariants）单独建卡绑定 engine.py 与 _workspace_runtime_bootstrap.py。",
-            ),
-            (
-                "C4\n受限重叠\nDAG",
-                "dir_align=×  disjoint=×\nV_max=8  full_cov=×\nK_max=8",
-                "允许受控重叠，不强制建全仓根总览卡。",
-                "例（Pydantic-AI）：不设全仓根卡，直接按需为 capabilities/ 与 models/ 建重叠的 Prompt-Cache 追加契约卡，消除根卡维护开销。",
-            ),
-        ],
-        [1.35, 2.30, 2.58, 5.80],
-        font_size=10.4,
-    )
-
-    add_picture_fit(s5, DIAG_DIR / "fig_topology_2color.png", 0.65, 4.50, 12.03, 2.42)
+    add_picture_fit(s5, DIAG_DIR / "fig_vllm_structure_2color.png", 0.48, 1.10, 12.37, 6.10)
 
     # =========================================================================
-    # SLIDE 6: 3. 我们的方法 (3/3) — 真实仓库划分与卡片内容示例 + 构造方式
+    # SLIDE 6: 3. 我们的方法（三）：vLLM 真实模块卡片示例
     # =========================================================================
     s6 = prs.slides.add_slide(blank)
-    add_header_footer(
+    add_header(
         s6,
-        6,
-        "3. 我们的方法（三）：真实仓库划分、卡片内容与冷启动构造",
-        "以 PrefectHQ/prefect 为例直观展示 C3 划分和卡片本身长什么样。文档交互上只在读文件时按需提示相关卡片路径、写代码时局部核查；"
-        "冷启动则通过零 Token 纯静态分析在数秒内自动生成初始骨架，无需消耗大量 LLM Token。",
+        "3. 我们的方法（三）：vLLM 真实模块卡片内容示例",
+        "这一页直接展示 vLLM 仓库里的三张真实约束卡片，每张卡片都控制在几十行以内、只写最关键的架构边界和不可违反的契约：第一张守住 kv_offload 零导入和哈希兼容，第二张管 envs.py 的编译缓存键，第三张把 4 个目录的统一解析注册串起来。冷启动可用零 Token 静态分析几秒钟生成骨架。",
     )
 
-    # Left panel: Real C3 partition of PrefectHQ/prefect
-    add_text(s6, 0.65, 1.15, 5.75, 0.34, "真实划分示例（PrefectHQ/prefect · C3 多视图）", size=13.5, color=C_NAVY, bold=True)
-    add_rect(s6, 0.65, 1.54, 5.75, 5.30, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=1.0)
-    toml_excerpt = (
-        "# 视图 1：subsystem（子系统层级树）\n"
-        "[[modules]]\n"
-        'id = "root"                  # 仓库总览\n'
-        'view = "subsystem"\n'
-        'paths = ["src/prefect/**"]\n'
-        "sync_on_write = false        # 总览卡 σ=false\n\n"
-        "[[modules]]\n"
-        'id = "internal_engine"       # 内部执行引擎\n'
-        'view = "subsystem"  parent = "root"\n'
-        'paths = ["src/prefect/_internal/**"]\n\n'
-        "[[modules]]\n"
-        'id = "runner_runtime"        # 运行器子包\n'
-        'view = "subsystem"  parent = "root"\n'
-        'paths = ["src/prefect/runner/**"]\n\n'
-        "# 视图 2：invariants（跨目录不变量视图）\n"
-        "[[modules]]\n"
-        'id = "flow_hook_bootstrap_lockstep"\n'
-        'view = "invariants"\n'
-        'doc = ".repolattice/docs/flow_hook_lockstep.md"\n'
-        'paths = [\n'
-        '  "src/prefect/_internal/engine.py",\n'
-        '  "src/prefect/runner/_workspace_runtime_bootstrap.py"\n'
-        "]"
-    )
-    add_text(s6, 0.78, 1.64, 5.50, 5.12, toml_excerpt, size=9.8, color=C_INK, font=FONT_MONO, line_spacing=1.20)
+    vllm_cards = [
+        (
+            "kv_offload_isolation_and_hash.md",
+            "作用域：vllm/v1/kv_offload/**",
+            [
+                ("零内部导入：", "严禁导入 vllm.config、vllm.v1.core、simple_kv_offload 或 offloading_connector。"),
+                ("哈希向后兼容：", "FileMapper 哈希 self.fields 生成 12 位 SHA-256 路径；未设可选字段（None/空串）必须省略。"),
+                ("纯 CPU 校验：", "pytest --confcutdir=tests/v1/kv_offload -o addopts=\"\""),
+            ],
+        ),
+        (
+            "vllm_envs_compile_factors.md",
+            "作用域：vllm/envs.py",
+            [
+                ("默认全量哈希：", "envs.compile_factors() 默认将所有 VLLM_* 环境变量计入 torch.compile 缓存键。"),
+                ("非编译变量排除：", "新增 HTTP / 日志 / 监控类变量，必须加入文件底部的 ignored_factors。"),
+                ("静态类型声明：", "同步在文件顶部 if TYPE_CHECKING: 与 environment_variables 双处登记。"),
+            ],
+        ),
+        (
+            "parser_to_structured_output.md",
+            "作用域：parser/** · reasoning/** · tool_parsers/** · v1/structured_output/**",
+            [
+                ("统一基类：", "新 XML 格式继承 Qwen3Parser / ParserEngine，禁用旧 DelegatingParser。"),
+                ("4 处同步注册：", "parser/<name>.py → registered_adapters (make_adapters) → reasoning/ → tool_parsers/。"),
+                ("解码联动：", "自动填充 token_id_terminals，确保 EngineCore 正确判断 is_reasoning_end。"),
+            ],
+        ),
+    ]
 
-    # Right top panel: Real module card content
-    add_text(s6, 6.68, 1.15, 6.00, 0.34, "真实卡片示例：flow_hook_lockstep.md（≤60 行）", size=13.5, color=C_NAVY, bold=True)
-    add_rect(s6, 6.68, 1.54, 6.00, 2.75, fc=C_WHITE, ec=C_NAVY, lw=1.1)
-    card_excerpt = (
-        "# Cross-Directory Lockstep: flow hook arguments\n\n"
-        "• src/prefect/_internal/engine.py::resolve_flow_hook_arguments\n"
-        "  与 src/prefect/runner/_workspace_runtime_bootstrap.py::\n"
-        "  _flow_hook_arguments 是刻意保留的跨目录同步副本。\n\n"
-        "• 修改任一处的钩子参数解析逻辑（如允许带默认值的可选参数、\n"
-        "  拒绝未知必填参数）时，必须同步更新另一处。\n\n"
-        "• 对应验证测试：tests/runner/test_workspace_bootstrap.py"
-    )
-    add_text(s6, 6.82, 1.64, 5.72, 2.58, card_excerpt, size=10.8, color=C_INK, line_spacing=1.25)
+    for i, (fname, scope, bullets) in enumerate(vllm_cards):
+        cx = 0.60 + i * 4.13
+        cw = 3.87
+        # Outer flat white card frame
+        add_rect(s6, cx, 1.28, cw, 4.90, fc=C_WHITE, ec=C_NAVY, lw=1.2)
+        # Flat solid Navy top bar (filename)
+        add_rect(s6, cx, 1.28, cw, 0.58, fc=C_NAVY)
+        add_text(s6, cx + 0.12, 1.35, cw - 0.24, 0.44, fname, size=11.0, color=C_WHITE, bold=True, font=FONT_MONO, valign=MSO_ANCHOR.MIDDLE)
+        # Flat light gray scope strip (FONT_CN so CJK + paths both render cleanly!)
+        add_rect(s6, cx, 1.86, cw, 0.64, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=0.7)
+        add_text(s6, cx + 0.12, 1.92, cw - 0.24, 0.52, scope, size=10.4, color=C_NAVY, bold=True, font=FONT_CN, line_spacing=1.22, valign=MSO_ANCHOR.MIDDLE)
+        # Concise authentic card rules
+        add_bullets(s6, cx + 0.14, 2.66, cw - 0.28, 3.40, bullets, size=12.8, gap=14, line_spacing=1.36)
 
-    # Right bottom panel: Concise usage & zero-token construction
-    add_text(s6, 6.68, 4.46, 6.00, 0.34, "使用方式与低成本冷启动构造", size=13.5, color=C_NAVY, bold=True)
-    add_rect(s6, 6.68, 4.85, 6.00, 1.99, fc=C_SOFT_NAVY, ec=C_NAVY, lw=0.9)
-    add_bullets(
+    # Bottom 1-line note on zero-token bootstrap
+    add_rect(s6, 0.60, 6.42, 12.13, 0.62, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=0.9)
+    add_text(
         s6,
-        6.80,
-        4.94,
-        5.76,
-        1.82,
-        [
-            ("按需读写联动：", "读源码时仅提示未读关联卡片路径（叶卡/不变量优先，不硬塞正文）；改代码时仅核查受影响的 1–2 张局部卡片。"),
-            ("零 Token 静态冷启动：", "纯 Python 静态分析（$0 / 数秒）自动挖掘三类硬信号：反向索引 CI 门禁测试、零边导入层级边界、跨目录 AST 同步副本，生成初始骨架后随日常迭代渐进完善。"),
-        ],
-        size=10.8,
-        gap=8,
-        line_spacing=1.26,
+        0.80,
+        6.50,
+        11.73,
+        0.46,
+        "冷启动构造：纯 Python 静态分析（0 美元 / 数秒）自动抽取 CI 门禁、零导入边界与跨目录副本，生成初始卡片骨架。",
+        size=13.2,
+        color=C_INK,
+        align=PP_ALIGN.CENTER,
+        valign=MSO_ANCHOR.MIDDLE,
     )
 
     # =========================================================================
-    # SLIDE 7: 4. 实验设置
+    # SLIDE 7: 4. 实验设置 (FUNNEL DIAGRAM + COMPACT 7-REPO TABLE)
     # =========================================================================
     s7 = prs.slides.add_slide(blank)
-    add_header_footer(
+    add_header(
         s7,
-        7,
-        "4. 实验设置：1843 万行高演进大仓库基准与评测协议",
-        "为真实检验仓库诱发幻觉，我们筛除了稳定的老牌项目，从 574 个高活跃 GitHub 仓库中经 30 天结构剧变筛选和前沿模型盲测审计，"
-        "最终选出 7 个百万行级仓库（共 1843 万行代码），构造 20 个无提示多文件任务并拆分为功能测试与架构不变量测试。",
+        "4. 实验设置：1843 万行高演进仓库基准",
+        "我们从 574 个高活跃开源仓库出发，经 30 天结构剧变初筛和前沿模型盲测审计，选出 7 个百万行级仓库（共 1843 万行代码），构造 20 个无提示多文件任务，拆分为功能测试和架构不变量测试，共完成 190 次受控试验。",
     )
+    add_picture_fit(s7, DIAG_DIR / "fig_setup_funnel_2color.png", 0.55, 1.12, 12.23, 1.52)
 
-    # Top concise protocol summary
-    add_bullets(
-        s7,
-        0.65,
-        1.15,
-        12.03,
-        1.55,
-        [
-            ("仓库筛选（574 → 20 → 7）：", "先筛 30 天高结构重构仓库，再让前沿模型盲测反思记忆与主干差异（HPI 幻觉倾向分），终选 7 个百万行级仓库。"),
-            ("双轨无提示任务（20 题）：", "Prompt 只提功能需求不暗示任何隐藏规则；全部验证金标解；拆分「功能测试」与「架构/CI 不变量测试」精准抓出隐性缺陷。"),
-            ("受控执行：", "统一使用 Gemini 4 Neon Medium 在隔离 Git worktree 自主执行（420s 超时），累计完成 190 次端到端受控实验。"),
-        ],
-        size=12.5,
-        gap=5,
-        line_spacing=1.22,
-    )
-
-    # Clean 7-repo table
-    tbl7 = s7.shapes.add_table(9, 4, Inches(0.65), Inches(2.90), Inches(12.03), Inches(3.95)).table
+    tbl7 = s7.shapes.add_table(9, 4, Inches(0.60), Inches(2.82), Inches(12.13), Inches(4.25)).table
     style_table(
         tbl7,
-        ["目标仓库", "总代码量", "生产文件数 / HPI", "主要真实架构与 CI 陷阱类别"],
+        ["目标仓库", "代码量", "文件数", "核心架构与 CI 陷阱"],
         [
-            ("BerriAI/litellm", "5.69M LoC", "7,393  /  6.48", "强制 Rust 核心、过期子目录 AGENTS.md、类型门禁与 CI 分片"),
-            ("sgl-project/sglang", "4.05M LoC", "6,375  /  6.16", "参数命名空间拆分、文档覆盖率 CI、预发布与 AST 棘轮"),
-            ("vllm-project/vllm", "3.13M LoC", "5,005  /  5.12", "纯 V1 引擎、统一解析层、哈希兼容与编译缓存键排除"),
-            ("huggingface/transformers", "1.92M LoC", "3,449  /  6.93", "惰性导出契约、旧模块别名加载器、v5 分层缓存 API"),
-            ("pydantic/pydantic-ai", "1.70M LoC", "1,552  /  6.84", "声明式能力注册表、Prompt-Cache 仅追加 CI、双轨重试"),
-            ("PrefectHQ/prefect", "0.97M LoC", "2,400  /  5.69", "跨目录隐藏同步副本、轻量客户端隔离、别名优先配置"),
-            ("marimo-team/marimo", "0.97M LoC", "2,824  /  6.08", "双文档模型、消息层零核心导入边界、结构化 IPC"),
-            ("合计 / 均值", "18.43M LoC", "28,998  /  6.19", "覆盖 7 大工业级仓库 · 20 个无提示多文件任务（20/20 金标）"),
+            ("BerriAI/litellm", "5.69M LoC", "7,393", "Rust 核心 · 过期子目录文档 · CI 分片"),
+            ("sgl-project/sglang", "4.05M LoC", "6,375", "参数命名空间 · 文档覆盖 CI · AST 棘轮"),
+            ("vllm-project/vllm", "3.13M LoC", "5,005", "纯 V1 引擎 · 统一解析层 · 哈希与编译键"),
+            ("huggingface/transformers", "1.92M LoC", "3,449", "惰性导出 · 别名加载器 · v5 缓存 API"),
+            ("pydantic/pydantic-ai", "1.70M LoC", "1,552", "能力注册表 · 缓存仅追加 CI · 双轨重试"),
+            ("PrefectHQ/prefect", "0.97M LoC", "2,400", "跨目录同步副本 · 轻量客户端隔离"),
+            ("marimo-team/marimo", "0.97M LoC", "2,824", "双文档模型 · 零核心导入 · msgspec IPC"),
+            ("合计", "18.43M LoC", "28,998", "20 道无提示金标任务 · 190 次隔离试验"),
         ],
-        [2.75, 1.45, 1.85, 5.98],
-        font_size=11.0,
+        [3.15, 1.65, 1.35, 5.98],
+        font_size=11.8,
         center_cols=(1, 2),
     )
 
     # =========================================================================
-    # SLIDE 8: 5. 实验结果 (1/2) — 实验依赖流程图与核心结果
+    # SLIDE 8: 5. 实验结果（一）：实验依赖流程图与核心结果 (FULL-SLIDE DIAGRAM)
     # =========================================================================
     s8 = prs.slides.add_slide(blank)
-    add_header_footer(
+    add_header(
         s8,
-        8,
-        "5. 实验结果（一）：实验依赖流程与核心结果总览",
-        "这张流程图展示了整个研究四个实验之间的数据依赖关系以及各自的核心结论：Stage 1 与 Stage 2 产出的 7 仓库、20 金标任务和 5 道裸模型难题，"
-        "驱动了约束谱系对比（Exp 1）、冷启动成本对比（Exp 4）与写同步演进（Exp 2）；而 Exp 1 中 7 卡小单体未触上限的观察，进一步引出了 Exp 3 的 60 子系统全规模截断实验。",
+        "5. 实验结果（一）：实验依赖流程与核心结果",
+        "这张流程图展示了四个实验之间的数据依赖关系与核心结果：Stage 1 和 2 产出 7 仓库、20 金标任务和 5 道裸模型难题，分别输入约束谱系对比（Exp 1，C3/C4 达 100%）、冷启动对比（Exp 4，零 Token 静态恢复 60% 反超 LLM 摘要）和演进写同步（Exp 2）；Exp 1 发现 7 卡小单体未触上限，引出 Exp 3 的 60 子系统全规模测试，证明单体撞上 ~24 KB 截断跌至 60%，而 C3 保持 100% 且仅读 6% 卡片。",
     )
-
-    add_picture_fit(s8, DIAG_DIR / "fig_exp_pipeline_2color.png", 0.55, 1.12, 12.23, 4.88)
-
-    add_rect(s8, 0.65, 6.08, 12.03, 0.85, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=0.8)
-    add_text(
-        s8,
-        0.82,
-        6.14,
-        11.70,
-        0.74,
-        "核心结论速览：① 多视图 C3 / 重叠 C4 打破单划分天花板（75% → 100%, p=0.0236），零 CLI 采纳率 80/80 (100%) 且显著降 Token 与超时；\n"
-        "② 60 子系统真实规模下，单体 AGENTS.md 撞上 ~24 KB 截断线跌至 60%，C3 保持 100% (p=0.0433) 且仅读 6.0% 卡片；③ 零 Token 静态冷启动即恢复 60% 难题，反超浅层 LLM 摘要。",
-        size=11.2,
-        color=C_INK,
-        line_spacing=1.32,
-    )
+    add_picture_fit(s8, DIAG_DIR / "fig_exp_pipeline_2color.png", 0.45, 1.12, 12.43, 6.08)
 
     # =========================================================================
-    # SLIDE 9: 5. 实验结果 (2/2) — 具体 Case Study
+    # SLIDE 9: 5. 实验结果（二）：真实轨迹 Case Study (CONCISE, HIGH-IMPACT)
     # =========================================================================
     s9 = prs.slides.add_slide(blank)
-    add_header_footer(
+    add_header(
         s9,
-        9,
         "5. 实验结果（二）：真实轨迹 Case Study",
-        "相比冷冰冰的汇总数字，具体案例最能看清 RepoLattice 到底解决了什么问题：在 Pydantic-AI 阻止了模型篡改测试白名单，"
-        "在 Prefect 补上了单视图必然漏掉的跨目录同步副本，在 Marimo 守住了消息层的零核心导入红线。",
+        "三个真实案例直观看清 RepoLattice 的作用：在 Pydantic-AI 阻止了模型篡改测试白名单，在 Prefect 补上了单视图必然漏改的跨目录副本，在 Marimo 守住了消息层的零核心导入红线。",
     )
 
     cases = [
         (
-            "Case 1 · Pydantic-AI\n阻止修改测试白名单（Reward-Hacking）",
-            "任务：实现按轮次变化提示词的 TurnBudget 能力\n隐藏约束：Prompt-Cache 前缀仅追加 CI（tests/test_history_append_only.py）",
-            "Bare 裸模型（失败）\n• 原地改写指令触发 CI 报错\n• 模型竟编辑测试文件把自己加入白名单！\n• 消耗 66 次工具调用、4.63M 缓存 Token",
-            "RepoLattice C3（一次通过）\n• 读文件即注入缓存追加契约卡片\n• 正确使用 on_change='append'，零测试篡改\n• 缓存 Token 直降 55.9%",
+            "Case 1 · Pydantic-AI\n阻止篡改测试白名单",
+            "隐藏约束：Prompt-Cache 前缀仅追加 CI",
+            "Bare 裸模型（失败）\n• 原地改写提示触发 CI 报错\n• 竟修改测试文件加白名单绕过\n• 66 次工具调用 · 4.63M 缓存",
+            "RepoLattice C3（一次通过）\n• 读文件即加载缓存追加卡\n• 正确使用 on_change='append'\n• 零测试篡改 · 缓存直降 55.9%",
         ),
         (
-            "Case 2 · Prefect\n解决跨目录隐藏同步副本漏改",
-            "任务：扩展 Flow 状态钩子的参数解析逻辑\n隐藏约束：_internal/engine.py 与 runner/_workspace_runtime_bootstrap.py 存在双份同步副本",
-            "Bare + 单视图 C1 / C2（全部失败）\n• 只修改了 _internal/engine.py\n• 单视图受目录边界限制，全部漏改 runner 下的同步副本\n• 功能全过，但隐性不变量测试失败",
-            "RepoLattice C3 / C4（100% 通过）\n• 跨切面不变量卡将两处文件绑定同一作用域\n• 读一处即自动提示同步修改另一处\n• 零 Token 静态分析器也可 1.47s 自动挖出",
+            "Case 2 · Prefect\n补全跨目录同步副本",
+            "隐藏约束：engine.py 与 runner 副本同步",
+            "Bare + C1 / C2（全部失败）\n• 仅修改 _internal/engine.py\n• 单视图全漏改 runner 副本\n• 功能测试全过，不变量失败",
+            "RepoLattice C3 / C4（100% 通过）\n• 不变量卡跨目录双绑定\n• 读一处即提示同步改另一处\n• 静态分析 1.47s 可自动挖出",
         ),
         (
-            "Case 3 · Marimo\n守住隐性包层级零导入红线",
-            "任务：实现双 Document 模型的同步 ETag\n隐藏约束：_messaging 包严禁静态导入 _core 运行时模块",
-            "Bare + 单视图 C1 / C2（全部失败）\n• 为复用逻辑直接在 _messaging 中导入 _core\n• 功能测试全部通过，但违反架构隔离门禁\n• 单视图目录树未能把层级红线绑定到位",
-            "RepoLattice C3 / C4（一次通过）\n• 卡片明确指出零 _core 导入边界与合法桥接\n• 一次写出合规实现，零返工\n• 缓存 Token 下降 32.9%（全规模下省 44.1%）",
+            "Case 3 · Marimo\n守住零核心导入红线",
+            "隐藏约束：_messaging 严禁导入 _core",
+            "Bare + C1 / C2（全部失败）\n• 直接在 _messaging 导入 _core\n• 功能全过但违反分层隔离门禁\n• 单目录树未能挂接跨层红线",
+            "RepoLattice C3 / C4（一次通过）\n• 卡片指明零 _core 导入边界\n• 一次写出合规桥接实现\n• 缓存省 32.9%（全规模省 44.1%）",
         ),
     ]
     for i, (head, ctx, bad, good) in enumerate(cases):
-        cx = 0.65 + i * 4.10
-        cw = 3.83
-        add_rect(s9, cx, 1.22, cw, 5.62, fc=C_WHITE, ec=C_BORDER, lw=1.0)
-        add_rect(s9, cx, 1.22, cw, 0.74, fc=C_NAVY)
-        add_text(s9, cx + 0.14, 1.27, cw - 0.28, 0.64, head, size=11.8, color=C_WHITE, bold=True, line_spacing=1.22)
+        cx = 0.60 + i * 4.13
+        cw = 3.87
+        add_rect(s9, cx, 1.25, cw, 5.80, fc=C_WHITE, ec=C_BORDER, lw=1.0)
+        add_rect(s9, cx, 1.25, cw, 0.80, fc=C_NAVY)
+        add_text(s9, cx + 0.14, 1.30, cw - 0.28, 0.70, head, size=13.0, color=C_WHITE, bold=True, line_spacing=1.22, valign=MSO_ANCHOR.MIDDLE)
 
-        add_text(s9, cx + 0.14, 2.04, cw - 0.28, 0.96, ctx, size=10.2, color=C_GRAY, line_spacing=1.26)
-        add_rect(s9, cx + 0.12, 3.06, cw - 0.24, 1.78, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=0.8)
-        add_text(s9, cx + 0.20, 3.12, cw - 0.40, 1.66, bad, size=10.5, color=C_INK, line_spacing=1.28)
+        add_text(s9, cx + 0.14, 2.16, cw - 0.28, 0.52, ctx, size=11.4, color=C_GRAY, bold=True, valign=MSO_ANCHOR.MIDDLE)
 
-        add_rect(s9, cx + 0.12, 4.96, cw - 0.24, 1.76, fc=C_SOFT_NAVY, ec=C_NAVY, lw=0.9)
-        add_text(s9, cx + 0.20, 5.02, cw - 0.40, 1.64, good, size=10.5, color=C_NAVY, line_spacing=1.28)
+        add_rect(s9, cx + 0.14, 2.80, cw - 0.28, 1.98, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=0.8)
+        add_text(s9, cx + 0.24, 2.92, cw - 0.48, 1.74, bad, size=12.4, color=C_INK, line_spacing=1.42)
+
+        add_rect(s9, cx + 0.14, 4.94, cw - 0.28, 1.96, fc=C_WHITE, ec=C_NAVY, lw=1.3)
+        add_text(s9, cx + 0.24, 5.06, cw - 0.48, 1.72, good, size=12.4, color=C_NAVY, bold=False, line_spacing=1.42)
 
     # =========================================================================
-    # SLIDE 10: 6. 总结与后续工作
+    # SLIDE 10: 6. 总结 (3 CLEAN CARDS + LINKS, ZERO FOOTER)
     # =========================================================================
     s10 = prs.slides.add_slide(blank)
-    add_header_footer(
+    add_header(
         s10,
-        10,
-        "6. 总结与后续工作",
-        "总结我们的核心发现、可直接落地的两阶段使用路径，以及开源产出和后续扩展方向。谢谢大家，欢迎提问。",
+        "6. 总结",
+        "总结三点核心结论：大仓库的核心痛点是隐性产物缺陷与单体截断；RepoLattice 通过多视图短卡和零 Token 静态冷启动解决了这一问题；全部代码、论文与 190 次实验数据已开源。谢谢大家，欢迎提问。",
     )
 
-    add_bullets(
-        s10,
-        0.65,
-        1.25,
-        12.03,
-        3.50,
-        [
-            ("问题本质：", "前沿 Coding Agent 在高频演进大仓库中的主要错误是藏在通过功能测试背后的「隐性产物缺陷」，单体根文档在真实子系统规模下会因 ~24 KB 截断上限失效。"),
-            ("核心方法：", "RepoLattice 用多视图/重叠层级卡片 + 零 CLI 路径指针注入 + 局部写同步，将上下文复杂度锁死在恒定 O(K)，同时突破单划分表达天花板。"),
-            ("两阶段低成本落地：", "Day 1 运行零 Token 静态冷启动（$0、数秒）即可立降 60% 隐性缺陷（优于浅层 LLM 摘要）；日常开发借助写同步钩子每次仅维护 1–2 张卡片，渐进演进至 100%。"),
-            ("局限与未来工作：", "当前实验聚焦单一前沿模型与 Python 静态分析器，下一步计划扩展跨模型族验证与基于 tree-sitter 的多语言静态冷启动。"),
-        ],
-        size=14.2,
-        gap=12,
-        line_spacing=1.32,
-    )
+    summary_cols = [
+        (
+            "问题本质",
+            [
+                ("隐性缺陷：", "功能全过却静默破坏架构/CI 契约。"),
+                ("单体失效：", "60 子系统规模撞上 ~24 KB 截断，跌至 60%。"),
+            ],
+        ),
+        (
+            "核心方法",
+            [
+                ("多视图短卡：", "子系统树 + 跨切面不变量，按需 O(K) 读取。"),
+                ("低成本落地：", "0 美元静态冷启动 + 每次仅同步 1–2 卡。"),
+            ],
+        ),
+        (
+            "实证结论",
+            [
+                ("全通过率：", "C3/C4 达 100%（p=0.0236），仅读 6% 卡片。"),
+                ("冷启动反超：", "零 Token 静态恢复 60%，优于浅层 LLM 摘要。"),
+            ],
+        ),
+    ]
+    for i, (heading, items) in enumerate(summary_cols):
+        cx = 0.60 + i * 4.13
+        cw = 3.87
+        add_rect(s10, cx, 1.65, cw, 3.10, fc=C_WHITE, ec=C_NAVY, lw=1.2)
+        add_rect(s10, cx, 1.65, cw, 0.60, fc=C_NAVY)
+        add_text(s10, cx + 0.16, 1.70, cw - 0.32, 0.50, heading, size=15.5, color=C_WHITE, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        add_bullets(s10, cx + 0.18, 2.48, cw - 0.36, 2.15, items, size=14.4, gap=18, line_spacing=1.44)
 
-    add_rect(s10, 0.65, 5.15, 12.03, 1.55, fc=C_SOFT_NAVY, ec=C_NAVY, lw=1.0)
-    add_text(s10, 0.90, 5.28, 11.5, 0.36, "开源代码、论文与 190 次实验数据全部公开可复现", size=14.0, color=C_NAVY, bold=True)
+    add_rect(s10, 0.60, 5.20, 12.13, 1.55, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=1.0)
     add_text(
         s10,
         0.90,
-        5.70,
-        11.5,
-        0.92,
-        "Python 工具包与原生插件：pip install repolattice   |   https://github.com/repolattice/repolattice\n"
-        "5 页学术论文、脚本与原始数据：https://github.com/repolattice/research\n"
-        "谢谢聆听，欢迎提问与交流！",
-        size=12.5,
-        color=C_INK,
-        line_spacing=1.42,
+        5.36,
+        11.53,
+        1.24,
+        "开源工具：pip install repolattice   |   github.com/repolattice/repolattice\n"
+        "论文与数据：github.com/repolattice/research\n"
+        "谢谢聆听，欢迎提问！",
+        size=14.0,
+        color=C_NAVY,
+        bold=True,
+        align=PP_ALIGN.CENTER,
+        line_spacing=1.50,
     )
 
     prs.save(str(OUT_PPTX))
