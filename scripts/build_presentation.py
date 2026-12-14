@@ -337,55 +337,130 @@ def build() -> None:
     )
 
     # =========================================================================
-    # SLIDE 4: 3. 我们的方法 (1/3) — 形式化建模与约束谱系
+    # SLIDE 4: 3. 我们的方法 (1/3) — 五元组形式化定义
     # =========================================================================
     s4 = prs.slides.add_slide(blank)
     add_header_footer(
         s4,
         4,
-        "3. 我们的方法（一）：多视图层级建模与约束谱系",
-        "我们将仓库文档建模为 RepoLattice 五元组，并沿约束从严到松考察 C1 到 C4 四种划分结构，回答“仓库究竟应该如何划分”。",
+        "3. 我们的方法（一）：RepoLattice 五元组形式化定义",
+        "这一页把 RepoLattice 的五元组 L=(F, V, M, D, C) 逐项讲清楚：文件集、视图集、模块集、精简卡片集与机器可校验结构约束，"
+        "以及由此直接导出的读集合 M(f) 和写同步集合 W(ΔF) 如何保证 O(K) 上下文复杂度。",
     )
 
-    add_bullets(
+    add_text(
         s4,
         0.65,
-        1.20,
-        12.0,
-        2.15,
-        [
-            ("形式化模型 L = (F, V, M, D, C)：", "源码文件集 F 通过正交视图 V 映射到若干模块 M；每个模块绑定 glob 作用域 S(m)、一份简洁卡片 d(m)（≤60 行）及写同步开关 σ(m)。"),
-            ("两条硬性复杂度界：", "结构校验约束单文件所属模块数 |M(f)| ≤ K_max，保证读开销严格 O(K) 与总模块数 |M| 无关；写修改仅触及 σ(m)=true 的局部集合 W(ΔF)。"),
-            ("核心假设（单划分天花板）：", "任何单视图不相交树（C1 / C2）都难以在不重复的前提下承载跨目录不变量；引入多视图（C3）或受限重叠（C4）可打破这一瓶颈。"),
-        ],
-        size=13.5,
-        gap=8,
-        line_spacing=1.28,
+        1.12,
+        12.03,
+        0.38,
+        "将代码仓库的模块化文档体系形式化定义为五元组  L = (F, V, M, D, C)：",
+        size=14.5,
+        color=C_INK,
+        bold=True,
     )
 
-    add_picture_fit(s4, DIAG_DIR / "fig_topology_2color.png", 0.65, 3.55, 12.03, 3.25)
+    tbl4 = s4.shapes.add_table(6, 3, Inches(0.65), Inches(1.56), Inches(12.03), Inches(3.88)).table
+    style_table(
+        tbl4,
+        ["符号", "名称", "精确定义与作用"],
+        [
+            ("F", "源码文件集", "仓库中纳入文档治理的所有受跟踪源码文件（排除构建产物与第三方依赖目录）。"),
+            ("V", "正交视图集", "对同一仓库的不同划分维度集合，例如 V = { subsystem（子系统）, dataflow（数据流）, invariants（跨切面不变量）}。"),
+            ("M", "模块集", "每个模块定义为 m = ( v(m), p(m), S(m), d(m), σ(m) )：所属视图 v(m)∈V、同视图父模块 p(m)∈M∪{⊥}（满足 S(m)⊆S(p(m))）、glob 文件作用域 S(m)⊆F、对应卡片 d(m)∈D、写同步开关 σ(m)∈{true, false}。"),
+            ("D", "精简卡片集", "与模块一一对应的短说明文档，强制长度上限 |d(m)| ≤ L_max（默认 60 行），只记录架构契约、不变量与避坑边界。"),
+            ("C", "结构约束集", "机器可自动校验的 6 项约束：全覆盖 full_cov、目录对齐 dir_align、视图内不相交 disjoint、最大视图数 V_max、单文件最大归属度 K_max、单卡行数 L_max。"),
+        ],
+        [0.95, 1.85, 9.23],
+        font_size=11.5,
+        center_cols=(0,),
+    )
+
+    # Bottom derived read/write operators box
+    add_rect(s4, 0.65, 5.62, 12.03, 1.24, fc=C_SOFT_NAVY, ec=C_NAVY, lw=1.0)
+    add_text(s4, 0.86, 5.72, 11.6, 0.32, "由五元组直接导出的读/写作用域算子与复杂度保证：", size=12.8, color=C_NAVY, bold=True)
+    add_text(
+        s4,
+        0.86,
+        6.06,
+        11.6,
+        0.74,
+        "• 读集合：读取文件 f 时关联模块 M(f) = { m | f ∈ S(m) } ∪ Anc(·)；由 |M(f)| ≤ K_max 保证单次读取上下文严格 O(K_max · L_max)，与总模块数 |M| 无关。\n"
+        "• 写集合：修改文件集 ΔF 时需核查的模块 W(ΔF) = { m ∈ ∪_{f∈ΔF} M(f) | σ(m) = true }；宽泛总览卡设 σ=false，避免单点写冲突。",
+        size=11.4,
+        color=C_INK,
+        line_spacing=1.32,
+    )
 
     # =========================================================================
-    # SLIDE 5: 3. 我们的方法 (2/3) — 结合真实仓库划分与卡片内容展示
+    # SLIDE 5: 3. 我们的方法 (2/3) — 约束谱系 C1-C4 定义与各自真实仓库例子
     # =========================================================================
     s5 = prs.slides.add_slide(blank)
     add_header_footer(
         s5,
         5,
-        "3. 我们的方法（二）：真实仓库实例（以 Prefect 为例）",
-        "我们直接以 97 万行真实仓库 PrefectHQ/prefect 为例，展示 C3 多视图在磁盘上如何划分、模块卡片实际写什么、以及读文件时 Agent 收到什么提示。",
+        "3. 我们的方法（二）：约束谱系 C1–C4 定义与各自实例",
+        "改变约束集 C 的松紧，就得到 C1 到 C4 四种划分形态。这一页逐一给出它们的精确参数定义，并结合 Prefect、Marimo、Pydantic-AI 三个真实仓库说明各自能表达什么、卡在哪里。",
+    )
+
+    tbl5 = s5.shapes.add_table(5, 4, Inches(0.65), Inches(1.16), Inches(12.03), Inches(3.22)).table
+    style_table(
+        tbl5,
+        ["约束体制", "约束参数 C", "结构特征", "真实仓库中的具体划分示例与局限/优势"],
+        [
+            (
+                "C1\n物理目录树",
+                "dir_align=√  disjoint=√\nV_max=1  full_cov=√\nK_max=4",
+                "单视图，严格按物理文件夹层级嵌套划分。",
+                "例（Prefect）：src/prefect/_internal/ 与 runner/ 分为两个互斥目录模块；两处共享的同步副本约束无法归入任一叶卡（只能重复写或硬塞进根卡）。",
+            ),
+            (
+                "C2\n语义单树",
+                "dir_align=×  disjoint=√\nV_max=1  full_cov=√\nK_max=4",
+                "单视图，可跨目录按语义分组，但模块仍两两不相交。",
+                "例（Marimo）：可按语义聚合文档模型，但全库只能选一种主划分，_messaging 严禁导入 _core 的跨层红线仍无法同时挂到两个互斥分支。",
+            ),
+            (
+                "C3\n多视图\n(AND-OR)",
+                "dir_align=×  disjoint=√\nV_max=3  full_cov=√\nK_max=6",
+                "多正交视图叠加，每个视图内部保持不相交树。",
+                "例（Prefect）：视图 1 按子系统拆出 internal_engine 与 runner_runtime；视图 2（invariants）单独建卡绑定 engine.py 与 _workspace_runtime_bootstrap.py。",
+            ),
+            (
+                "C4\n受限重叠\nDAG",
+                "dir_align=×  disjoint=×\nV_max=8  full_cov=×\nK_max=8",
+                "允许受控重叠，不强制建全仓根总览卡。",
+                "例（Pydantic-AI）：不设全仓根卡，直接按需为 capabilities/ 与 models/ 建重叠的 Prompt-Cache 追加契约卡，消除根卡维护开销。",
+            ),
+        ],
+        [1.35, 2.30, 2.58, 5.80],
+        font_size=10.4,
+    )
+
+    add_picture_fit(s5, DIAG_DIR / "fig_topology_2color.png", 0.65, 4.50, 12.03, 2.42)
+
+    # =========================================================================
+    # SLIDE 6: 3. 我们的方法 (3/3) — 真实仓库划分与卡片内容示例 + 构造方式
+    # =========================================================================
+    s6 = prs.slides.add_slide(blank)
+    add_header_footer(
+        s6,
+        6,
+        "3. 我们的方法（三）：真实仓库划分、卡片内容与冷启动构造",
+        "以 PrefectHQ/prefect 为例直观展示 C3 划分和卡片本身长什么样。文档交互上只在读文件时按需提示相关卡片路径、写代码时局部核查；"
+        "冷启动则通过零 Token 纯静态分析在数秒内自动生成初始骨架，无需消耗大量 LLM Token。",
     )
 
     # Left panel: Real C3 partition of PrefectHQ/prefect
-    add_text(s5, 0.65, 1.18, 5.65, 0.36, "（1）真实多视图划分：.repolattice/lattice.toml（节选）", size=13.5, color=C_NAVY, bold=True)
-    add_rect(s5, 0.65, 1.58, 5.75, 5.18, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=1.0)
+    add_text(s6, 0.65, 1.15, 5.75, 0.34, "真实划分示例（PrefectHQ/prefect · C3 多视图）", size=13.5, color=C_NAVY, bold=True)
+    add_rect(s6, 0.65, 1.54, 5.75, 5.30, fc=C_LIGHT_GRAY, ec=C_BORDER, lw=1.0)
     toml_excerpt = (
-        "# 视图 1：按子系统划分（subsystem）\n"
+        "# 视图 1：subsystem（子系统层级树）\n"
         "[[modules]]\n"
         'id = "root"                  # 仓库总览\n'
         'view = "subsystem"\n'
         'paths = ["src/prefect/**"]\n'
-        "sync_on_write = false        # 宽泛总览豁免写同步\n\n"
+        "sync_on_write = false        # 总览卡 σ=false\n\n"
         "[[modules]]\n"
         'id = "internal_engine"       # 内部执行引擎\n'
         'view = "subsystem"  parent = "root"\n'
@@ -394,7 +469,7 @@ def build() -> None:
         'id = "runner_runtime"        # 运行器子包\n'
         'view = "subsystem"  parent = "root"\n'
         'paths = ["src/prefect/runner/**"]\n\n'
-        "# 视图 2：跨目录不变量视图（invariants）\n"
+        "# 视图 2：invariants（跨目录不变量视图）\n"
         "[[modules]]\n"
         'id = "flow_hook_bootstrap_lockstep"\n'
         'view = "invariants"\n'
@@ -404,78 +479,39 @@ def build() -> None:
         '  "src/prefect/runner/_workspace_runtime_bootstrap.py"\n'
         "]"
     )
-    add_text(s5, 0.78, 1.68, 5.50, 5.00, toml_excerpt, size=9.8, color=C_INK, font=FONT_MONO, line_spacing=1.18)
+    add_text(s6, 0.78, 1.64, 5.50, 5.12, toml_excerpt, size=9.8, color=C_INK, font=FONT_MONO, line_spacing=1.20)
 
     # Right top panel: Real module card content
-    add_text(s5, 6.68, 1.18, 6.00, 0.36, "（2）真实模块卡片：flow_hook_lockstep.md（≤60 行）", size=13.5, color=C_NAVY, bold=True)
-    add_rect(s5, 6.68, 1.58, 6.00, 3.00, fc=C_WHITE, ec=C_NAVY, lw=1.1)
+    add_text(s6, 6.68, 1.15, 6.00, 0.34, "真实卡片示例：flow_hook_lockstep.md（≤60 行）", size=13.5, color=C_NAVY, bold=True)
+    add_rect(s6, 6.68, 1.54, 6.00, 2.75, fc=C_WHITE, ec=C_NAVY, lw=1.1)
     card_excerpt = (
         "# Cross-Directory Lockstep: flow hook arguments\n\n"
         "• src/prefect/_internal/engine.py::resolve_flow_hook_arguments\n"
         "  与 src/prefect/runner/_workspace_runtime_bootstrap.py::\n"
-        "  _flow_hook_arguments 是刻意维护的跨目录同步副本！\n\n"
-        "• 修改任意一处的钩子参数解析逻辑（如允许带默认值的\n"
-        "  可选参数、拒绝未知必填参数）时，必须同步更新另一处。\n\n"
-        "• 相关验证测试：tests/runner/test_workspace_bootstrap.py"
+        "  _flow_hook_arguments 是刻意保留的跨目录同步副本。\n\n"
+        "• 修改任一处的钩子参数解析逻辑（如允许带默认值的可选参数、\n"
+        "  拒绝未知必填参数）时，必须同步更新另一处。\n\n"
+        "• 对应验证测试：tests/runner/test_workspace_bootstrap.py"
     )
-    add_text(s5, 6.82, 1.68, 5.72, 2.82, card_excerpt, size=11.0, color=C_INK, line_spacing=1.28)
+    add_text(s6, 6.82, 1.64, 5.72, 2.58, card_excerpt, size=10.8, color=C_INK, line_spacing=1.25)
 
-    # Right bottom panel: Actual injected hook line on Read
-    add_text(s5, 6.68, 4.78, 6.00, 0.36, "（3）Agent 读取 engine.py 时收到的轻量注入（仅路径）", size=13.5, color=C_NAVY, bold=True)
-    add_rect(s5, 6.68, 5.18, 6.00, 1.58, fc=C_SOFT_NAVY, ec=C_NAVY, lw=1.0)
-    hook_excerpt = (
-        "[RepoLattice] Unread module docs for\n"
-        "src/prefect/_internal/engine.py:\n"
-        "  1) .repolattice/docs/flow_hook_lockstep.md  (具体不变量优先)\n"
-        "  2) .repolattice/docs/internal_engine.md\n"
-        "  3) .repolattice/docs/root.md\n"
-        "→ 不硬塞正文；已读卡片同会话自动去重；Agent 无需调用 CLI。"
-    )
-    add_text(s5, 6.82, 5.26, 5.72, 1.44, hook_excerpt, size=10.2, color=C_NAVY, font=FONT_MONO, line_spacing=1.24)
-
-    # =========================================================================
-    # SLIDE 6: 3. 我们的方法 (3/3) — 生命周期同步与零 Token 静态冷启动
-    # =========================================================================
-    s6 = prs.slides.add_slide(blank)
-    add_header_footer(
+    # Right bottom panel: Concise usage & zero-token construction
+    add_text(s6, 6.68, 4.46, 6.00, 0.34, "使用方式与低成本冷启动构造", size=13.5, color=C_NAVY, bold=True)
+    add_rect(s6, 6.68, 4.85, 6.00, 1.99, fc=C_SOFT_NAVY, ec=C_NAVY, lw=0.9)
+    add_bullets(
         s6,
-        6,
-        "3. 我们的方法（三）：零 CLI 生命周期同步与零 Token 冷启动",
-        "系统层面，我们把 RepoLattice 做成一个轻量零依赖 Python 包和原生 Agent 插件：Agent 全程不碰 CLI，冷启动不花 LLM Token。",
+        6.80,
+        4.94,
+        5.76,
+        1.82,
+        [
+            ("按需读写联动：", "读源码时仅提示未读关联卡片路径（叶卡/不变量优先，不硬塞正文）；改代码时仅核查受影响的 1–2 张局部卡片。"),
+            ("零 Token 静态冷启动：", "纯 Python 静态分析（$0 / 数秒）自动挖掘三类硬信号：反向索引 CI 门禁测试、零边导入层级边界、跨目录 AST 同步副本，生成初始骨架后随日常迭代渐进完善。"),
+        ],
+        size=10.8,
+        gap=8,
+        line_spacing=1.26,
     )
-
-    sections_s6 = [
-        (
-            "① 读时按需路径注入（Read Lifecycle）",
-            [
-                ("只给路径、不塞正文：", "拦截读文件与搜索事件，仅注入未读卡片路径，避免重复塞入浪费上下文。"),
-                ("具体度优先排序：", "叶模块与跨切面不变量卡排在宽泛父卡之前，确保高信号契约最先被读取。"),
-                ("大仓库秒级索引：", "基于 Git 索引直接枚举文件，569 万行 LiteLLM 校验提速 5.4×（10.67s → 1.97s）。"),
-            ],
-        ),
-        (
-            "② 写时与提交时局部同步（Write & Commit Lifecycle）",
-            [
-                ("双层把关：", "Agent 结束会话（Stop）与 Git pre-commit 共同检查本次修改触及的关联卡片。"),
-                ("总览豁免（sync_on_write = false）：", "宽泛根总览卡不触发常规局部改动的写检查，消除超时与误扰。"),
-            ],
-        ),
-        (
-            "③ 零 Token 静态冷启动（repolattice bootstrap）",
-            [
-                ("无需昂贵 LLM 全仓扫描：", "纯 Python 静态分析在数秒内自动生成初始 C3 骨架（成本 $0.00、0 LLM Token）："),
-                ("三类自动挖掘信号：", "（a）反向索引 CI 门禁测试 → 生产模块；（b）零边静态导入层级边界；（c）跨目录 AST 指纹同步副本（如 1.47s 自动挖出 Prefect 同步副本）。"),
-            ],
-        ),
-    ]
-    yy = 1.22
-    for heading, blts in sections_s6:
-        h_box = 1.85 if len(blts) == 3 else 1.55
-        add_rect(s6, 0.65, yy, 12.03, h_box, fc=C_WHITE, ec=C_BORDER, lw=0.9)
-        add_rect(s6, 0.65, yy, 0.10, h_box, fc=C_NAVY)
-        add_text(s6, 0.90, yy + 0.10, 11.6, 0.34, heading, size=14.0, color=C_NAVY, bold=True)
-        add_bullets(s6, 0.90, yy + 0.46, 11.6, h_box - 0.50, blts, size=12.2, gap=4, line_spacing=1.24)
-        yy += h_box + 0.22
 
     # =========================================================================
     # SLIDE 7: 4. 实验设置
